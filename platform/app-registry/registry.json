@@ -13,7 +13,13 @@
       "standalone_repo": "road-rush",
       "stack": "godot-gdscript",
       "version_file": "apps/road-rush/VERSION",
-      "platforms": ["windows", "linux", "macos", "android", "ios"],
+      "platforms": [
+        "windows",
+        "linux",
+        "macos",
+        "android",
+        "ios"
+      ],
       "commands": {
         "test": "godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit",
         "build": "godot --headless --path . --export-release",
@@ -30,7 +36,14 @@
       "standalone_repo": "chrono",
       "stack": "flutter-rust",
       "version_file": "apps/chrono/VERSION",
-      "platforms": ["web", "linux", "windows", "macos", "android", "ios"],
+      "platforms": [
+        "web",
+        "linux",
+        "windows",
+        "macos",
+        "android",
+        "ios"
+      ],
       "commands": {
         "test": "cargo test --manifest-path rust/Cargo.toml && flutter test",
         "build": "flutter build",
@@ -47,7 +60,12 @@
       "standalone_repo": "tokenpilot",
       "stack": "ts-svelte-rust",
       "version_file": "apps/tokenpilot/VERSION",
-      "platforms": ["vscode-extension", "linux", "windows", "macos"],
+      "platforms": [
+        "vscode-extension",
+        "linux",
+        "windows",
+        "macos"
+      ],
       "commands": {
         "test": "cargo test --manifest-path crates/Cargo.toml && pnpm test",
         "build": "cargo build --release --manifest-path crates/Cargo.toml && pnpm build",

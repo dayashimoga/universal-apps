@@ -27,7 +27,15 @@ def _load_validator():
 
 def test_all_workflows_and_actions_valid_yaml_and_least_privilege() -> None:
     workflows = sorted(WORKFLOWS_DIR.glob("*.yml"))
-    expected = {"ci-master.yml", "ci-platform.yml", "ci-road-rush.yml", "ci-chrono.yml", "ci-tokenpilot.yml", "publish-standalone.yml"}
+    expected = {
+        "ci-master.yml",
+        "ci-platform.yml",
+        "ci-road-rush.yml",
+        "ci-chrono.yml",
+        "ci-tokenpilot.yml",
+        "publish-standalone.yml",
+        "release-apps.yml",
+    }
     assert {w.name for w in workflows} == expected
 
     for wf_path in workflows:
@@ -57,7 +65,9 @@ def test_master_workflow_dispatch_inputs_and_app_workflows() -> None:
         wf_triggers = wf.get("on") if "on" in wf else wf.get(True)
         assert "workflow_call" in wf_triggers
         assert "workflow_dispatch" in wf_triggers
-        assert wf["jobs"]["release"]["permissions"] == {"contents": "write"}
+
+    rel = yaml.safe_load((WORKFLOWS_DIR / "release-apps.yml").read_text(encoding="utf-8"))
+    assert rel["jobs"]["publish-release"]["permissions"] == {"contents": "write"}
 
 
 def test_validator_detect_cli(capsys) -> None:

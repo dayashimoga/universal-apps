@@ -1,0 +1,55 @@
+name: Tagged App Releases
+
+on:
+  push:
+    tags:
+      - "road-rush-v*"
+      - "chrono-v*"
+      - "tokenpilot-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-road-rush:
+    if: startsWith(github.ref, 'refs/tags/road-rush-v')
+    uses: ./.github/workflows/ci-road-rush.yml
+    secrets: inherit
+    with:
+      platforms: all
+      mode: release
+      validation: full
+
+  build-chrono:
+    if: startsWith(github.ref, 'refs/tags/chrono-v')
+    uses: ./.github/workflows/ci-chrono.yml
+    secrets: inherit
+    with:
+      platforms: all
+      mode: release
+      validation: full
+
+  build-tokenpilot:
+    if: startsWith(github.ref, 'refs/tags/tokenpilot-v')
+    uses: ./.github/workflows/ci-tokenpilot.yml
+    secrets: inherit
+    with:
+      platforms: all
+      mode: release
+      validation: full
+
+  publish-release:
+    needs: [build-road-rush, build-chrono, build-tokenpilot]
+    if: always() && (needs.build-road-rush.result == 'success' || needs.build-chrono.result == 'success' || needs.build-tokenpilot.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release for tag
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
