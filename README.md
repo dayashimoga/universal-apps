@@ -26,6 +26,7 @@ Canonical master monorepo and multi-agent engineering ecosystem housing three in
 - [Technical Architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Platform Compatibility](docs/PLATFORM_COMPATIBILITY.md)
 - [Project Status](docs/PROJECT_STATUS.md)
+- [Project Walkthrough & Gap Analysis](docs/PROJECT_WALKTHROUGH.md)
 - [Changelog](CHANGELOG.md) | [Backlog (TODO)](TODO.md)
 
 ## Quick Start (Stage 0 Baseline)
