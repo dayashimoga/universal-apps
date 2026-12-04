@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 4 → Phase 4.2 → Subphase 4.2.1` (**Road Rush Stages 4–6 Complete** — 5 modes, garage, weather, synth audio, SHA-256 save, replay/ghost & accessibility)
-**Next Action:** `Stage 7 → Phase 7.1 → Subphase 7.1.1` (**Chrono Date Engine Foundation**: Flutter + Rust `chrono-core` workspace, strict CalendarDelta vs. ExactDuration arithmetic, proleptic/Gregorian/ISO/Julian/alt calendars & reference vector tests — **awaiting Stage 7 Phase 7.1 approval**)
+**Current Position:** `Stage 7 → Phase 7.1 → Subphase 7.1.1` (**Chrono Date Engine Foundation Complete**)
+**Next Action:** `Stage 7 → Phase 7.2 → Subphase 7.2.1` (**Chrono Flutter App, Views, Themes, SQLite & Release Readiness**: 9 views, 8 themes, SQLite persistence, interactive calculators, world TZ planner, ICS/JSON/CSV import/export & Flutter Web/release audit — **awaiting Stage 7 Phase 7.2 approval**)
 
 ## Stage Progress Overview
 
@@ -12,7 +12,7 @@
 | Stage 2 | TokenPilot Prompt & Context Intelligence | `DONE` (2 / 2 subphases complete) |
 | Stage 3 | TokenPilot Dev Intelligence | `DONE` (2 / 2 subphases complete) |
 | Stage 4–6 | Road Rush | `DONE` (Foundation, Gameplay & Release checks complete) |
-| Stage 7–9 | Chrono | `NEXT` |
+| Stage 7–9 | Chrono | `IN PROGRESS` (`S7-P7.1-SP7.1.1` Date Engine complete) |
 | Stage 10 | Ecosystem Audit | `PENDING` |
 
 ## Completion Ledger
@@ -38,7 +38,8 @@
 | `S3-P3.1-SP3.1.1` | Dev Intelligence Core (explain, impact, RCA, review, test-select, routing — 91.41% cov) | XL | 22,000 | ~16,400 est. (provider exact telemetry unavailable) | `DONE` | `903ba24` |
 | `S3-P3.2-SP3.2.1` | 16-tool MCP, Svelte IntelligencePanel, build-order/VSIX fix (`44.58 KB`) & audit | L | 14,000 | ~10,800 est. (provider exact telemetry unavailable) | `DONE` | `f07b063` |
 | `S4-P4.1-SP4.1.1` | Road Rush Foundation: Godot 4.3, 60 Hz sim, fair-corridor traffic, 2.5D neon renderer & 11/11 GUT | XL | 22,000 | ~15,200 est. (provider exact telemetry unavailable) | `DONE` | `42516aa` |
-| `S4-P4.2-SP4.2.1` | Road Rush Gameplay/Release: 5 modes, garage upgrades, synth SFX, ghost replay, SHA-256 save & 20/20 GUT | XL | 22,000 | ~16,100 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S4-P4.2-SP4.2.1` | Road Rush Gameplay/Release: 5 modes, garage upgrades, synth SFX, ghost replay, SHA-256 save & 20/20 GUT | XL | 22,000 | ~16,100 est. (provider exact telemetry unavailable) | `DONE` | `6b086e7` |
+| `S7-P7.1-SP7.1.1` | Chrono Date Engine Foundation: Flutter + Rust `chrono-core` (91.30% cov), multi-calendars, DST, RRULE/ICS | XL | 22,000 | ~16,800 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Gaps (non-blocking for Stage 0):** Godot 4.3+ CLI not installed locally; Flutter Android `cmdline-tools` and VS Desktop C++ workload missing locally; Podman Hyper-V requires Hyper-V Admin privileges.

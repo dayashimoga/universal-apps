@@ -38,6 +38,8 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] Stage 6: Release (simulation/balance, UI/perf/accessibility audits, multi-platform packaging & validation) (2026-12-04)
 
 ## Stages 7–9 — Chrono
+- [x] `S7-P7.1-SP7.1.1` Chrono Date Engine Foundation: Flutter + Rust `chrono-core`, strict Calendar vs. Exact arithmetic, multi-calendars, IANA DST, workdays, patterns, RRULE/ICS & reference vectors (`91.30%` llvm-cov, `flutter test` pass) (2026-12-04)
+- [ ] `S7-P7.2-SP7.2.1` Chrono Productivity, SQLite Store, 9 Calendar Views, 8 Themes & Multi-TZ/Calc/Sync UI
 - [ ] Stage 7: Date Engine (Rust core, leap/month-end, calendar vs elapsed arithmetic, working days, TZ/DST/RRULE, reference tests)
 - [ ] Stage 8: Calendar & Intelligence (Flutter views, unlimited nav, comparisons, patterns, timelines, specialized calculators)
 - [ ] Stage 9: Productivity & Release (events/tasks/holidays, TZ planner, 8 themes/widgets, ICS/sync, audits & packaging)

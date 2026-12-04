@@ -1,0 +1,12 @@
+[package]
+name = "chrono-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "chrono-cli"
+path = "src/main.rs"
+
+[dependencies]
+chrono-core = { path = "../chrono-core" }
