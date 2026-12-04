@@ -135,6 +135,15 @@ jobs:
         if: steps.filter.outputs.enabled == 'true'
         with:
           targets: wasm32-unknown-unknown
+      - name: Setup Java 17 for Android
+        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Linux desktop dependencies
+        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
       - uses: subosito/flutter-action@v2
         if: steps.filter.outputs.enabled == 'true'
         with:
@@ -145,6 +154,7 @@ jobs:
         if: steps.filter.outputs.enabled == 'true'
         shell: bash
         run: |
+          set -o pipefail
           ART_DIR="$GITHUB_WORKSPACE/dist/chrono-${{ matrix.platform }}"
           mkdir -p "$ART_DIR"
           cd apps/chrono
@@ -155,7 +165,7 @@ jobs:
             windows) flutter build windows --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/windows/x64/runner/Release "$ART_DIR/bundle";;
             macos) flutter build macos --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/macos/Build/Products/Release/*.app "$ART_DIR/"; SIGN="ad-hoc";;
             android) flutter build apk --release 2>&1 | tee "$ART_DIR/build.log"; flutter build appbundle --release 2>&1 | tee -a "$ART_DIR/build.log"; cp build/app/outputs/flutter-apk/*.apk build/app/outputs/bundle/release/*.aab "$ART_DIR/";;
-            ios) flutter build ios --no-codesign 2>&1 | tee "$ART_DIR/build.log"; SIGN="unsigned";;
+            ios) flutter build ios --no-codesign 2>&1 | tee "$ART_DIR/build.log"; cp -r build/ios/iphoneos/*.app "$ART_DIR/" || true; SIGN="unsigned";;
           esac
           echo "SIGN_STATUS=$SIGN" >> "$GITHUB_ENV"
       - name: Emit manifest and SHA256 checksums

@@ -142,10 +142,25 @@ jobs:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: true
+      - name: Configure Android debug keystore & SDK for Godot export
+        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'android'
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.config/godot" /tmp/android-keys
+          keytool -genkeypair -keystore /tmp/android-keys/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000 -noprompt
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export/android/debug_keystore = "/tmp/android-keys/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
       - name: Export ${{ matrix.platform }}
         if: steps.filter.outputs.enabled == 'true'
         shell: bash
         run: |
+          set -o pipefail
           ART_DIR="dist/road-rush-${{ matrix.platform }}"
           mkdir -p "$ART_DIR"
           FLAG="--export-debug"
@@ -156,6 +171,7 @@ jobs:
           fi
           if [ "${{ matrix.platform }}" = "ios" ]; then SIGN_STATUS="unsigned"; fi
           echo "SIGN_STATUS=$SIGN_STATUS" >> "$GITHUB_ENV"
+          godot --headless --path apps/road-rush --import
           godot --headless --path apps/road-rush "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/${{ matrix.out_file }}" 2>&1 | tee "$ART_DIR/build.log"
       - name: Emit manifest and SHA256 checksums
         if: steps.filter.outputs.enabled == 'true'
