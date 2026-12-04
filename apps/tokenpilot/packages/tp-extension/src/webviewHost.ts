@@ -43,6 +43,14 @@ const ALLOWED_WEBVIEW_RPC_METHODS = new Set([
   "privacy.set",
   "privacy.redact",
   "privacy.upload_gate",
+  "intel.explain",
+  "intel.impact",
+  "intel.rca",
+  "intel.review",
+  "intel.select_tests",
+  "intel.decompose",
+  "intel.templates",
+  "intel.route",
 ]);
 
 /**

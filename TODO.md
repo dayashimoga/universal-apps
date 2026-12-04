@@ -25,7 +25,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S2-P2.2-SP2.2.1` Side-by-side Prompt Workbench UI, audit history, analytics dashboard, privacy/budget controls & MCP/CLI routing (2026-12-04)
 
 ## Stage 3 — TokenPilot Development Intelligence
-- [ ] `S3-P3.1-SP3.1.1` Change-impact blast-radius, code explanation, RCA/issue memory, architecture-drift, refactoring/security review, focused test selection & model/local-LLM routing
+- [x] `S3-P3.1-SP3.1.1` Change-impact blast-radius, code explanation, RCA/issue memory, architecture-drift, refactoring/security review, focused test selection & model/local-LLM routing (2026-12-04)
 - [ ] `S3-P3.2-SP3.2.1` Full Dev Intelligence UI integration, performance/security audit, and TokenPilot release readiness
 - [ ] Stage 2: Prompt & Context Intelligence (capture, extraction, compression, tokenizers, benchmarks, MCP, analytics/privacy)
 - [ ] Stage 3: Development Intelligence (explanation, traceability, impact, bug/RCA, refactoring/review, test selection, audit)

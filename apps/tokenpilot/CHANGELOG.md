@@ -36,3 +36,8 @@ Append-only history for `apps/tokenpilot`.
 - Added documented IDE selection & clipboard prompt capture (`tokenpilot.captureSelection`, `tokenpilot.captureClipboard`) and `copyToClipboard` routing in `tp-extension`.
 - Built Svelte 5 `PromptWorkbench.svelte` (side-by-side editable diff, retention checklist, approval + audit history) and `AnalyticsPanel.svelte` (measured vs. estimated KPIs, budget cap, local-only toggle, redactor preview) bundled in `tokenpilot.vsix` (`42.23 KB`).
 - Verified 21/21 Rust tests (`90.65%` line coverage via `cargo llvm-cov`), 7/7 Vitest tests, TypeScript lint, and `clippy`.
+
+### 2026-12-04 — Stage 3 / Phase 3.1 / Subphase 3.1.1
+- Implemented Development Intelligence Core (`crates/tp-core/src/intel.rs`): symbol explanation (`explain_symbol`), transitive blast-radius analysis (`analyze_change_impact`), root-cause bug investigation + verified issue memory matching with FTS5 fallback (`investigate_bug`), refactoring/security/architecture-drift reviewer (`review_and_drift_check`), focused test selector (`select_focused_tests`), task decomposition (`decompose_task`), reusable prompt templates (`list_prompt_templates`), and privacy-aware model/local-LLM router (`recommend_model_route`).
+- Exposed `intel.explain`, `intel.impact`, `intel.rca`, `intel.review`, `intel.select_tests`, `intel.decompose`, `intel.templates`, and `intel.route` via JSON-RPC (`lib.rs`), webview host allowlist (`webviewHost.ts`), and `tp-cli` (`explain`, `impact`, `review`, `select-tests`).
+- Verified 24/24 Rust tests (`91.41%` line coverage overall via `cargo llvm-cov`, `93.45%` on `intel.rs`), `0` clippy warnings, 7/7 Vitest tests, TypeScript lint, and `pnpm build`.

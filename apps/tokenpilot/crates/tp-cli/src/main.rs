@@ -22,6 +22,10 @@ enum Command {
     PromptAudit(usize),
     Analytics(usize),
     Redact(String),
+    Explain(String),
+    Impact(Vec<String>),
+    Review,
+    SelectTests(Vec<String>),
     StdioRpc,
     Help,
 }
@@ -47,6 +51,30 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
             "graph" => cmd = Command::Graph(None),
             "prompt-audit" => cmd = Command::PromptAudit(20),
             "analytics" => cmd = Command::Analytics(20),
+            "explain" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("explain requires a symbol or file path".to_string());
+                }
+                cmd = Command::Explain(args[i].clone());
+            }
+            "impact" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("impact requires comma-separated file paths".to_string());
+                }
+                let list = args[i].split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                cmd = Command::Impact(list);
+            }
+            "review" => cmd = Command::Review,
+            "select-tests" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("select-tests requires comma-separated file paths".to_string());
+                }
+                let list = args[i].split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                cmd = Command::SelectTests(list);
+            }
             "redact" => {
                 i += 1;
                 if i >= args.len() {
@@ -259,6 +287,30 @@ fn main() {
         }
         Command::Redact(text) => {
             println!("{}", serde_json::to_string_pretty(&redact_secrets(&text)).unwrap_or_default());
+        }
+        Command::Explain(target) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.explain_symbol(&cfg.workspace_root, &target)),
+                "explain",
+            );
+        }
+        Command::Impact(files) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.analyze_change_impact(&files)),
+                "impact",
+            );
+        }
+        Command::Review => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.review_and_drift_check(&cfg.workspace_root, None)),
+                "review",
+            );
+        }
+        Command::SelectTests(files) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.select_focused_tests(&files)),
+                "select-tests",
+            );
         }
         Command::StdioRpc => {
             let stdin = io::stdin();

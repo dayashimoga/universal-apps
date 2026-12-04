@@ -86,3 +86,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented `crates/tp-core/src/analytics.rs` (`usage_events`, `privacy_settings`, measured-vs-estimated accounting, budget cap enforcement, upload gate, and secret redactor) + `analytics` & `redact` CLI commands.
 - Added documented VS Code/Antigravity capture commands (`tokenpilot.captureSelection`, `tokenpilot.captureClipboard`) and Svelte 5 `PromptWorkbench.svelte` & `AnalyticsPanel.svelte`, packaged in `tokenpilot.vsix` (`42.23 KB`).
 - Verified 21/21 Rust tests (`90.65%` line coverage via `cargo llvm-cov`), 7/7 Vitest tests, TypeScript lint, and marked `TP-02`, `TP-03`, `TP-08`, `TP-09` `VERIFIED`.
+
+### 2026-12-04 — Stage 3 / Phase 3.1 / Subphase 3.1.1
+- Implemented TokenPilot Development Intelligence Core (`apps/tokenpilot/crates/tp-core/src/intel.rs`): symbol explanation, transitive blast-radius analysis, root-cause bug investigation + verified issue memory matching with FTS5 fallback, refactoring/security/architecture-drift review, focused test selection, task decomposition, prompt templates, and privacy-aware model/local-LLM routing.
+- Wired `intel.explain`, `intel.impact`, `intel.rca`, `intel.review`, `intel.select_tests`, `intel.decompose`, `intel.templates`, and `intel.route` into JSON-RPC (`lib.rs`), webview host allowlist (`webviewHost.ts`), and `tp-cli` (`explain`, `impact`, `review`, `select-tests`).
+- Verified 24/24 Rust tests (`91.41%` line coverage overall via `cargo llvm-cov`, `93.45%` on `intel.rs`), `0` clippy warnings, 7/7 Vitest tests, TypeScript lint, and `pnpm build`.
+- Updated `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.

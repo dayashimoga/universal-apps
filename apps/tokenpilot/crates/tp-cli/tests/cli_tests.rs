@@ -107,6 +107,34 @@ fn cli_binary_executes_version_help_health_index_status_and_search() {
     assert!(redact.status.success());
     assert!(String::from_utf8_lossy(&redact.stdout).contains("[REDACTED_GITHUB_TOKEN]"));
 
+    let explain = Command::new(bin)
+        .args(["explain", "pilot_entry", "--workspace", &ws])
+        .output()
+        .expect("explain");
+    assert!(explain.status.success());
+    assert!(String::from_utf8_lossy(&explain.stdout).contains("demo.rs"));
+
+    let impact = Command::new(bin)
+        .args(["impact", "demo.rs", "--workspace", &ws])
+        .output()
+        .expect("impact");
+    assert!(impact.status.success());
+    assert!(String::from_utf8_lossy(&impact.stdout).contains("risk_level"));
+
+    let review = Command::new(bin)
+        .args(["review", "--workspace", &ws])
+        .output()
+        .expect("review");
+    assert!(review.status.success());
+    assert!(String::from_utf8_lossy(&review.stdout).contains("files_scanned"));
+
+    let sel = Command::new(bin)
+        .args(["select-tests", "demo.rs", "--workspace", &ws])
+        .output()
+        .expect("select-tests");
+    assert!(sel.status.success());
+    assert!(String::from_utf8_lossy(&sel.stdout).contains("selected_tests"));
+
     let bad = Command::new(bin).arg("--bogus").output().expect("bad");
     assert!(!bad.status.success());
 }

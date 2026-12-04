@@ -2,6 +2,7 @@
 
 pub mod analytics;
 pub mod graph;
+pub mod intel;
 pub mod memory;
 pub mod parser;
 pub mod prompt;
@@ -11,6 +12,7 @@ pub mod tokenizer;
 pub mod walker;
 
 use analytics::{redact_secrets, PrivacySettings, RecordUsageRequest};
+use intel::{decompose_task, list_prompt_templates, recommend_model_route};
 use memory::PutMemoryRequest;
 use prompt::{extract_prompt_spec, optimize_prompt, CompressionMode};
 use retrieval::ContextRequest;
@@ -144,7 +146,8 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                     "graph.export", "graph.neighbors", "graph.trace", "context.pack",
                     "memory.put", "memory.list", "memory.get", "memory.delete",
                     "prompt.extract", "prompt.optimize", "prompt.audit.list", "prompt.audit.approve",
-                    "analytics.record", "analytics.summary", "privacy.get", "privacy.set", "privacy.redact", "privacy.upload_gate"
+                    "analytics.record", "analytics.summary", "privacy.get", "privacy.set", "privacy.redact", "privacy.upload_gate",
+                    "intel.explain", "intel.impact", "intel.rca", "intel.review", "intel.select_tests", "intel.decompose", "intel.templates", "intel.route"
                 ]
             }),
         ),
@@ -389,6 +392,76 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
             match IndexStore::open(config.db_path()).and_then(|s| s.check_upload_allowed(planned)) {
                 Ok(g) => RpcResponse::ok(req_id, serde_json::to_value(g).unwrap_or(Value::Null)),
                 Err(e) => RpcResponse::err(req_id, -32000, format!("upload gate error: {e}")),
+            }
+        }
+        "intel.explain" => {
+            let target = req.params.get("target").and_then(|v| v.as_str()).unwrap_or("");
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.explain_symbol(&config.workspace_root, target))
+            {
+                Ok(exp) => RpcResponse::ok(req_id, serde_json::to_value(exp).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("explain error: {e}")),
+            }
+        }
+        "intel.impact" => {
+            let files: Vec<String> = req
+                .params
+                .get("files")
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or_default();
+            match IndexStore::open(config.db_path()).and_then(|s| s.analyze_change_impact(&files)) {
+                Ok(rep) => RpcResponse::ok(req_id, serde_json::to_value(rep).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("impact error: {e}")),
+            }
+        }
+        "intel.rca" => {
+            let symptom = req.params.get("symptom").and_then(|v| v.as_str()).unwrap_or("");
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.investigate_bug(&config.workspace_root, symptom))
+            {
+                Ok(rep) => RpcResponse::ok(req_id, serde_json::to_value(rep).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("rca error: {e}")),
+            }
+        }
+        "intel.review" => {
+            let files: Option<Vec<String>> = req
+                .params
+                .get("files")
+                .and_then(|v| serde_json::from_value(v.clone()).ok());
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.review_and_drift_check(&config.workspace_root, files.as_deref()))
+            {
+                Ok(rep) => RpcResponse::ok(req_id, serde_json::to_value(rep).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("review error: {e}")),
+            }
+        }
+        "intel.select_tests" => {
+            let files: Vec<String> = req
+                .params
+                .get("files")
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or_default();
+            match IndexStore::open(config.db_path()).and_then(|s| s.select_focused_tests(&files)) {
+                Ok(plan) => RpcResponse::ok(req_id, serde_json::to_value(plan).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("select_tests error: {e}")),
+            }
+        }
+        "intel.decompose" => {
+            let goal = req.params.get("goal").and_then(|v| v.as_str()).unwrap_or("");
+            RpcResponse::ok(req_id, serde_json::json!({ "steps": decompose_task(goal) }))
+        }
+        "intel.templates" => {
+            RpcResponse::ok(req_id, serde_json::json!({ "templates": list_prompt_templates() }))
+        }
+        "intel.route" => {
+            let kind = req.params.get("task_kind").and_then(|v| v.as_str()).unwrap_or("general");
+            let comp = req.params.get("complexity").and_then(|v| v.as_str()).unwrap_or("M");
+            match IndexStore::open(config.db_path()).and_then(|s| s.get_privacy_settings()) {
+                Ok(priv_cfg) => {
+                    let rec = recommend_model_route(kind, comp, &priv_cfg);
+                    RpcResponse::ok(req_id, serde_json::to_value(rec).unwrap_or(Value::Null))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("route error: {e}")),
             }
         }
         other => RpcResponse::err(req_id, -32601, format!("method not found: {other}")),
