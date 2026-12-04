@@ -15,3 +15,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Authored [`engineering/standards/STANDARDS.md`](engineering/standards/STANDARDS.md), [`engineering/standards/TOKEN_EFFICIENCY_GUIDE.md`](engineering/standards/TOKEN_EFFICIENCY_GUIDE.md), [`engineering/security/SECURITY.md`](engineering/security/SECURITY.md), and [`engineering/release/RELEASE_POLICY.md`](engineering/release/RELEASE_POLICY.md).
 - Authored [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md), [`docs/REQUIREMENT_TRACEABILITY.md`](docs/REQUIREMENT_TRACEABILITY.md), [`docs/DEVELOPMENT_GUIDE.md`](docs/DEVELOPMENT_GUIDE.md), [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md), and [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 - Initialized append-only [`tooling/token_ledger.jsonl`](tooling/token_ledger.jsonl) and updated `TODO.md` and `docs/PROJECT_STATUS.md`.
+
+### 2026-12-04 — Stage 0 / Phase 0.2 / Subphase 0.2.1
+- Authored root [`AGENTS.md`](AGENTS.md) and [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md).
+- Added 13 specialized subagent role specs in [`agents/ROSTER.md`](agents/ROSTER.md) and [`agents/roster.json`](agents/roster.json).
+- Created 11 Antigravity skills in `.agents/skills/*/SKILL.md` (requirements, architecture, implementation, UI/UX, QA, security, performance, docs, CI, release, token efficiency).
+- Updated `TODO.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.

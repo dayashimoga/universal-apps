@@ -1,0 +1,122 @@
+{
+  "version": "1.0.0",
+  "roles": [
+    {
+      "id": "principal-architect",
+      "title": "Principal Architect & Product Analyst",
+      "enable_write_tools": true,
+      "enable_subagent_tools": true,
+      "workspace": "inherit",
+      "owned_paths": ["docs/", "engineering/", "AGENTS.md"],
+      "skills": ["requirements-engineering", "architecture-design", "token-efficient-dev"]
+    },
+    {
+      "id": "ui-ux-designer",
+      "title": "UI/UX Design & Accessibility Lead",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["apps/*/docs/"],
+      "skills": ["ui-ux-design"]
+    },
+    {
+      "id": "road-rush-engineer",
+      "title": "Road Rush Godot Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["apps/road-rush/"],
+      "skills": ["app-implementation", "performance-engineering"]
+    },
+    {
+      "id": "chrono-engineer",
+      "title": "Chrono Flutter & Integration Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["apps/chrono/lib/", "apps/chrono/test/"],
+      "skills": ["app-implementation", "ui-ux-design"]
+    },
+    {
+      "id": "tokenpilot-engineer",
+      "title": "TokenPilot Extension & Svelte Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["apps/tokenpilot/packages/"],
+      "skills": ["app-implementation", "ui-ux-design"]
+    },
+    {
+      "id": "rust-core-engineer",
+      "title": "Rust Core & Engine Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["apps/chrono/rust/", "apps/tokenpilot/crates/"],
+      "skills": ["app-implementation", "performance-engineering"]
+    },
+    {
+      "id": "platform-engineer",
+      "title": "Platform Registry & Tooling Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["platform/", "tooling/"],
+      "skills": ["architecture-design", "token-efficient-dev"]
+    },
+    {
+      "id": "qa-engineer",
+      "title": "QA & Test Automation Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["apps/*/test*/", "docs/TEST_STRATEGY.md"],
+      "skills": ["testing-qa"]
+    },
+    {
+      "id": "security-engineer",
+      "title": "Application & Supply-Chain Security Engineer",
+      "enable_write_tools": false,
+      "enable_subagent_tools": false,
+      "workspace": "inherit",
+      "owned_paths": ["engineering/security/"],
+      "skills": ["security-audit"]
+    },
+    {
+      "id": "performance-engineer",
+      "title": "Performance & Profiling Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["apps/*/perf/"],
+      "skills": ["performance-engineering"]
+    },
+    {
+      "id": "devops-release",
+      "title": "DevOps & Release Engineer",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": [".github/", "engineering/release/", "platform/repository-publisher/"],
+      "skills": ["github-actions-ci", "release-engineering"]
+    },
+    {
+      "id": "docs-agent",
+      "title": "Technical Documentation Agent",
+      "enable_write_tools": true,
+      "enable_subagent_tools": false,
+      "workspace": "branch",
+      "owned_paths": ["docs/", "apps/*/docs/", "README.md", "CHANGELOG.md", "TODO.md"],
+      "skills": ["documentation-sync"]
+    },
+    {
+      "id": "independent-reviewer",
+      "title": "Independent Code & Gate Reviewer",
+      "enable_write_tools": false,
+      "enable_subagent_tools": false,
+      "workspace": "inherit",
+      "owned_paths": [],
+      "skills": ["testing-qa", "security-audit", "token-efficient-dev"]
+    }
+  ]
+}
