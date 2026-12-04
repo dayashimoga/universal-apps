@@ -71,3 +71,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented Knowledge Graph traversal & requirement traceability (`crates/tp-core/src/graph.rs`) and hybrid context pack optimization with anti-stale live-disk reload (`crates/tp-core/src/retrieval.rs`).
 - Wired `graph`, `trace`, `context` into `tp-cli`, JSON-RPC handlers, and `tp-mcp` (`tp_search`, `tp_graph`, `tp_trace`, `tp_context_pack`), achieving 14/14 Rust tests (`91.01%` line coverage via `cargo llvm-cov`) and 3/3 Vitest tests.
 - Updated `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 1 / Phase 1.5 / Subphase 1.5.1 (Stage 1 Complete)
+- Implemented Persistent Project Memory (`crates/tp-core/src/memory.rs`) with live SHA-256 staleness verification, wired into RPC, `tp-mcp`, and `WebviewMessageRouter` (`webviewHost.ts`).
+- Built TokenPilot's GitNexus-inspired Svelte 5 interactive Knowledge Graph Explorer, Memory Inspector, and Context Pack Preview (`App.svelte`, `graphLayout.ts`, `bridge.ts`), bundled into `tokenpilot.vsix` (`37.4 KB`).
+- Verified 15/15 Rust tests (`91.32%` line coverage via `cargo llvm-cov`), 7/7 Vitest tests, TypeScript lint, and `TP-04`/`TP-05` marked `VERIFIED`.

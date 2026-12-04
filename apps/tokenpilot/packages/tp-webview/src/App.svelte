@@ -1,22 +1,244 @@
 <script lang="ts">
-  interface Props {
-    coreStatus?: string;
-    localOnly?: boolean;
+  import { onMount } from "svelte";
+  import { WebviewBridge } from "./lib/bridge";
+  import {
+    colorForEdge,
+    computeGraphLayout,
+    type PositionedNode,
+    type RawGraphEdge,
+    type RawGraphNode,
+  } from "./lib/graphLayout";
+
+  interface MemoryItem {
+    id: number;
+    category: string;
+    key: string;
+    content: string;
+    source_refs: string[];
+    freshness: string;
+    stale_refs: string[];
+    updated_at: string;
   }
-  let { coreStatus = "Ready", localOnly = true }: Props = $props();
-  let activeTab = $state<"graph" | "prompt" | "memory" | "analytics">("graph");
+
+  interface ContextChunk {
+    rel_path: string;
+    symbol_name: string;
+    start_line: number;
+    end_line: number;
+    snippet: string;
+    score: number;
+    source_kind: string;
+    freshness: string;
+    estimated_tokens: number;
+  }
+
+  const bridge = new WebviewBridge();
+
+  let activeTab = $state<"graph" | "memory" | "context">("graph");
+  let drawerOpen = $state(true);
+  let loading = $state(false);
+  let errorMsg = $state<string | null>(null);
+  let coreStatus = $state("Initializing");
+  let localOnly = $state(true);
+
+  let rawNodes = $state<RawGraphNode[]>([]);
+  let rawEdges = $state<RawGraphEdge[]>([]);
+  let searchQuery = $state("");
+  let showFiles = $state(true);
+  let showSymbols = $state(true);
+  let showRequirements = $state(true);
+  let selectedNodeId = $state<string | null>(null);
+  let zoom = $state(1);
+
+  let memories = $state<MemoryItem[]>([]);
+  let memCategory = $state("all");
+  let newMemCategory = $state("architecture");
+  let newMemKey = $state("");
+  let newMemContent = $state("");
+  let newMemRefs = $state("");
+
+  let ctxQuery = $state("");
+  let ctxBudget = $state(1500);
+  let ctxChunks = $state<ContextChunk[]>([]);
+  let ctxTokens = $state(0);
+  let ctxDedup = $state(0);
+  let ctxStale = $state<string[]>([]);
+
+  let searchInputEl = $state<HTMLInputElement | null>(null);
+
+  const filteredNodes = $derived(
+    rawNodes.filter((n) => {
+      if (n.kind === "file" && !showFiles) return false;
+      if (n.kind.startsWith("symbol:") && !showSymbols) return false;
+      if (n.kind === "requirement" && !showRequirements) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          n.label.toLowerCase().includes(q) ||
+          (n.rel_path?.toLowerCase().includes(q) ?? false)
+        );
+      }
+      return true;
+    }),
+  );
+
+  const visibleIdSet = $derived(new Set(filteredNodes.map((n) => n.id)));
+  const filteredEdges = $derived(
+    rawEdges.filter((e) => visibleIdSet.has(e.source) && visibleIdSet.has(e.target)),
+  );
+  const positionedNodes = $derived(computeGraphLayout(filteredNodes, filteredEdges));
+  const nodeLookup = $derived(new Map(positionedNodes.map((n) => [n.id, n])));
+  const selectedNode = $derived(
+    selectedNodeId ? positionedNodes.find((n) => n.id === selectedNodeId) ?? null : null,
+  );
+  const fileList = $derived(rawNodes.filter((n) => n.kind === "file"));
+  const visibleMemories = $derived(
+    memCategory === "all" ? memories : memories.filter((m) => m.category === memCategory),
+  );
+
+  async function refreshAll(): Promise<void> {
+    if (!bridge.isConnectedToHost) {
+      coreStatus = "Standalone";
+      return;
+    }
+    loading = true;
+    errorMsg = null;
+    try {
+      const health = await bridge.call<{ local_only: boolean }>("health.ping");
+      localOnly = health.local_only;
+      const graph = await bridge.call<{ nodes: RawGraphNode[]; edges: RawGraphEdge[] }>(
+        "graph.export",
+        { include_calls: true },
+      );
+      rawNodes = graph.nodes ?? [];
+      rawEdges = graph.edges ?? [];
+      const memRes = await bridge.call<{ entries: MemoryItem[] }>("memory.list", {
+        include_stale: true,
+      });
+      memories = memRes.entries ?? [];
+      coreStatus = rawNodes.length > 0 ? "Semantic Ready" : "Not Indexed";
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : String(err);
+      coreStatus = "Error";
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function runIndex(): Promise<void> {
+    loading = true;
+    errorMsg = null;
+    coreStatus = "Indexing...";
+    try {
+      await bridge.call("index.run");
+      await refreshAll();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : String(err);
+      coreStatus = "Error";
+      loading = false;
+    }
+  }
+
+  async function saveMemory(): Promise<void> {
+    if (!newMemKey.trim() || !newMemContent.trim()) return;
+    loading = true;
+    errorMsg = null;
+    try {
+      const refs = newMemRefs
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await bridge.call("memory.put", {
+        category: newMemCategory,
+        key: newMemKey.trim(),
+        content: newMemContent.trim(),
+        source_refs: refs,
+      });
+      newMemKey = "";
+      newMemContent = "";
+      newMemRefs = "";
+      await refreshAll();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : String(err);
+      loading = false;
+    }
+  }
+
+  async function removeMemory(key: string): Promise<void> {
+    loading = true;
+    try {
+      await bridge.call("memory.delete", { key });
+      await refreshAll();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : String(err);
+      loading = false;
+    }
+  }
+
+  async function runContextPack(): Promise<void> {
+    if (!ctxQuery.trim()) return;
+    loading = true;
+    errorMsg = null;
+    try {
+      const pack = await bridge.call<{
+        chunks: ContextChunk[];
+        total_estimated_tokens: number;
+        deduplicated_count: number;
+        stale_files_reloaded: string[];
+      }>("context.pack", { query: ctxQuery.trim(), token_budget: ctxBudget });
+      ctxChunks = pack.chunks ?? [];
+      ctxTokens = pack.total_estimated_tokens ?? 0;
+      ctxDedup = pack.deduplicated_count ?? 0;
+      ctxStale = pack.stale_files_reloaded ?? [];
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : String(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function handleKeydown(ev: KeyboardEvent): void {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      searchInputEl?.focus();
+    } else if (ev.key === "Escape") {
+      selectedNodeId = null;
+    }
+  }
+
+  onMount(() => {
+    void refreshAll();
+  });
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <main class="tp-shell">
   <header class="tp-topbar">
     <div class="tp-brand">
-      <span class="tp-dot"></span>
+      <span class="tp-dot" aria-hidden="true"></span>
       <strong>TokenPilot</strong>
-      <span class="tp-badge">{localOnly ? "Local-Only" : "Remote Opt-In"}</span>
-      <span class="tp-badge tp-ready">{coreStatus}</span>
+      <span class="tp-pill">{localOnly ? "Local-Only" : "Remote Opt-In"}</span>
+      <span class="tp-pill tp-status" class:err={coreStatus === "Error"}>{coreStatus}</span>
+      <span class="tp-metrics">{filteredNodes.length} nodes · {filteredEdges.length} edges</span>
     </div>
+
+    <div class="tp-controls">
+      <input
+        bind:this={searchInputEl}
+        bind:value={searchQuery}
+        type="search"
+        class="tp-search"
+        placeholder="Search nodes or files (Ctrl+K)..."
+        aria-label="Search nodes or files"
+      />
+      <button type="button" class="tp-btn-primary" onclick={runIndex} disabled={loading}>
+        {loading ? "Working..." : "Index Workspace"}
+      </button>
+    </div>
+
     <nav class="tp-tabs" aria-label="Workbench Views">
-      {#each ["graph", "prompt", "memory", "analytics"] as tab}
+      {#each ["graph", "memory", "context"] as tab}
         <button
           type="button"
           class:active={activeTab === tab}
@@ -28,29 +250,202 @@
     </nav>
   </header>
 
-  <section class="tp-stage" aria-live="polite">
-    {#if activeTab === "graph"}
-      <div class="tp-card">
-        <h2>Project Knowledge Graph</h2>
-        <p>Rust + Tree-sitter + SQLite/FTS5 core bridge active. Indexing module lands in Phase 1.3.</p>
+  {#if errorMsg}
+    <div class="tp-banner-error" role="alert">
+      <span>{errorMsg}</span>
+      <button type="button" onclick={refreshAll}>Retry</button>
+    </div>
+  {/if}
+
+  {#if activeTab === "graph"}
+    <div class="tp-workspace">
+      <aside class="tp-drawer" class:collapsed={!drawerOpen}>
+        <div class="tp-drawer-hdr">
+          <span>Explorer ({fileList.length})</span>
+          <button type="button" onclick={() => (drawerOpen = !drawerOpen)} aria-label="Toggle Explorer">
+            {drawerOpen ? "«" : "»"}
+          </button>
+        </div>
+        {#if drawerOpen}
+          <div class="tp-filters">
+            <label><input type="checkbox" bind:checked={showFiles} /> Files</label>
+            <label><input type="checkbox" bind:checked={showSymbols} /> Symbols</label>
+            <label><input type="checkbox" bind:checked={showRequirements} /> Reqs</label>
+          </div>
+          <ul class="tp-file-list">
+            {#each fileList.slice(0, 120) as f}
+              <li>
+                <button
+                  type="button"
+                  class:selected={selectedNodeId === f.id}
+                  onclick={() => (selectedNodeId = f.id)}
+                >
+                  {f.rel_path}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </aside>
+
+      <section class="tp-canvas-area">
+        {#if positionedNodes.length === 0}
+          <div class="tp-empty">
+            <h2>{bridge.isConnectedToHost ? "Workspace Not Indexed Yet" : "Standalone Webview Preview"}</h2>
+            <p>
+              {bridge.isConnectedToHost
+                ? "Click Index Workspace to extract Tree-sitter symbols, dependency edges, and traceability links."
+                : "Launch TokenPilot inside Antigravity or VS Code to connect to the local Rust SQLite/FTS5 core."}
+            </p>
+            {#if bridge.isConnectedToHost}
+              <button type="button" class="tp-btn-primary" onclick={runIndex}>Index Workspace</button>
+            {/if}
+          </div>
+        {:else}
+          <div class="tp-zoom-bar">
+            <button type="button" onclick={() => (zoom = Math.min(2.5, zoom + 0.2))}>+</button>
+            <button type="button" onclick={() => (zoom = Math.max(0.4, zoom - 0.2))}>−</button>
+            <button type="button" onclick={() => (zoom = 1)}>Fit</button>
+          </div>
+          <svg viewBox="0 0 920 580" class="tp-svg" role="img" aria-label="Project Knowledge Graph">
+            <g transform="translate(460 290) scale({zoom}) translate(-460 -290)">
+              {#each filteredEdges as e}
+                {@const src = nodeLookup.get(e.source)}
+                {@const dst = nodeLookup.get(e.target)}
+                {#if src && dst}
+                  <line
+                    x1={src.x}
+                    y1={src.y}
+                    x2={dst.x}
+                    y2={dst.y}
+                    stroke={colorForEdge(e.kind)}
+                    stroke-opacity={selectedNodeId && selectedNodeId !== src.id && selectedNodeId !== dst.id ? 0.12 : 0.45}
+                    stroke-width="1.2"
+                  />
+                {/if}
+              {/each}
+              {#each positionedNodes as n}
+                <g
+                  class="tp-node"
+                  role="button"
+                  tabindex="0"
+                  onclick={() => (selectedNodeId = n.id)}
+                  onkeydown={(ev) => ev.key === "Enter" && (selectedNodeId = n.id)}
+                >
+                  <circle
+                    cx={n.x}
+                    cy={n.y}
+                    r={selectedNodeId === n.id ? n.radius + 3 : n.radius}
+                    fill={n.color}
+                    stroke={selectedNodeId === n.id ? "#FFFFFF" : "#07090F"}
+                    stroke-width="1.5"
+                  />
+                  {#if n.kind === "file" || n.kind === "requirement" || selectedNodeId === n.id}
+                    <text x={n.x + n.radius + 4} y={n.y + 3} class="tp-node-label">{n.label}</text>
+                  {/if}
+                </g>
+              {/each}
+            </g>
+          </svg>
+        {/if}
+
+        {#if selectedNode}
+          <aside class="tp-inspector">
+            <h3>{selectedNode.label}</h3>
+            <p class="tp-meta">{selectedNode.kind} {selectedNode.language ? `· ${selectedNode.language}` : ""}</p>
+            {#if selectedNode.rel_path}
+              <p class="tp-path">{selectedNode.rel_path}{selectedNode.line ? `:${selectedNode.line}` : ""}</p>
+              <button
+                type="button"
+                class="tp-btn-primary"
+                onclick={() => bridge.openFile(selectedNode.rel_path!, selectedNode.line ?? undefined)}
+              >
+                Open Source
+              </button>
+            {/if}
+          </aside>
+        {/if}
+      </section>
+    </div>
+  {:else if activeTab === "memory"}
+    <section class="tp-panel">
+      <div class="tp-panel-hdr">
+        <h2>Persistent Project Memory ({visibleMemories.length})</h2>
+        <select bind:value={memCategory} aria-label="Filter memory category">
+          <option value="all">All Categories</option>
+          <option value="architecture">Architecture</option>
+          <option value="decision">Decision</option>
+          <option value="contract">Contract</option>
+          <option value="bug">Bug / Fix</option>
+          <option value="summary">Summary</option>
+        </select>
       </div>
-    {:else if activeTab === "prompt"}
-      <div class="tp-card">
-        <h2>Prompt Optimization Workbench</h2>
-        <p>Side-by-side retention-verified prompt compression lands in Stage 2.</p>
+
+      <div class="tp-form">
+        <select bind:value={newMemCategory} aria-label="New memory category">
+          <option value="architecture">architecture</option>
+          <option value="decision">decision</option>
+          <option value="contract">contract</option>
+          <option value="bug">bug</option>
+          <option value="summary">summary</option>
+        </select>
+        <input bind:value={newMemKey} placeholder="Unique key (e.g. adr_sqlite)" />
+        <input bind:value={newMemRefs} placeholder="Source files (comma-separated)" />
+        <textarea bind:value={newMemContent} placeholder="Decision, contract, or verified fix summary..."></textarea>
+        <button type="button" class="tp-btn-primary" onclick={saveMemory}>Save Memory</button>
       </div>
-    {:else if activeTab === "memory"}
-      <div class="tp-card">
-        <h2>Persistent Project Memory</h2>
-        <p>Freshness-checked architectural memory store lands in Phase 1.5.</p>
+
+      {#if visibleMemories.length === 0}
+        <p class="tp-muted">No project memories recorded for this filter yet.</p>
+      {:else}
+        <div class="tp-grid">
+          {#each visibleMemories as m}
+            <article class="tp-card">
+              <div class="tp-card-hdr">
+                <strong>{m.key}</strong>
+                <span class="tp-pill" class:err={m.freshness !== "fresh"}>{m.freshness}</span>
+              </div>
+              <p class="tp-meta">{m.category} · {m.updated_at}</p>
+              <p>{m.content}</p>
+              {#if m.stale_refs.length > 0}
+                <p class="tp-warn">Modified on disk: {m.stale_refs.join(", ")}</p>
+              {/if}
+              <button type="button" class="tp-btn-danger" onclick={() => removeMemory(m.key)}>Delete</button>
+            </article>
+          {/each}
+        </div>
+      {/if}
+    </section>
+  {:else}
+    <section class="tp-panel">
+      <h2>Task-Aware Context Pack Preview</h2>
+      <div class="tp-ctx-bar">
+        <input bind:value={ctxQuery} placeholder="Enter symbol, feature, or bug query..." />
+        <label>Budget: {ctxBudget} tok <input type="range" min="300" max="6000" step="100" bind:value={ctxBudget} /></label>
+        <button type="button" class="tp-btn-primary" onclick={runContextPack}>Build Context Pack</button>
       </div>
-    {:else}
-      <div class="tp-card">
-        <h2>Token &amp; Privacy Analytics</h2>
-        <p>Measured vs. estimated token tracking lands in Stage 2.</p>
-      </div>
-    {/if}
-  </section>
+      {#if ctxChunks.length > 0}
+        <p class="tp-meta">
+          Packed <strong>{ctxTokens}</strong> / {ctxBudget} est. tokens · Deduplicated: {ctxDedup}
+          {ctxStale.length > 0 ? ` · Live-reloaded stale files: ${ctxStale.join(", ")}` : ""}
+        </p>
+        <div class="tp-grid">
+          {#each ctxChunks as c}
+            <article class="tp-card">
+              <div class="tp-card-hdr">
+                <strong>{c.rel_path}:{c.start_line}-{c.end_line}</strong>
+                <span class="tp-pill">{c.source_kind} · {c.freshness} · {c.estimated_tokens}t</span>
+              </div>
+              <pre>{c.snippet}</pre>
+              <button type="button" onclick={() => bridge.openFile(c.rel_path, c.start_line)}>Open File</button>
+            </article>
+          {/each}
+        </div>
+      {:else}
+        <p class="tp-muted">Run a query to inspect deduplicated, freshness-verified source chunks.</p>
+      {/if}
+    </section>
+  {/if}
 </main>
 
 <style>
@@ -60,69 +455,55 @@
     color: #e2e8f0;
     font-family: Inter, system-ui, sans-serif;
   }
-  .tp-shell {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
+  .tp-shell { min-height: 100vh; display: flex; flex-direction: column; }
   .tp-topbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 16px;
-    background: #0e131f;
-    border-bottom: 1px solid #232d42;
-    gap: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 10px 16px; background: #0e131f; border-bottom: 1px solid #232d42;
   }
-  .tp-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  .tp-brand, .tp-controls, .tp-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tp-dot { width: 10px; height: 10px; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 8px #22d3ee; }
+  .tp-pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #151c2c; border: 1px solid #232d42; }
+  .tp-status { color: #10b981; border-color: #10b981; }
+  .tp-pill.err { color: #f43f5e; border-color: #f43f5e; }
+  .tp-metrics, .tp-meta, .tp-muted { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+  input, select, textarea {
+    background: #151c2c; color: #e2e8f0; border: 1px solid #232d42; border-radius: 6px; padding: 6px 10px;
   }
-  .tp-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #22d3ee;
-    box-shadow: 0 0 8px #22d3ee;
+  button {
+    background: #151c2c; color: #cbd5e1; border: 1px solid #232d42; border-radius: 6px; padding: 6px 10px; cursor: pointer;
   }
-  .tp-badge {
-    font-size: 12px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: #151c2c;
-    border: 1px solid #232d42;
+  .tp-btn-primary { border-color: #22d3ee; color: #22d3ee; }
+  .tp-btn-danger { border-color: #f43f5e; color: #f43f5e; }
+  .tp-tabs button { text-transform: capitalize; }
+  .tp-tabs button.active { border-color: #22d3ee; color: #22d3ee; }
+  .tp-banner-error {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 16px; background: #2a1219; color: #fda4af; border-bottom: 1px solid #f43f5e;
   }
-  .tp-ready {
-    color: #10b981;
-    border-color: #10b981;
+  .tp-workspace { flex: 1; display: grid; grid-template-columns: auto 1fr; min-height: 0; }
+  .tp-drawer { width: 240px; background: #0e131f; border-right: 1px solid #232d42; padding: 10px; overflow: auto; }
+  .tp-drawer.collapsed { width: 48px; }
+  .tp-drawer-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .tp-filters { display: flex; gap: 8px; font-size: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .tp-file-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+  .tp-file-list button { width: 100%; text-align: left; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .tp-file-list button.selected { border-color: #22d3ee; color: #22d3ee; }
+  .tp-canvas-area { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 500px; }
+  .tp-svg { width: 100%; height: 100%; min-height: 520px; }
+  .tp-node { cursor: pointer; }
+  .tp-node-label { fill: #cbd5e1; font-size: 10px; font-family: monospace; pointer-events: none; }
+  .tp-zoom-bar { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+  .tp-inspector {
+    position: absolute; right: 14px; top: 14px; width: 260px; background: #0e131f;
+    border: 1px solid #232d42; border-radius: 8px; padding: 12px;
   }
-  .tp-tabs {
-    display: flex;
-    gap: 6px;
-  }
-  .tp-tabs button {
-    background: #151c2c;
-    color: #cbd5e1;
-    border: 1px solid #232d42;
-    border-radius: 6px;
-    padding: 6px 12px;
-    text-transform: capitalize;
-    cursor: pointer;
-  }
-  .tp-tabs button.active {
-    border-color: #22d3ee;
-    color: #22d3ee;
-  }
-  .tp-stage {
-    padding: 20px;
-  }
-  .tp-card {
-    background: #0e131f;
-    border: 1px solid #232d42;
-    border-radius: 10px;
-    padding: 20px;
-    max-width: 720px;
-  }
+  .tp-empty { text-align: center; max-width: 440px; padding: 32px; background: #0e131f; border: 1px solid #232d42; border-radius: 10px; }
+  .tp-panel { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .tp-panel-hdr, .tp-ctx-bar, .tp-card-hdr { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tp-form { display: grid; gap: 8px; max-width: 720px; background: #0e131f; padding: 12px; border: 1px solid #232d42; border-radius: 8px; }
+  .tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .tp-card { background: #0e131f; border: 1px solid #232d42; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .tp-card pre { background: #07090f; padding: 8px; border-radius: 6px; overflow: auto; max-height: 180px; font-size: 11px; }
+  .tp-warn { color: #f59e0b; font-size: 12px; }
+  @media (max-width: 700px) { .tp-workspace { grid-template-columns: 1fr; } .tp-drawer { width: 100%; border-right: none; border-bottom: 1px solid #232d42; } }
 </style>

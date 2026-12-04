@@ -20,3 +20,8 @@ Append-only history for `apps/tokenpilot`.
 - Implemented Knowledge Graph traversal & requirement-to-code-to-test traceability (`graph.rs`) and task-aware hybrid context pack + anti-stale live-disk fallback (`retrieval.rs`).
 - Wired `graph`, `trace`, `context` into `tp-cli`, JSON-RPC endpoints, and `tp-mcp` tools (`tp_search`, `tp_graph`, `tp_trace`, `tp_context_pack`).
 - Verified 14/14 Rust tests (`91.01%` line coverage via `cargo llvm-cov`), `clippy`, and 3/3 Vitest tests.
+
+### 2026-12-04 — Stage 1 / Phase 1.5 / Subphase 1.5.1 (Stage 1 Complete)
+- Implemented Persistent Project Memory CRUD + live SHA-256 freshness audit (`memory.rs`: `memory.put`, `memory.list`, `memory.get`, `memory.delete`) and exposed `tp_memory_put`/`tp_memory_list` in `tp-mcp`.
+- Built GitNexus-inspired Svelte 5 Knowledge Graph Explorer, Memory Inspector, and Context Pack Preview (`App.svelte`, `graphLayout.ts`, `bridge.ts`) wired to `WebviewMessageRouter` (`webviewHost.ts`) and bundled inside `tokenpilot.vsix`.
+- Verified 15/15 Rust tests (`91.32%` line coverage, `100%` on `memory.rs`), 7/7 Vitest tests, TypeScript lint, and `tokenpilot.vsix` (`37.4 KB`).

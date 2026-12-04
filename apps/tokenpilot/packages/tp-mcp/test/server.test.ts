@@ -21,6 +21,8 @@ describe("tokenpilot-mcp server", () => {
       "tp_graph",
       "tp_trace",
       "tp_context_pack",
+      "tp_memory_put",
+      "tp_memory_list",
     ]);
   });
 

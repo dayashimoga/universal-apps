@@ -68,6 +68,31 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "tp_memory_put",
+    description: "Store or update a version- and hash-traceable project memory entry.",
+    inputSchema: {
+      type: "object",
+      required: ["category", "key", "content"],
+      properties: {
+        category: { type: "string" },
+        key: { type: "string" },
+        content: { type: "string" },
+        source_refs: { type: "array", items: { type: "string" } },
+      },
+    },
+  },
+  {
+    name: "tp_memory_list",
+    description: "List persistent project memory entries with live source freshness verification.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        category: { type: "string" },
+        include_stale: { type: "boolean" },
+      },
+    },
+  },
 ];
 
 const TOOL_TO_RPC: Record<string, string> = {
@@ -76,6 +101,8 @@ const TOOL_TO_RPC: Record<string, string> = {
   tp_graph: "graph.export",
   tp_trace: "graph.trace",
   tp_context_pack: "context.pack",
+  tp_memory_put: "memory.put",
+  tp_memory_list: "memory.list",
 };
 
 export async function handleMcpRequest(req: McpRequest, callCore: CoreRpcCaller): Promise<McpResponse> {

@@ -4,5 +4,6 @@ out/
 coverage/
 .tokenpilot/
 crates/target/
+packages/tp-extension/media/
 *.vsix
 *.log

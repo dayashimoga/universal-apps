@@ -1,5 +1,8 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { HealthStatus, StdioRpcClient } from "./rpcClient.js";
+import { WebviewInboundMessage, WebviewMessageRouter } from "./webviewHost.js";
 
 class StatusTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
   private readonly emitter = new vscode.EventEmitter<vscode.TreeItem | undefined>();
@@ -22,7 +25,7 @@ class StatusTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
       return [new vscode.TreeItem(`Error: ${this.lastError}`)];
     }
     if (!this.latest) {
-      return [new vscode.TreeItem("Core: Initializing...")];
+      return [new vscode.TreeItem("Core: Click Health Check or Open Dashboard")];
     }
     return [
       new vscode.TreeItem(`Core Status: ${this.latest.status} (v${this.latest.core_version})`),
@@ -30,6 +33,18 @@ class StatusTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
       new vscode.TreeItem(`Workspace: ${this.latest.workspace_root}`),
     ];
   }
+}
+
+function buildWebviewHtml(panel: vscode.WebviewPanel, extensionPath: string): string {
+  const mediaRoot = path.join(extensionPath, "media", "webview");
+  const indexHtmlPath = path.join(mediaRoot, "index.html");
+  if (!fs.existsSync(indexHtmlPath)) {
+    return `<!doctype html><html lang="en"><body style="background:#07090F;color:#E2E8F0;font-family:sans-serif;padding:24px;"><h2>TokenPilot Workbench</h2><p>Webview bundle missing at ${indexHtmlPath}. Run <code>pnpm build</code>.</p></body></html>`;
+  }
+  let html = fs.readFileSync(indexHtmlPath, "utf8");
+  const baseUri = panel.webview.asWebviewUri(vscode.Uri.file(mediaRoot)).toString();
+  html = html.replace(/(href|src)="\/?assets\//g, `$1="${baseUri}/assets/`);
+  return html;
 }
 
 let activeClient: StdioRpcClient | undefined;
@@ -42,12 +57,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const statusProvider = new StatusTreeProvider();
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
-  statusBar.command = "tokenpilot.healthCheck";
+  statusBar.command = "tokenpilot.openDashboard";
   statusBar.text = "$(pulse) TokenPilot: Local";
   statusBar.show();
 
   const client = new StdioRpcClient(binaryPath, workspaceRoot, localOnly);
   activeClient = client;
+
+  const router = new WebviewMessageRouter(
+    (method, params) => client.call(method, params),
+    async (relPath, line) => {
+      const target = vscode.Uri.file(path.join(workspaceRoot, relPath));
+      const doc = await vscode.workspace.openTextDocument(target);
+      const lineIdx = Math.max(0, (line ?? 1) - 1);
+      const pos = new vscode.Position(lineIdx, 0);
+      await vscode.window.showTextDocument(doc, { selection: new vscode.Range(pos, pos) });
+    },
+  );
 
   const runHealth = async (): Promise<void> => {
     try {
@@ -70,13 +96,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.registerTreeDataProvider("tokenpilot.statusView", statusProvider),
     vscode.commands.registerCommand("tokenpilot.healthCheck", runHealth),
     vscode.commands.registerCommand("tokenpilot.openDashboard", () => {
+      const mediaRoot = vscode.Uri.file(path.join(context.extensionPath, "media", "webview"));
       const panel = vscode.window.createWebviewPanel(
         "tokenpilotDashboard",
         "TokenPilot Knowledge Workbench",
         vscode.ViewColumn.One,
-        { enableScripts: true },
+        { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [mediaRoot] },
       );
-      panel.webview.html = `<!doctype html><html lang="en"><body style="background:#07090F;color:#E2E8F0;font-family:sans-serif;padding:24px;"><h2>TokenPilot Workbench</h2><p>Core bridge active for <code>${workspaceRoot}</code>.</p></body></html>`;
+      panel.webview.html = buildWebviewHtml(panel, context.extensionPath);
+      panel.webview.onDidReceiveMessage(async (msg: WebviewInboundMessage) => {
+        const resp = await router.handle(msg);
+        if (resp) {
+          await panel.webview.postMessage(resp);
+        }
+      });
     }),
     { dispose: () => client.stop() },
   );

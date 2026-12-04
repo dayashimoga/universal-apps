@@ -1,15 +1,16 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 1 → Phase 1.4 → Subphase 1.4.1` (Completed — Stage 1 Phase 1.4 Complete)
-**Next Action:** `Stage 1 → Phase 1.5 → Subphase 1.5.1` (Persistent Project Memory APIs + Svelte 5 Interactive Knowledge Graph & Memory Dashboard Webview — **awaiting Phase 1.5 approval**)
+**Current Position:** `Stage 1 → Phase 1.5 → Subphase 1.5.1` (**Stage 1 Complete** — 5 / 5 Stage 1 subphases `DONE`)
+**Next Action:** `Stage 2 → Phase 2.1 → Subphase 2.1.1` (TokenPilot Prompt Capture, Requirement Extraction, Tokenizer-Backed Compression & Retention Benchmarks — **awaiting Stage 2 Phase 2.1 approval**)
 
 ## Stage Progress Overview
 
 | Stage | Name | Status |
 |---|---|---|
 | Stage 0 | Engineering Foundation | `DONE` (9 / 9 subphases complete) |
-| Stage 1 | TokenPilot Foundation | `IN PROGRESS` (4 / 5 subphases complete; Phase 1.4 complete) |
-| Stage 2–3 | TokenPilot Intelligence | `PENDING` |
+| Stage 1 | TokenPilot Foundation | `DONE` (5 / 5 subphases complete) |
+| Stage 2 | TokenPilot Prompt & Context Intelligence | `NEXT` |
+| Stage 3 | TokenPilot Dev Intelligence | `PENDING` |
 | Stage 4–6 | Road Rush | `PENDING` |
 | Stage 7–9 | Chrono | `PENDING` |
 | Stage 10 | Ecosystem Audit | `PENDING` |
@@ -30,7 +31,8 @@
 | `S1-P1.1-SP1.1.1` | TokenPilot requirements, tech arch, SQLite schema, security & UI specs | M | 8,000 | ~6,100 est. (provider exact telemetry unavailable) | `DONE` | `635d838` |
 | `S1-P1.2-SP1.2.1` | Rust (`tp-core`, `tp-cli`) + pnpm (`ext`, `webview`, `mcp`) + VSIX & RPC tests | L | 14,000 | ~11,200 est. (provider exact telemetry unavailable) | `DONE` | `ffdfca9` |
 | `S1-P1.3-SP1.3.1` | Tree-sitter AST indexer, SQLite/FTS5 store, invalidation (91.15% cov) | XL | 22,000 | ~14,800 est. (provider exact telemetry unavailable) | `DONE` | `a578a9d` |
-| `S1-P1.4-SP1.4.1` | Knowledge graph, traceability & hybrid context pack (91.01% cov) | L | 14,000 | ~12,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S1-P1.4-SP1.4.1` | Knowledge graph, traceability & hybrid context pack (91.01% cov) | L | 14,000 | ~12,400 est. (provider exact telemetry unavailable) | `DONE` | `08c66e6` |
+| `S1-P1.5-SP1.5.1` | Persistent memory (100% cov), Svelte 5 Graph/Memory/Context UI & VSIX | XL | 22,000 | ~16,200 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Gaps (non-blocking for Stage 0):** Godot 4.3+ CLI not installed locally; Flutter Android `cmdline-tools` and VS Desktop C++ workload missing locally; Podman Hyper-V requires Hyper-V Admin privileges.

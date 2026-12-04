@@ -1,11 +1,13 @@
 //! Core engine, Tree-sitter AST indexer, SQLite/FTS5 store, and JSON-RPC contract for TokenPilot.
 
 pub mod graph;
+pub mod memory;
 pub mod parser;
 pub mod retrieval;
 pub mod store;
 pub mod walker;
 
+use memory::PutMemoryRequest;
 use retrieval::ContextRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -134,7 +136,8 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                 "capabilities": [
                     "health.ping", "workspace.info",
                     "index.run", "index.status", "symbols.search",
-                    "graph.export", "graph.neighbors", "graph.trace", "context.pack"
+                    "graph.export", "graph.neighbors", "graph.trace", "context.pack",
+                    "memory.put", "memory.list", "memory.get", "memory.delete"
                 ]
             }),
         ),
@@ -210,6 +213,63 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                     RpcResponse::ok(req_id, serde_json::to_value(pack).unwrap_or(Value::Null))
                 }
                 Err(e) => RpcResponse::err(req_id, -32000, format!("context error: {e}")),
+            }
+        }
+        "memory.put" => {
+            let put_req: PutMemoryRequest = match serde_json::from_value(req.params) {
+                Ok(r) => r,
+                Err(e) => {
+                    return RpcResponse::err(req_id, -32602, format!("invalid memory params: {e}"));
+                }
+            };
+            match IndexStore::open(config.db_path()).and_then(|s| {
+                s.put_memory(
+                    &config.workspace_root,
+                    &put_req.category,
+                    &put_req.key,
+                    &put_req.content,
+                    &put_req.source_refs,
+                )?;
+                s.get_memory(&config.workspace_root, &put_req.key)
+            }) {
+                Ok(entry) => {
+                    RpcResponse::ok(req_id, serde_json::to_value(entry).unwrap_or(Value::Null))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("memory put error: {e}")),
+            }
+        }
+        "memory.list" => {
+            let category = req.params.get("category").and_then(|v| v.as_str());
+            let include_stale = req
+                .params
+                .get("include_stale")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.list_memories(&config.workspace_root, category, include_stale))
+            {
+                Ok(entries) => {
+                    RpcResponse::ok(req_id, serde_json::json!({ "entries": entries }))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("memory list error: {e}")),
+            }
+        }
+        "memory.get" => {
+            let key = req.params.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.get_memory(&config.workspace_root, key))
+            {
+                Ok(entry) => {
+                    RpcResponse::ok(req_id, serde_json::to_value(entry).unwrap_or(Value::Null))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("memory get error: {e}")),
+            }
+        }
+        "memory.delete" => {
+            let key = req.params.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            match IndexStore::open(config.db_path()).and_then(|s| s.delete_memory(key)) {
+                Ok(deleted) => RpcResponse::ok(req_id, serde_json::json!({ "deleted": deleted })),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("memory delete error: {e}")),
             }
         }
         other => RpcResponse::err(req_id, -32601, format!("method not found: {other}")),

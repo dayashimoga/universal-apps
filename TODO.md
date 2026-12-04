@@ -18,7 +18,11 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S1-P1.2-SP1.2.1` Scaffold Rust workspace (`tp-core`, `tp-cli`) + pnpm workspace (`tp-extension`, `tp-webview`, `tp-mcp`) + stdio RPC bridge (2026-12-04)
 - [x] `S1-P1.3-SP1.3.1` Implement Tree-sitter AST indexing, SQLite/FTS5 store, Git incremental invalidation, and >90% tests (2026-12-04)
 - [x] `S1-P1.4-SP1.4.1` Implement knowledge graph engine and hybrid retrieval/context optimization (2026-12-04)
-- [ ] `S1-P1.5-SP1.5.1` Implement persistent memory & Svelte Webview dashboard (graph, memory, status) + UI/extension tests
+- [x] `S1-P1.5-SP1.5.1` Implement persistent memory & Svelte Webview dashboard (graph, memory, status) + UI/extension tests (2026-12-04)
+
+## Stage 2 — TokenPilot Prompt & Context Intelligence
+- [ ] `S2-P2.1-SP2.1.1` Prompt capture, requirement/constraint/exclusion extraction, and tokenizer-backed compression (`conservative`/`balanced`/`aggressive`) + retention benchmarks
+- [ ] `S2-P2.2-SP2.2.1` Side-by-side Prompt Workbench UI, audit history, analytics dashboard, privacy/budget controls & MCP/CLI routing
 - [ ] Stage 2: Prompt & Context Intelligence (capture, extraction, compression, tokenizers, benchmarks, MCP, analytics/privacy)
 - [ ] Stage 3: Development Intelligence (explanation, traceability, impact, bug/RCA, refactoring/review, test selection, audit)
 

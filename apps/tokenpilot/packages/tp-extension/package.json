@@ -16,9 +16,9 @@
   "activationEvents": ["onStartupFinished"],
   "main": "./dist/extension.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs'),p=require('path');const src=p.resolve('..','tp-webview','dist'),dst=p.resolve('media','webview');if(fs.existsSync(src)){fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(src,dst,{recursive:true});}\"",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "package": "pnpm build && vsce package --no-dependencies"
+    "package": "pnpm --filter tokenpilot-webview build && pnpm build && vsce package --no-dependencies"
   },
   "contributes": {
     "commands": [
