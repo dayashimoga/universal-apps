@@ -7,7 +7,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S0-P0.1-SP0.1.2` Author Global Engineering Contract, Security policy, Test Strategy, DoR/DoD, Requirement Traceability Matrix, Token-Efficiency Guide (2026-12-04)
 - [x] `S0-P0.2-SP0.2.1` Configure Antigravity `AGENTS.md`, `.agents/skills/`, and `agents/` specialized role definitions (2026-12-04)
 - [x] `S0-P0.2-SP0.2.2` Configure Antigravity local engineering plugin & lifecycle hooks (`.agents/plugins/appsuite-eng/`) (2026-12-04)
-- [ ] `S0-P0.3-SP0.3.1` Implement `platform/app-registry` and `platform/app-scaffolder` with unit tests
+- [x] `S0-P0.3-SP0.3.1` Implement `platform/app-registry` and `platform/app-scaffolder` with unit tests (2026-12-04)
 - [ ] `S0-P0.3-SP0.3.2` Implement `platform/build-orchestrator`, `test-orchestrator`, and `repository-publisher` with dry-run tests
 - [ ] `S0-P0.4-SP0.4.1` Create GitHub repos (`universal-apps`, `road-rush`, `chrono`, `tokenpilot`) & issue/PR templates (awaiting owner/visibility confirmation)
 - [ ] `S0-P0.4-SP0.4.2` Implement master, per-app, reusable, release, and subtree-publish GitHub Actions workflows

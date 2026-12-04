@@ -10,7 +10,7 @@ We must maintain three genuinely independent applications (`road-rush`, `chrono`
 ## Decision
 1. **Master Source of Truth:** All development lands in `universal-apps` under `apps/<app-id>/`.
 2. **Strict Vertical Isolation:** Apps cannot depend on each other or on `platform/` at runtime. Each app contains its own manifest, lockfile, tests, and `docs/`.
-3. **Config-Driven Registry:** `platform/app-registry/registry.yaml` declares all apps, standalone repo targets, platforms, and build/test entrypoints.
+3. **Config-Driven Registry:** `platform/app-registry/registry.json` declares all apps, standalone repo targets, platforms, and build/test entrypoints.
 4. **Loop-Safe Subtree Publishing:** `platform/repository-publisher` splits `apps/<app-id>` via `git subtree` (or commit-filtered history sync) and pushes to the standalone repo only when `apps/<app-id>` tree SHA diverges from the remote's last `Source-Commit` marker. Standalone repos receive commits automatically and never push back to `universal-apps`.
 
 ## Consequences

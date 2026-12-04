@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Universal Apps Registry Schema",
+  "type": "object",
+  "required": ["schema_version", "monorepo", "apps"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "monorepo": {
+      "type": "object",
+      "required": ["name", "default_branch"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "default_branch": { "type": "string", "minLength": 1 }
+      }
+    },
+    "apps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "path",
+          "standalone_repo",
+          "stack",
+          "version_file",
+          "platforms",
+          "commands",
+          "enabled"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "path": { "type": "string", "pattern": "^apps/[a-z][a-z0-9-]{1,31}$" },
+          "standalone_repo": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$" },
+          "stack": {
+            "type": "string",
+            "enum": ["godot-gdscript", "flutter-rust", "ts-svelte-rust", "rust-cli", "ts-node", "python-uv", "generic"]
+          },
+          "version_file": { "type": "string", "minLength": 1 },
+          "platforms": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": ["windows", "linux", "macos", "android", "ios", "web", "vscode-extension"]
+            }
+          },
+          "commands": {
+            "type": "object",
+            "required": ["test", "build", "lint"],
+            "additionalProperties": false,
+            "properties": {
+              "test": { "type": "string", "minLength": 1 },
+              "build": { "type": "string", "minLength": 1 },
+              "lint": { "type": "string", "minLength": 1 },
+              "security": { "type": "string" }
+            }
+          },
+          "enabled": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

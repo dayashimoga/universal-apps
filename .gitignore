@@ -41,6 +41,7 @@
 
 # Logs, coverage & temp
 **/coverage/
+**/.coverage
 **/*.lcov
 **/*.log
 **/tmp/

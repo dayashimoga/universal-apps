@@ -16,9 +16,13 @@ from safety_gate import evaluate_command  # noqa: E402
 
 class SafetyGateTests(unittest.TestCase):
     def test_allows_safe_uv_and_git_commands(self) -> None:
-        self.assertEqual(evaluate_command("uv run pytest"), {})
-        self.assertEqual(evaluate_command("uv pip list"), {})
-        self.assertEqual(evaluate_command("git status --short"), {})
+        self.assertEqual(evaluate_command("uv run pytest")["decision"], "allow")
+        self.assertEqual(evaluate_command("git status --short")["decision"], "allow")
+        self.assertEqual(evaluate_command("rg -n foo docs/")["decision"], "allow")
+
+    def test_defers_unlisted_commands_to_ask(self) -> None:
+        self.assertEqual(evaluate_command("git commit -m test")["decision"], "ask")
+        self.assertEqual(evaluate_command("uv pip list")["decision"], "ask")
 
     def test_blocks_global_pip_install(self) -> None:
         res = evaluate_command("pip install requests")

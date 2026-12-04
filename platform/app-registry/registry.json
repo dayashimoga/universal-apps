@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "monorepo": {
+    "name": "universal-apps",
+    "default_branch": "main"
+  },
+  "apps": [
+    {
+      "id": "road-rush",
+      "name": "Road Rush",
+      "description": "Futuristic 2D/2.5D arcade car-obstruction avoidance game built with Godot 4 and GDScript.",
+      "path": "apps/road-rush",
+      "standalone_repo": "road-rush",
+      "stack": "godot-gdscript",
+      "version_file": "apps/road-rush/VERSION",
+      "platforms": ["windows", "linux", "macos", "android", "ios"],
+      "commands": {
+        "test": "godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit",
+        "build": "godot --headless --path . --export-release",
+        "lint": "gdlint src/ tests/",
+        "security": "uv run ../../tooling/secret_scan.py --path ."
+      },
+      "enabled": true
+    },
+    {
+      "id": "chrono",
+      "name": "Chrono",
+      "description": "Advanced calendar and date intelligence powered by Flutter, Rust core, SQLite, and ICS.",
+      "path": "apps/chrono",
+      "standalone_repo": "chrono",
+      "stack": "flutter-rust",
+      "version_file": "apps/chrono/VERSION",
+      "platforms": ["web", "linux", "windows", "macos", "android", "ios"],
+      "commands": {
+        "test": "cargo test --manifest-path rust/Cargo.toml && flutter test",
+        "build": "flutter build",
+        "lint": "cargo clippy --manifest-path rust/Cargo.toml -- -D warnings && flutter analyze",
+        "security": "cargo audit --file rust/Cargo.lock"
+      },
+      "enabled": true
+    },
+    {
+      "id": "tokenpilot",
+      "name": "TokenPilot",
+      "description": "Local-first AI development efficiency platform with TypeScript extension, Svelte Webview, Rust/Tree-sitter/FTS5 core, MCP, and CLI.",
+      "path": "apps/tokenpilot",
+      "standalone_repo": "tokenpilot",
+      "stack": "ts-svelte-rust",
+      "version_file": "apps/tokenpilot/VERSION",
+      "platforms": ["vscode-extension", "linux", "windows", "macos"],
+      "commands": {
+        "test": "cargo test --manifest-path crates/Cargo.toml && pnpm test",
+        "build": "cargo build --release --manifest-path crates/Cargo.toml && pnpm build",
+        "lint": "cargo clippy --manifest-path crates/Cargo.toml -- -D warnings && pnpm lint",
+        "security": "cargo audit --file crates/Cargo.lock && pnpm audit --prod"
+      },
+      "enabled": true
+    }
+  ]
+}

@@ -21,19 +21,33 @@ BLOCKED_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
 )
 
+SAFE_READONLY_OR_TEST_RE = re.compile(
+    r"(?i)^\s*(?:"
+    r"rg\b|git\s+(?:status|log|diff|show|branch|rev-parse|ls-files|subtree\s+split)\b|"
+    r"uv\s+run\b|cargo\s+(?:test|check|clippy|fmt\s+--check)\b|"
+    r"flutter\s+(?:test|analyze|doctor)\b|pnpm\s+(?:test|lint|check)\b|"
+    r"Get-(?:Content|ChildItem|Location|Item)|Test-Path\b"
+    r")"
+)
+
 
 def evaluate_command(command_line: str) -> dict[str, str]:
-    """Return a PreToolUse hook decision dict for a proposed shell command."""
+    """Return a valid PreToolUse decision dict ('allow', 'ask', or 'deny')."""
     for pattern, reason in BLOCKED_PATTERNS:
         if pattern.search(command_line):
             return {"decision": "deny", "reason": reason}
-    return {}
+    if SAFE_READONLY_OR_TEST_RE.search(command_line):
+        return {"decision": "allow", "reason": "Read-only or local verification command."}
+    return {
+        "decision": "ask",
+        "reason": "Command is not on the read-only/test allowlist; deferring to user permission policy.",
+    }
 
 
 def main() -> int:
     raw = sys.stdin.read().strip()
     if not raw:
-        print("{}")
+        print(json.dumps({"decision": "ask", "reason": "Empty hook payload."}))
         return 0
     payload = json.loads(raw)
     tool_call = payload.get("toolCall") or {}

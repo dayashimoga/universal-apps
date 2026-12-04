@@ -1,0 +1,16 @@
+[project]
+name = "universal-apps-platform"
+version = "0.1.0"
+description = "Configuration-driven registry, scaffolder, orchestrators, and repository publisher for universal-apps"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "coverage>=7.6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

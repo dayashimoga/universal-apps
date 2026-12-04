@@ -17,7 +17,7 @@ universal-apps (Master Monorepo)
 ### Isolation Rules
 1. **Zero Cross-App Dependencies:** `apps/road-rush`, `apps/chrono`, and `apps/tokenpilot` never import code, assets, or packages from one another or from `platform/`.
 2. **Independent Dependency Graphs:** Each app owns its own lockfiles (`Cargo.lock`, `pubspec.lock`, `pnpm-lock.yaml`, `project.godot`), configuration, test suites, docs, and semantic version (`VERSION` / manifest).
-3. **Configuration-Driven Registry (`platform/app-registry/registry.yaml`):** Adding a 4th application only requires adding an entry in `registry.yaml` (or running `app-scaffolder`); CI path filters, build/test orchestrators, and standalone publishers read `registry.yaml` dynamically.
+3. **Configuration-Driven Registry (`platform/app-registry/registry.json`):** Adding a 4th application only requires adding an entry in `registry.json` (or running `app-scaffolder`); CI path filters, build/test orchestrators, and standalone publishers read `registry.json` dynamically.
 4. **Loop-Safe Subtree Publishing:** `repository-publisher` computes the tree SHA of `apps/<id>` against the standalone repo's recorded source trailer (`Source-Commit: <sha>`). It only pushes when `apps/<id>` actually changed, tagging commits with `[skip ci]` on mirror metadata syncs if needed and never pushing back into `universal-apps`.
 
 ---
