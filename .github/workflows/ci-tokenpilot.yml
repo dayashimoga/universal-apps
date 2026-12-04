@@ -78,7 +78,7 @@ jobs:
           workspaces: apps/tokenpilot/crates
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: "12.23.0"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -86,10 +86,11 @@ jobs:
           cache-dependency-path: apps/tokenpilot/pnpm-lock.yaml
       - name: Secret scan
         run: uv run --no-project tooling/secret_scan.py --path apps/tokenpilot
-      - name: Rust tests & clippy
+      - name: Rust tests, build & clippy
         working-directory: apps/tokenpilot/crates
         run: |
           cargo test --all-targets
+          cargo build --bin tokenpilot
           cargo clippy -- -D warnings
       - name: TypeScript & Svelte tests
         working-directory: apps/tokenpilot
@@ -107,7 +108,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: "12.23.0"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

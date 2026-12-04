@@ -15,7 +15,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 
 ## Stages 1–3 — TokenPilot
 - [x] `S1-P1.1-SP1.1.1` Author TokenPilot requirements, technical architecture, SQLite/FTS5 schema, security/privacy spec, and GitNexus-inspired UI spec (2026-12-04)
-- [ ] `S1-P1.2-SP1.2.1` Scaffold Rust workspace (`tp-core`, `tp-cli`) + pnpm workspace (`tp-extension`, `tp-webview`, `tp-mcp`) + stdio RPC bridge
+- [x] `S1-P1.2-SP1.2.1` Scaffold Rust workspace (`tp-core`, `tp-cli`) + pnpm workspace (`tp-extension`, `tp-webview`, `tp-mcp`) + stdio RPC bridge (2026-12-04)
 - [ ] `S1-P1.3-SP1.3.1` Implement Tree-sitter AST indexing, SQLite/FTS5 store, Git incremental invalidation, and >90% tests
 - [ ] `S1-P1.4-SP1.4.1` Implement knowledge graph engine and hybrid retrieval/context optimization
 - [ ] `S1-P1.5-SP1.5.1` Implement persistent memory & Svelte Webview dashboard (graph, memory, status) + UI/extension tests

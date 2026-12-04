@@ -1,0 +1,166 @@
+//! Core engine and JSON-RPC contract for TokenPilot.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::path::PathBuf;
+use thiserror::Error;
+
+pub const PROTOCOL_VERSION: &str = "1.0.0";
+pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CoreConfig {
+    pub workspace_root: PathBuf,
+    pub local_only: bool,
+}
+
+impl CoreConfig {
+    pub fn new(workspace_root: PathBuf, local_only: bool) -> Result<Self, CoreError> {
+        if workspace_root.as_os_str().is_empty() {
+            return Err(CoreError::InvalidConfig("workspace_root cannot be empty".into()));
+        }
+        Ok(Self {
+            workspace_root,
+            local_only,
+        })
+    }
+}
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum CoreError {
+    #[error("invalid configuration: {0}")]
+    InvalidConfig(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct HealthStatus {
+    pub status: String,
+    pub core_version: String,
+    pub protocol_version: String,
+    pub local_only: bool,
+    pub workspace_root: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RpcRequest {
+    pub jsonrpc: String,
+    pub id: Option<Value>,
+    pub method: String,
+    #[serde(default)]
+    pub params: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RpcError {
+    pub code: i32,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RpcResponse {
+    pub jsonrpc: String,
+    pub id: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<RpcError>,
+}
+
+impl RpcResponse {
+    pub fn ok(id: Value, result: Value) -> Self {
+        Self {
+            jsonrpc: "2.0".to_string(),
+            id,
+            result: Some(result),
+            error: None,
+        }
+    }
+
+    pub fn err(id: Value, code: i32, message: impl Into<String>) -> Self {
+        Self {
+            jsonrpc: "2.0".to_string(),
+            id,
+            result: None,
+            error: Some(RpcError {
+                code,
+                message: message.into(),
+            }),
+        }
+    }
+}
+
+/// Evaluate a single newline-delimited JSON-RPC request against `CoreConfig`.
+pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
+    let req: RpcRequest = match serde_json::from_str(line) {
+        Ok(parsed) => parsed,
+        Err(err) => return RpcResponse::err(Value::Null, -32700, format!("parse error: {err}")),
+    };
+
+    let req_id = req.id.unwrap_or(Value::Null);
+    if req.jsonrpc != "2.0" {
+        return RpcResponse::err(req_id, -32600, "jsonrpc field must be '2.0'");
+    }
+
+    match req.method.as_str() {
+        "health.ping" => {
+            let status = HealthStatus {
+                status: "ok".to_string(),
+                core_version: CORE_VERSION.to_string(),
+                protocol_version: PROTOCOL_VERSION.to_string(),
+                local_only: config.local_only,
+                workspace_root: config.workspace_root.to_string_lossy().into_owned(),
+            };
+            RpcResponse::ok(req_id, serde_json::to_value(status).unwrap_or(Value::Null))
+        }
+        "workspace.info" => RpcResponse::ok(
+            req_id,
+            serde_json::json!({
+                "workspace_root": config.workspace_root.to_string_lossy(),
+                "local_only": config.local_only,
+                "capabilities": ["health.ping", "workspace.info"]
+            }),
+        ),
+        other => RpcResponse::err(req_id, -32601, format!("method not found: {other}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_empty_workspace_root() {
+        let err = CoreConfig::new(PathBuf::new(), true).unwrap_err();
+        assert!(err.to_string().contains("cannot be empty"));
+    }
+
+    #[test]
+    fn handles_health_ping_and_workspace_info() {
+        let cfg = CoreConfig::new(PathBuf::from("/repo/demo"), true).expect("valid config");
+
+        let ping = handle_rpc_line(r#"{"jsonrpc":"2.0","id":1,"method":"health.ping"}"#, &cfg);
+        assert!(ping.error.is_none());
+        let res = ping.result.expect("health result");
+        assert_eq!(res["status"], "ok");
+        assert_eq!(res["local_only"], true);
+        assert_eq!(res["protocol_version"], PROTOCOL_VERSION);
+
+        let info = handle_rpc_line(r#"{"jsonrpc":"2.0","id":"w1","method":"workspace.info"}"#, &cfg);
+        assert!(info.error.is_none());
+        assert_eq!(info.result.expect("info")["workspace_root"], "/repo/demo");
+    }
+
+    #[test]
+    fn handles_parse_version_and_missing_method_errors() {
+        let cfg = CoreConfig::new(PathBuf::from("."), true).expect("valid config");
+
+        let bad_json = handle_rpc_line("{bad", &cfg);
+        assert_eq!(bad_json.error.expect("err").code, -32700);
+
+        let bad_ver = handle_rpc_line(r#"{"jsonrpc":"1.0","id":2,"method":"health.ping"}"#, &cfg);
+        assert_eq!(bad_ver.error.expect("err").code, -32600);
+
+        let missing = handle_rpc_line(r#"{"jsonrpc":"2.0","id":3,"method":"nope"}"#, &cfg);
+        assert_eq!(missing.error.expect("err").code, -32601);
+    }
+}

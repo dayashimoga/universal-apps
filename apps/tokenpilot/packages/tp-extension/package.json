@@ -1,0 +1,73 @@
+{
+  "name": "tokenpilot-extension",
+  "displayName": "TokenPilot",
+  "description": "Local-first AI Development Efficiency Platform for Antigravity and VS Code.",
+  "version": "0.1.0",
+  "publisher": "dayashimoga",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dayashimoga/tokenpilot.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": ["AI", "Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "package": "pnpm build && vsce package --no-dependencies"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "tokenpilot.openDashboard",
+        "title": "TokenPilot: Open Knowledge Graph & Dashboard"
+      },
+      {
+        "command": "tokenpilot.healthCheck",
+        "title": "TokenPilot: Run Local Core Health Check"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "tokenpilot",
+          "title": "TokenPilot",
+          "icon": "$(pulse)"
+        }
+      ]
+    },
+    "views": {
+      "tokenpilot": [
+        {
+          "id": "tokenpilot.statusView",
+          "name": "Index & Core Status"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "TokenPilot",
+      "properties": {
+        "tokenpilot.privacy.localOnly": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep all indexing, memory, and prompt optimization 100% local."
+        },
+        "tokenpilot.coreBinaryPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional explicit path to the tokenpilot CLI binary."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^3.3.0",
+    "typescript": "^5.7.0"
+  }
+}

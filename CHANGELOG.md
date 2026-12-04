@@ -57,3 +57,7 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 ### 2026-12-04 — Stage 1 / Phase 1.1 / Subphase 1.1.1
 - Authored standalone TokenPilot documentation under `apps/tokenpilot/`: `README.md`, `CHANGELOG.md`, `docs/PRODUCT_REQUIREMENTS.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SECURITY.md`, and `docs/UI_SPEC.md`.
 - Updated `docs/REQUIREMENT_TRACEABILITY.md` (`TP-01..09` -> `IN_PROGRESS`), `TODO.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 1 / Phase 1.2 / Subphase 1.2.1
+- Implemented TokenPilot Rust workspace (`crates/tp-core`, `crates/tp-cli`) and `pnpm` workspace (`packages/tp-extension`, `packages/tp-webview`, `packages/tp-mcp`) with live stdio JSON-RPC bridge, `.vsix` packaging, and locked `Cargo.lock` + `pnpm-lock.yaml`.
+- Updated `.github/workflows/ci-tokenpilot.yml` (`cargo build --bin tokenpilot` + `pnpm 12.23.0`), `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.
