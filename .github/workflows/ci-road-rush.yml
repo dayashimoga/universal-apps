@@ -45,7 +45,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GODOT_VERSION: "4.3"
+  GODOT_VERSION: "4.3.0"
 
 jobs:
   check-ready:

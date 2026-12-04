@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 7 → Phase 7.2 → Subphase 7.2.1` (**Chrono Stages 7–9 Complete** — SQLite store, 9 calendar views, 8 themes, calculators, TZ planner, ICS/JSON/CSV & Web release build)
-**Next Action:** `Stage 10 → Phase 10.1 → Subphase 10.1.1` (**Ecosystem Audit**: Cross-app isolation check, CI/CD & standalone subtree publisher verification, full test/coverage/security gates & sign-off — **awaiting Stage 10 Phase 10.1 approval**)
+**Current Position:** `Stage 10 → Phase 10.1 → Subphase 10.1.1` (**Ecosystem Audit Complete — All 10 Stages Complete**)
+**Next Action:** **All Planned Stages (`Stage 0`–`Stage 10`) Complete.** Optional standalone GitHub push execution requires `--execute` with PAT (`STANDALONE_PUBLISH_TOKEN`).
 
 ## Stage Progress Overview
 
@@ -13,7 +13,7 @@
 | Stage 3 | TokenPilot Dev Intelligence | `DONE` (2 / 2 subphases complete) |
 | Stage 4–6 | Road Rush | `DONE` (Foundation, Gameplay & Release checks complete) |
 | Stage 7–9 | Chrono | `DONE` (Date Engine, UI/Themes & Productivity complete) |
-| Stage 10 | Ecosystem Audit | `NEXT` |
+| Stage 10 | Ecosystem Audit | `DONE` (Cross-app, CI, security & standalone dry-run verified) |
 
 ## Completion Ledger
 
@@ -40,7 +40,8 @@
 | `S4-P4.1-SP4.1.1` | Road Rush Foundation: Godot 4.3, 60 Hz sim, fair-corridor traffic, 2.5D neon renderer & 11/11 GUT | XL | 22,000 | ~15,200 est. (provider exact telemetry unavailable) | `DONE` | `42516aa` |
 | `S4-P4.2-SP4.2.1` | Road Rush Gameplay/Release: 5 modes, garage upgrades, synth SFX, ghost replay, SHA-256 save & 20/20 GUT | XL | 22,000 | ~16,100 est. (provider exact telemetry unavailable) | `DONE` | `6b086e7` |
 | `S7-P7.1-SP7.1.1` | Chrono Date Engine Foundation: Flutter + Rust `chrono-core` (91.30% cov), multi-calendars, DST, RRULE/ICS | XL | 22,000 | ~16,800 est. (provider exact telemetry unavailable) | `DONE` | `1471c1c` |
-| `S7-P7.2-SP7.2.1` | Chrono App/Release: `store.rs` SQLite, 9 views, 8 themes, calcs, TZ/ICS & Web (`90.88%` Rust / `91.13%` Dart) | XL | 22,000 | ~17,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S7-P7.2-SP7.2.1` | Chrono App/Release: `store.rs` SQLite, 9 views, 8 themes, calcs, TZ/ICS & Web (`90.88%` Rust / `91.13%` Dart) | XL | 22,000 | ~17,400 est. (provider exact telemetry unavailable) | `DONE` | `9b28c80` |
+| `S10-P10.1-SP10.1.1` | Ecosystem Audit: cross-app isolation, `ci-road-rush.yml` `4.3.0` fix, standalone dry-run & full suite | L | 14,000 | ~9,600 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Notes (non-blocking — handled by GitHub Actions runners):** Godot 4.3 installed locally via WinGet; Flutter Android `cmdline-tools`, VS Desktop C++ workload, and Apple/Xcode toolchains run on GitHub Actions CI runners; Podman Hyper-V requires Hyper-V Admin privileges.

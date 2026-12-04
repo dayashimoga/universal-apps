@@ -120,3 +120,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Added `rusqlite` SQLite storage (`rust/chrono-core/src/store.rs`) + `store_*` dispatcher ops, pure-Dart parity engine (`lib/core/date_math.dart`), conditional `dart:ffi` bridge (`lib/core/chrono_ffi*.dart`), repository (`lib/data/chrono_repository.dart`), and 8 WCAG-AA themes (`lib/theme/chrono_themes.dart`).
 - Built complete Flutter UI across 9 calendar views, unlimited year navigation & comparisons, strict `CalendarDelta`/Month-End/Feb-29/pattern calculators, multi-TZ planner, ICS/JSON/CSV export/import & Theme Studio.
 - Verified `7/7` Rust tests (**90.88%** llvm-cov), `0` clippy warnings, `flutter analyze` clean, `3/3` Flutter tests (**91.13%** Dart LCOV), `flutter build web --release`, `secret_scan.py`, and marked `CH-01..CH-12` all `VERIFIED`.
+
+### 2026-12-04 — Stage 10 / Phase 10.1 / Subphase 10.1.1 (Ecosystem Audit Complete)
+- Fixed `GODOT_VERSION` to `"4.3.0"` in `.github/workflows/ci-road-rush.yml` after inspecting live GitHub Actions `chickensoft-games/setup-godot@v2` failure (`6b086e7`).
+- Executed full ecosystem isolation audit across `apps/road-rush`, `apps/chrono`, and `apps/tokenpilot` (`0` cross-app imports, `0` broken/escaping markdown links across `57` `.md` files), `publisher.py --owner dayashimoga` dry-run across all 3 apps, and `secret_scan.py --path .`.
+- Verified all test, lint, coverage, and build gates across TokenPilot, Road Rush, Chrono, and `platform/` after final edits, marking `UX-01`, `UX-02`, `PLT-02` `VERIFIED`.

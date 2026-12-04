@@ -45,4 +45,5 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] Stage 9: Productivity & Release (events/tasks/holidays, TZ planner, 8 themes/widgets, ICS/sync, audits & packaging) (2026-12-04)
 
 ## Stage 10 — Ecosystem Audit
-- [ ] Stage 10: End-to-end multi-app, standalone repo, CI/release, security, and recovery audit
+- [x] `S10-P10.1-SP10.1.1` End-to-end multi-app, standalone repo, CI/release, security, and recovery audit (2026-12-04)
+- [x] Stage 10: End-to-end multi-app, standalone repo, CI/release, security, and recovery audit (2026-12-04)
