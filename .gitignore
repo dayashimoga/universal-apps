@@ -1,0 +1,59 @@
+# Build artifacts & caches
+**/target/
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/node_modules/
+**/dist/
+**/out/
+**/.svelte-kit/
+**/.godot/
+**/*.import
+**/export_presets.cfg.bak
+
+# Python / uv
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+
+# Databases & local runtime state
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.sqlite
+**/*.sqlite3
+
+# Packaged binaries & releases
+**/*.apk
+**/*.aab
+**/*.ipa
+**/*.vsix
+**/*.exe
+**/*.dll
+**/*.so
+**/*.dylib
+**/*.app/
+**/*.dmg
+**/*.AppImage
+**/*.pck
+
+# Logs, coverage & temp
+**/coverage/
+**/*.lcov
+**/*.log
+**/tmp/
+**/.DS_Store
+**/Thumbs.db
+
+# Secrets & local overrides (never commit)
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/*.keystore
+**/*.mobileprovision

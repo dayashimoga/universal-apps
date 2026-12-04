@@ -1,0 +1,32 @@
+# TODO Backlog (Append-Only)
+
+Never delete completed items; mark `[x]` with completion subphase ID and evidence date.
+
+## Stage 0 — Engineering Foundation
+- [x] `S0-P0.1-SP0.1.1` Initialize monorepo skeleton, core architecture, requirements, platform matrix, ADRs, status ledger (2026-12-04)
+- [ ] `S0-P0.1-SP0.1.2` Author Global Engineering Contract, Security policy, Test Strategy, DoR/DoD, Requirement Traceability Matrix, Token-Efficiency Guide
+- [ ] `S0-P0.2-SP0.2.1` Configure Antigravity `AGENTS.md`, `.agents/skills/`, and `agents/` specialized role definitions
+- [ ] `S0-P0.2-SP0.2.2` Configure Antigravity local engineering plugin & lifecycle hooks (`.agents/plugins/appsuite-eng/`)
+- [ ] `S0-P0.3-SP0.3.1` Implement `platform/app-registry` and `platform/app-scaffolder` with unit tests
+- [ ] `S0-P0.3-SP0.3.2` Implement `platform/build-orchestrator`, `test-orchestrator`, and `repository-publisher` with dry-run tests
+- [ ] `S0-P0.4-SP0.4.1` Create GitHub repos (`universal-apps`, `road-rush`, `chrono`, `tokenpilot`) & issue/PR templates (awaiting owner/visibility confirmation)
+- [ ] `S0-P0.4-SP0.4.2` Implement master, per-app, reusable, release, and subtree-publish GitHub Actions workflows
+- [ ] `S0-P0.5-SP0.5.1` Validate future-app registry scaffolding, standalone publishing, and Stage 0 gate sign-off
+
+## Stages 1–3 — TokenPilot
+- [ ] Stage 1: Foundation (extension, Rust `tp-core`, indexing, symbol/dependency graph, FTS5/memory, dashboard)
+- [ ] Stage 2: Prompt & Context Intelligence (capture, extraction, compression, tokenizers, benchmarks, MCP, analytics/privacy)
+- [ ] Stage 3: Development Intelligence (explanation, traceability, impact, bug/RCA, refactoring/review, test selection, audit)
+
+## Stages 4–6 — Road Rush
+- [ ] Stage 4: Foundation (architecture, neon/2.5D visual system, road/camera, input/physics, traffic/collision)
+- [ ] Stage 5: Gameplay (procedural gen, scoring/difficulty, modes/missions, garage, weather/FX, audio/haptics, HUD/persistence)
+- [ ] Stage 6: Release (simulation/balance, UI/perf/accessibility audits, multi-platform packaging & validation)
+
+## Stages 7–9 — Chrono
+- [ ] Stage 7: Date Engine (Rust core, leap/month-end, calendar vs elapsed arithmetic, working days, TZ/DST/RRULE, reference tests)
+- [ ] Stage 8: Calendar & Intelligence (Flutter views, unlimited nav, comparisons, patterns, timelines, specialized calculators)
+- [ ] Stage 9: Productivity & Release (events/tasks/holidays, TZ planner, 8 themes/widgets, ICS/sync, audits & packaging)
+
+## Stage 10 — Ecosystem Audit
+- [ ] Stage 10: End-to-end multi-app, standalone repo, CI/release, security, and recovery audit
