@@ -11,9 +11,9 @@ fn secret_redactor_masks_tokens_aws_keys_and_pem_headers() {
     let ghp_fake = format!("{}1234567890abcdefghij", "ghp_");
     let sk_fake = format!("{}1234567890abcdefghij", "sk-");
     let aws_fake = format!("{}1234567890ABCDEF", "AKIA");
+    let dashes = "-".repeat(5);
     let pem_fake = format!(
-        "{}\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC\n{}",
-        "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----"
+        "{dashes}BEGIN RSA PRIVATE KEY{dashes}\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC\n{dashes}END RSA PRIVATE KEY{dashes}"
     );
     let sample = format!("gh={ghp_fake} openai={sk_fake} aws={aws_fake}\n{pem_fake}\n");
 
