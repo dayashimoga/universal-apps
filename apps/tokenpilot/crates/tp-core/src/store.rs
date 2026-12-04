@@ -125,6 +125,10 @@ impl IndexStore {
         workspace_root.join(".tokenpilot").join("index.db")
     }
 
+    pub(crate) fn conn(&self) -> &Connection {
+        &self.conn
+    }
+
     fn current_git_head(workspace_root: &Path) -> Option<String> {
         let out = Command::new("git")
             .args(["rev-parse", "HEAD"])

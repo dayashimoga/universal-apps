@@ -9,6 +9,7 @@ name = "tokenpilot"
 path = "src/main.rs"
 
 [dependencies]
+serde = "1.0"
 serde_json = "1.0"
 tp-core = { path = "../tp-core" }
 

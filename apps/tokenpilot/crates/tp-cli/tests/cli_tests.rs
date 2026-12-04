@@ -48,6 +48,27 @@ fn cli_binary_executes_version_help_health_index_status_and_search() {
     assert!(search.status.success());
     assert!(String::from_utf8_lossy(&search.stdout).contains("demo.rs"));
 
+    let graph = Command::new(bin)
+        .args(["graph", "--workspace", &ws])
+        .output()
+        .expect("graph");
+    assert!(graph.status.success());
+    assert!(String::from_utf8_lossy(&graph.stdout).contains("node_count"));
+
+    let trace = Command::new(bin)
+        .args(["trace", "TP-01", "--workspace", &ws])
+        .output()
+        .expect("trace");
+    assert!(trace.status.success());
+    assert!(String::from_utf8_lossy(&trace.stdout).contains("TP-01"));
+
+    let ctx = Command::new(bin)
+        .args(["context", "pilot_entry", "--budget", "500", "--workspace", &ws])
+        .output()
+        .expect("context");
+    assert!(ctx.status.success());
+    assert!(String::from_utf8_lossy(&ctx.stdout).contains("demo.rs"));
+
     let bad = Command::new(bin).arg("--bogus").output().expect("bad");
     assert!(!bad.status.success());
 }

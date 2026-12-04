@@ -1,9 +1,12 @@
 //! Core engine, Tree-sitter AST indexer, SQLite/FTS5 store, and JSON-RPC contract for TokenPilot.
 
+pub mod graph;
 pub mod parser;
+pub mod retrieval;
 pub mod store;
 pub mod walker;
 
+use retrieval::ContextRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -128,7 +131,11 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
             serde_json::json!({
                 "workspace_root": config.workspace_root.to_string_lossy(),
                 "local_only": config.local_only,
-                "capabilities": ["health.ping", "workspace.info", "index.run", "index.status", "symbols.search"]
+                "capabilities": [
+                    "health.ping", "workspace.info",
+                    "index.run", "index.status", "symbols.search",
+                    "graph.export", "graph.neighbors", "graph.trace", "context.pack"
+                ]
             }),
         ),
         "index.run" => match IndexStore::open(config.db_path())
@@ -153,6 +160,56 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                     RpcResponse::ok(req_id, serde_json::json!({ "matches": matches }))
                 }
                 Err(e) => RpcResponse::err(req_id, -32000, format!("search error: {e}")),
+            }
+        }
+        "graph.export" => {
+            let prefix = req.params.get("filter_prefix").and_then(|v| v.as_str());
+            let include_calls = req
+                .params
+                .get("include_calls")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.build_knowledge_graph(prefix, include_calls))
+            {
+                Ok(g) => RpcResponse::ok(req_id, serde_json::to_value(g).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("graph error: {e}")),
+            }
+        }
+        "graph.neighbors" => {
+            let target = req.params.get("target").and_then(|v| v.as_str()).unwrap_or("");
+            let depth = req.params.get("depth").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
+            match IndexStore::open(config.db_path()).and_then(|s| s.subgraph_neighbors(target, depth))
+            {
+                Ok(g) => RpcResponse::ok(req_id, serde_json::to_value(g).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("neighbors error: {e}")),
+            }
+        }
+        "graph.trace" => {
+            let req_code = req
+                .params
+                .get("requirement_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            match IndexStore::open(config.db_path()).and_then(|s| s.trace_requirement(req_code)) {
+                Ok(r) => RpcResponse::ok(req_id, serde_json::to_value(r).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("trace error: {e}")),
+            }
+        }
+        "context.pack" => {
+            let ctx_req: ContextRequest = match serde_json::from_value(req.params) {
+                Ok(r) => r,
+                Err(e) => {
+                    return RpcResponse::err(req_id, -32602, format!("invalid context params: {e}"));
+                }
+            };
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.build_context_pack(&config.workspace_root, &ctx_req))
+            {
+                Ok(pack) => {
+                    RpcResponse::ok(req_id, serde_json::to_value(pack).unwrap_or(Value::Null))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("context error: {e}")),
             }
         }
         other => RpcResponse::err(req_id, -32601, format!("method not found: {other}")),

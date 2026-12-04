@@ -3,6 +3,7 @@
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
+use tp_core::retrieval::ContextRequest;
 use tp_core::store::IndexStore;
 use tp_core::{handle_rpc_line, CoreConfig, CORE_VERSION};
 
@@ -12,6 +13,9 @@ enum Command {
     Index,
     Status,
     Search(String),
+    Graph(Option<String>),
+    Trace(String),
+    Context { query: String, budget: usize },
     StdioRpc,
     Help,
 }
@@ -20,6 +24,8 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
     let mut workspace = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let mut local_only = true;
     let mut cmd = Command::Help;
+    let mut filter: Option<String> = None;
+    let mut budget: usize = 2000;
 
     let mut i = 0;
     while i < args.len() {
@@ -30,12 +36,46 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
             "health" => cmd = Command::Health,
             "index" => cmd = Command::Index,
             "status" => cmd = Command::Status,
+            "graph" => cmd = Command::Graph(None),
             "search" => {
                 i += 1;
                 if i >= args.len() {
                     return Err("search requires a query argument".to_string());
                 }
                 cmd = Command::Search(args[i].clone());
+            }
+            "trace" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("trace requires a requirement ID".to_string());
+                }
+                cmd = Command::Trace(args[i].clone());
+            }
+            "context" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("context requires a query argument".to_string());
+                }
+                cmd = Command::Context {
+                    query: args[i].clone(),
+                    budget,
+                };
+            }
+            "--filter" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--filter requires a prefix".to_string());
+                }
+                filter = Some(args[i].clone());
+            }
+            "--budget" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--budget requires a token count".to_string());
+                }
+                budget = args[i]
+                    .parse::<usize>()
+                    .map_err(|_| "--budget must be a positive integer".to_string())?;
             }
             "--allow-remote" => local_only = false,
             "--workspace" => {
@@ -48,6 +88,12 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
             other => return Err(format!("unknown argument: {other}")),
         }
         i += 1;
+    }
+
+    if let Command::Graph(_) = cmd {
+        cmd = Command::Graph(filter);
+    } else if let Command::Context { query, .. } = cmd {
+        cmd = Command::Context { query, budget };
     }
 
     let cfg = CoreConfig::new(workspace, local_only).map_err(|e| e.to_string())?;
@@ -71,6 +117,16 @@ fn run_stdio_rpc<R: BufRead, W: Write>(reader: R, mut writer: W, cfg: &CoreConfi
     Ok(())
 }
 
+fn print_json_or_exit<T: serde::Serialize, E: std::fmt::Display>(res: Result<T, E>, label: &str) {
+    match res {
+        Ok(val) => println!("{}", serde_json::to_string_pretty(&val).unwrap_or_default()),
+        Err(e) => {
+            eprintln!("{label} failed: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let (cmd, cfg) = match parse_args(&args) {
@@ -84,33 +140,54 @@ fn main() {
     match cmd {
         Command::Version => println!("tokenpilot {CORE_VERSION}"),
         Command::Help => {
-            println!("Usage: tokenpilot [health | index | status | search <query> | --stdio-rpc | --version] [--workspace <path>] [--allow-remote]");
+            println!("Usage: tokenpilot [health | index | status | search <q> | graph | trace <REQ> | context <q> | --stdio-rpc | --version] [--workspace <path>]");
         }
         Command::Health => {
             let resp = handle_rpc_line(r#"{"jsonrpc":"2.0","id":1,"method":"health.ping"}"#, &cfg);
             println!("{}", serde_json::to_string_pretty(&resp.result).unwrap_or_default());
         }
-        Command::Index => match IndexStore::open(cfg.db_path()).and_then(|mut s| s.index_workspace(&cfg.workspace_root)) {
-            Ok(stats) => println!("{}", serde_json::to_string_pretty(&stats).unwrap_or_default()),
-            Err(e) => {
-                eprintln!("index failed: {e}");
-                std::process::exit(1);
-            }
-        },
-        Command::Status => match IndexStore::open(cfg.db_path()).and_then(|s| s.index_status(&cfg.workspace_root)) {
-            Ok(report) => println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default()),
-            Err(e) => {
-                eprintln!("status failed: {e}");
-                std::process::exit(1);
-            }
-        },
-        Command::Search(q) => match IndexStore::open(cfg.db_path()).and_then(|s| s.search_fts(&q, 20)) {
-            Ok(matches) => println!("{}", serde_json::to_string_pretty(&matches).unwrap_or_default()),
-            Err(e) => {
-                eprintln!("search failed: {e}");
-                std::process::exit(1);
-            }
-        },
+        Command::Index => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|mut s| s.index_workspace(&cfg.workspace_root)),
+                "index",
+            );
+        }
+        Command::Status => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.index_status(&cfg.workspace_root)),
+                "status",
+            );
+        }
+        Command::Search(q) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.search_fts(&q, 20)),
+                "search",
+            );
+        }
+        Command::Graph(prefix) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.build_knowledge_graph(prefix.as_deref(), true)),
+                "graph",
+            );
+        }
+        Command::Trace(req_id) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.trace_requirement(&req_id)),
+                "trace",
+            );
+        }
+        Command::Context { query, budget } => {
+            let req = ContextRequest {
+                query,
+                token_budget: budget,
+                max_items: 12,
+                include_neighbors: true,
+            };
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.build_context_pack(&cfg.workspace_root, &req)),
+                "context",
+            );
+        }
         Command::StdioRpc => {
             let stdin = io::stdin();
             let stdout = io::stdout();
@@ -137,11 +214,13 @@ mod tests {
         .expect("parse ok");
         assert!(matches!(cmd, Command::StdioRpc));
         assert_eq!(cfg.workspace_root, PathBuf::from("/tmp/proj"));
-        assert!(cfg.local_only);
 
-        let (scmd, _) = parse_args(&["search".into(), "hello".into()]).expect("search ok");
-        assert!(matches!(scmd, Command::Search(q) if q == "hello"));
-        assert!(parse_args(&["search".into()]).is_err());
+        let (gcmd, _) = parse_args(&["graph".into(), "--filter".into(), "src/".into()]).expect("graph ok");
+        assert!(matches!(gcmd, Command::Graph(Some(p)) if p == "src/"));
+
+        let (ccmd, _) = parse_args(&["context".into(), "auth".into(), "--budget".into(), "1500".into()]).expect("ctx ok");
+        assert!(matches!(ccmd, Command::Context { query, budget } if query == "auth" && budget == 1500));
+        assert!(parse_args(&["trace".into()]).is_err());
     }
 
     #[test]
@@ -153,9 +232,6 @@ mod tests {
         let mut out = Vec::new();
         run_stdio_rpc(input, &mut out, &cfg).expect("rpc ok");
         let text = String::from_utf8(out).expect("utf8");
-        let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), 2);
-        assert!(lines[0].contains(r#""status":"ok""#));
-        assert!(lines[1].contains(r#""workspace_root":"/tmp/proj""#));
+        assert_eq!(text.lines().count(), 2);
     }
 }

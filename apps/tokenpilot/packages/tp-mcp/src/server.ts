@@ -12,7 +12,10 @@ export interface McpResponse {
   error?: { code: number; message: string };
 }
 
-export type CoreHealthFn = () => Promise<Record<string, unknown>>;
+export type CoreRpcCaller = (
+  method: string,
+  params?: Record<string, unknown>,
+) => Promise<Record<string, unknown>>;
 
 export const MCP_TOOLS = [
   {
@@ -20,9 +23,62 @@ export const MCP_TOOLS = [
     description: "Check local TokenPilot Rust core health, protocol version, and privacy mode.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
+  {
+    name: "tp_search",
+    description: "Search indexed AST symbols via SQLite FTS5 BM25 ranking.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        query: { type: "string" },
+        limit: { type: "number" },
+      },
+    },
+  },
+  {
+    name: "tp_graph",
+    description: "Export Project Knowledge Graph nodes, dependency edges, and summary stats.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        filter_prefix: { type: "string" },
+        include_calls: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "tp_trace",
+    description: "Trace a requirement ID across docs, implementation files, symbols, and tests.",
+    inputSchema: {
+      type: "object",
+      required: ["requirement_id"],
+      properties: { requirement_id: { type: "string" } },
+    },
+  },
+  {
+    name: "tp_context_pack",
+    description: "Build a deduplicated, freshness-verified context pack within a token budget.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        query: { type: "string" },
+        token_budget: { type: "number" },
+        max_items: { type: "number" },
+      },
+    },
+  },
 ];
 
-export async function handleMcpRequest(req: McpRequest, getHealth: CoreHealthFn): Promise<McpResponse> {
+const TOOL_TO_RPC: Record<string, string> = {
+  tp_health: "health.ping",
+  tp_search: "symbols.search",
+  tp_graph: "graph.export",
+  tp_trace: "graph.trace",
+  tp_context_pack: "context.pack",
+};
+
+export async function handleMcpRequest(req: McpRequest, callCore: CoreRpcCaller): Promise<McpResponse> {
   const id = req.id ?? null;
   if (req.jsonrpc !== "2.0") {
     return { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid JSON-RPC version" } };
@@ -43,15 +99,17 @@ export async function handleMcpRequest(req: McpRequest, getHealth: CoreHealthFn)
       return { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } };
     case "tools/call": {
       const name = String(req.params?.name ?? "");
-      if (name !== "tp_health") {
+      const rpcMethod = TOOL_TO_RPC[name];
+      if (!rpcMethod) {
         return { jsonrpc: "2.0", id, error: { code: -32601, message: `Unknown tool: ${name}` } };
       }
-      const health = await getHealth();
+      const args = (req.params?.arguments as Record<string, unknown> | undefined) ?? {};
+      const payload = await callCore(rpcMethod, args);
       return {
         jsonrpc: "2.0",
         id,
         result: {
-          content: [{ type: "text", text: JSON.stringify(health) }],
+          content: [{ type: "text", text: JSON.stringify(payload) }],
         },
       };
     }

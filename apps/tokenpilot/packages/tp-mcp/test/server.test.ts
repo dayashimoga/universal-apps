@@ -2,34 +2,60 @@ import { describe, expect, it } from "vitest";
 import { handleMcpRequest } from "../src/server.js";
 
 describe("tokenpilot-mcp server", () => {
-  const mockHealth = async () => ({ status: "ok", core_version: "0.1.0", local_only: true });
-
-  it("handles initialize and tools/list", async () => {
-    const initRes = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize" }, mockHealth);
-    expect((initRes.result as { serverInfo: { name: string } }).serverInfo.name).toBe("tokenpilot-mcp");
-
-    const listRes = await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" }, mockHealth);
-    const tools = (listRes.result as { tools: Array<{ name: string }> }).tools;
-    expect(tools.map((t) => t.name)).toContain("tp_health");
+  const mockCore = async (method: string, params?: Record<string, unknown>) => ({
+    method,
+    params: params ?? {},
+    status: "ok",
+    local_only: true,
   });
 
-  it("calls tp_health and rejects unknown tools/methods", async () => {
+  it("handles initialize and lists all 5 tools", async () => {
+    const initRes = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize" }, mockCore);
+    expect((initRes.result as { serverInfo: { name: string } }).serverInfo.name).toBe("tokenpilot-mcp");
+
+    const listRes = await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" }, mockCore);
+    const tools = (listRes.result as { tools: Array<{ name: string }> }).tools;
+    expect(tools.map((t) => t.name)).toEqual([
+      "tp_health",
+      "tp_search",
+      "tp_graph",
+      "tp_trace",
+      "tp_context_pack",
+    ]);
+  });
+
+  it("routes tp_health, tp_context_pack, and rejects unknown tools/methods", async () => {
     const callRes = await handleMcpRequest(
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "tp_health" } },
-      mockHealth,
+      mockCore,
     );
     const content = (callRes.result as { content: Array<{ text: string }> }).content;
-    expect(JSON.parse(content[0].text)).toMatchObject({ status: "ok", local_only: true });
+    expect(JSON.parse(content[0].text)).toMatchObject({ method: "health.ping", local_only: true });
+
+    const ctxRes = await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 6,
+        method: "tools/call",
+        params: { name: "tp_context_pack", arguments: { query: "retrieveContext", token_budget: 800 } },
+      },
+      mockCore,
+    );
+    const ctxContent = (ctxRes.result as { content: Array<{ text: string }> }).content;
+    expect(JSON.parse(ctxContent[0].text)).toMatchObject({
+      method: "context.pack",
+      params: { query: "retrieveContext", token_budget: 800 },
+    });
 
     const badTool = await handleMcpRequest(
       { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "missing" } },
-      mockHealth,
+      mockCore,
     );
     expect(badTool.error?.code).toBe(-32601);
 
     const badVer = await handleMcpRequest(
       { jsonrpc: "1.0" as "2.0", id: 5, method: "initialize" },
-      mockHealth,
+      mockCore,
     );
     expect(badVer.error?.code).toBe(-32600);
   });
