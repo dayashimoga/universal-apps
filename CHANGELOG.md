@@ -104,3 +104,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented decoupled 60 Hz deterministic simulation core (`src/sim/game_config.gd`, `prng.gd`, `vehicle_state.gd`, `collision.gd`, `traffic_gen.gd`, `simulation.gd`) featuring swept-AABB collision, near-miss halo detection, and provably fair open-corridor traffic invariants.
 - Implemented multi-input normalizer (`src/input/input_normalizer.gd`), neon 2.5D `RendererBridge` (`src/render/renderer_bridge.gd`), HUD controller with reduced-shake toggle (`src/ui/hud_controller.gd`), and playable `scenes/Main.tscn` (`src/main.gd`).
 - Verified `gdlint src/ tests/` (`0` issues), `godot --headless --path apps/road-rush -s addons/gut/gut_cmdln.gd -gexit` (`4/4` suites, `11/11` tests, `177` assertions, including `10,200`-tick corridor solvability), `--quit` scene smoke launch, and updated `.github/workflows/ci-road-rush.yml` (`--import` + `set -o pipefail`).
+
+### 2026-12-04 — Stage 4 / Phase 4.2 / Subphase 4.2.1 (Road Rush Complete)
+- Added 5 game modes (`endless`, `levels`, `missions` Boss Escape, `time_trial`, `daily` deterministic date seed) in `apps/road-rush/src/sim/modes.gd`.
+- Implemented functional Vehicle Garage & stat upgrades (`src/sim/garage.gd`: 4 unlockable neon cars, 5 stat upgrades backed by real acceleration/handling/boost/shield/pickup-magnet physics).
+- Added deterministic replay & Ghost Racer (`src/sim/replay.gd`), SHA-256 envelope persistence (`src/persistence/save_store.gd`), synthesized audio/haptics bridge (`src/audio/sfx_engine.gd`), dynamic weather (`clear`, `neon_rain`, `cyber_fog`), graphics presets, and accessibility toggles (`renderer_bridge.gd`, `hud_controller.gd`, `main.gd`).
+- Added 3 GUT suites + 60 FPS frame budget test (`20/20` tests across `7` suites), verified `gdlint` clean, `secret_scan.py` clean, and marked `RR-05..RR-10` `VERIFIED`.

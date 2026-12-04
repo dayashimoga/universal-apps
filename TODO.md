@@ -32,10 +32,10 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 
 ## Stages 4–6 — Road Rush
 - [x] `S4-P4.1-SP4.1.1` Road Rush Foundation: Godot 4.3 setup, decoupled 60 Hz sim core, fair-corridor traffic invariant, input normalizer, neon 2.5D RendererBridge & HUD (`11/11` GUT tests, `gdlint` clean) (2026-12-04)
-- [ ] `S4-P4.2-SP4.2.1` Road Rush Gameplay Expansion: procedural modes (Endless/Levels/Missions/Time Trials), garage upgrades, weather/lighting FX, SFX/haptics, ghost replay & accessibility settings
-- [ ] Stage 4: Foundation (architecture, neon/2.5D visual system, road/camera, input/physics, traffic/collision)
-- [ ] Stage 5: Gameplay (procedural gen, scoring/difficulty, modes/missions, garage, weather/FX, audio/haptics, HUD/persistence)
-- [ ] Stage 6: Release (simulation/balance, UI/perf/accessibility audits, multi-platform packaging & validation)
+- [x] `S4-P4.2-SP4.2.1` Road Rush Gameplay Expansion: procedural modes (Endless/Levels/Missions/Time Trials), garage upgrades, weather/lighting FX, SFX/haptics, ghost replay & accessibility settings (`20/20` GUT tests, SHA-256 saves, 60 FPS frame budget) (2026-12-04)
+- [x] Stage 4: Foundation (architecture, neon/2.5D visual system, road/camera, input/physics, traffic/collision) (2026-12-04)
+- [x] Stage 5: Gameplay (procedural gen, scoring/difficulty, modes/missions, garage, weather/FX, audio/haptics, HUD/persistence) (2026-12-04)
+- [x] Stage 6: Release (simulation/balance, UI/perf/accessibility audits, multi-platform packaging & validation) (2026-12-04)
 
 ## Stages 7–9 — Chrono
 - [ ] Stage 7: Date Engine (Rust core, leap/month-end, calendar vs elapsed arithmetic, working days, TZ/DST/RRULE, reference tests)

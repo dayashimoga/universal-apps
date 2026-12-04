@@ -10,3 +10,9 @@ Append-only history for `apps/road-rush`.
 - Implemented decoupled 60 Hz deterministic simulation core (`src/sim/game_config.gd`, `prng.gd`, `vehicle_state.gd`, `collision.gd`, `traffic_gen.gd`, `simulation.gd`) with swept-AABB hitboxes and provably fair open-corridor traffic invariants.
 - Implemented unified input normalizer (`src/input/input_normalizer.gd`), neon 2.5D `RendererBridge` (`src/render/renderer_bridge.gd`), HUD controller (`src/ui/hud_controller.gd`), and playable `scenes/Main.tscn` (`src/main.gd`).
 - Verified headless Godot tests (including 10,000-tick solvability invariant) and `gdlint` cleanly.
+
+### 2026-12-04 — Stage 4 / Phase 4.2 / Subphase 4.2.1 (Gameplay, Modes, Garage & Audit)
+- Added 5 playable game modes (`endless`, `levels`, `missions` Boss Escape, `time_trial`, `daily` deterministic date seed) in `src/sim/modes.gd`.
+- Implemented functional Vehicle Garage & upgrades (`src/sim/garage.gd`: 4 unlockable neon cars, 5 stat upgrades backed by `accel`/`handling`/`boost`/`shield`/`magnet` mechanics + roadside pickups & shield collision absorption).
+- Added deterministic replay & Ghost Racer trace playback (`src/sim/replay.gd`), SHA-256 checksum-enveloped save persistence (`src/persistence/save_store.gd`), synthesized audio + haptic trigger bridge (`src/audio/sfx_engine.gd`), dynamic weather (`clear`, `neon_rain`, `cyber_fog`), graphics quality tiers, and colorblind/reduced-shake/reduced-flash settings (`src/render/renderer_bridge.gd`, `src/ui/hud_controller.gd`, `src/main.gd`).
+- Added GUT suites (`test_modes_and_boss.gd`, `test_garage_and_pickups.gd`, `test_replay_and_save_store.gd`, and 60 FPS simulation frame budget check): 7/7 suites (`20/20` tests, `gdlint` clean).

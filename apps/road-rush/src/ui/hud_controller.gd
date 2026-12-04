@@ -1,22 +1,52 @@
 class_name RRHudController
 extends CanvasLayer
 
-signal start_requested
+signal start_requested(mode_id: String, ghost_enabled: bool)
 signal pause_requested
 signal touch_steer_changed(left_pressed: bool, right_pressed: bool)
-signal reduced_shake_toggled(enabled: bool)
+signal settings_changed(new_settings: Dictionary)
+signal garage_buy_vehicle(vehicle_id: String)
+signal garage_buy_upgrade(stat_key: String)
 
 var _distance_lbl: Label
 var _score_lbl: Label
+var _status_lbl: Label
 var _speed_lbl: Label
 var _boost_bar: ProgressBar
+
 var _overlay: PanelContainer
 var _overlay_title: Label
 var _overlay_body: Label
+var _mode_btn: Button
+var _ghost_toggle: CheckButton
 var _start_btn: Button
+
+var _garage_panel: PanelContainer
+var _garage_credits_lbl: Label
+var _garage_vehicle_btns: Dictionary = {}
+var _garage_upgrade_btns: Dictionary = {}
+
+var _settings_panel: PanelContainer
+var _quality_btn: Button
+var _palette_btn: Button
 var _shake_toggle: CheckButton
+var _flash_toggle: CheckButton
+var _mute_toggle: CheckButton
+var _haptics_toggle: CheckButton
+
 var _left_held: bool = false
 var _right_held: bool = false
+var _mode_idx: int = 0
+var _quality_idx: int = 0
+var _palette_idx: int = 0
+var _settings: Dictionary = {
+	"graphics_quality": "high",
+	"colorblind_palette": "default",
+	"reduced_shake": false,
+	"reduced_flash": false,
+	"audio_muted": false,
+	"haptics_enabled": true,
+}
 
 
 func _ready() -> void:
@@ -26,56 +56,73 @@ func _ready() -> void:
 func _build_hud() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	add_child(margin)
 
 	var root_vbox := VBoxContainer.new()
 	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(root_vbox)
 
-	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 14)
-	root_vbox.add_child(top_bar)
-
-	var pause_btn := Button.new()
-	pause_btn.text = "II / Menu"
-	pause_btn.pressed.connect(func() -> void: pause_requested.emit())
-	top_bar.add_child(pause_btn)
-
-	_distance_lbl = Label.new()
-	_distance_lbl.text = "0 m"
-	_distance_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_child(_distance_lbl)
-
-	_score_lbl = Label.new()
-	_score_lbl.text = "SCORE 0 | x1"
-	_score_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_child(_score_lbl)
-
-	_speed_lbl = Label.new()
-	_speed_lbl.text = "100 KM/H"
-	top_bar.add_child(_speed_lbl)
-
-	_boost_bar = ProgressBar.new()
-	_boost_bar.custom_minimum_size = Vector2(130, 18)
-	_boost_bar.max_value = 100.0
-	_boost_bar.value = 100.0
-	_boost_bar.show_percentage = false
-	top_bar.add_child(_boost_bar)
+	_build_top_bar(root_vbox)
 
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_vbox.add_child(center)
 
+	var stack := VBoxContainer.new()
+	center.add_child(stack)
+	_build_main_overlay(stack)
+	_build_garage_panel(stack)
+	_build_settings_panel(stack)
+	_build_touch_row(root_vbox)
+
+
+func _build_top_bar(parent: VBoxContainer) -> void:
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	parent.add_child(top)
+
+	var pause_btn := Button.new()
+	pause_btn.text = "II / Menu"
+	pause_btn.pressed.connect(func() -> void: pause_requested.emit())
+	top.add_child(pause_btn)
+
+	_distance_lbl = Label.new()
+	_distance_lbl.text = "0 m"
+	_distance_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_distance_lbl)
+
+	_score_lbl = Label.new()
+	_score_lbl.text = "SCORE 0 | x1"
+	_score_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_score_lbl)
+
+	_status_lbl = Label.new()
+	_status_lbl.text = "SHD 0 | 0 CR"
+	top.add_child(_status_lbl)
+
+	_speed_lbl = Label.new()
+	_speed_lbl.text = "100 KM/H"
+	top.add_child(_speed_lbl)
+
+	_boost_bar = ProgressBar.new()
+	_boost_bar.custom_minimum_size = Vector2(120, 18)
+	_boost_bar.max_value = 100.0
+	_boost_bar.value = 100.0
+	_boost_bar.show_percentage = false
+	top.add_child(_boost_bar)
+
+
+func _build_main_overlay(parent: VBoxContainer) -> void:
 	_overlay = PanelContainer.new()
-	_overlay.custom_minimum_size = Vector2(400, 220)
-	center.add_child(_overlay)
+	_overlay.custom_minimum_size = Vector2(460, 250)
+	parent.add_child(_overlay)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	_overlay.add_child(box)
 
 	_overlay_title = Label.new()
@@ -84,40 +131,213 @@ func _build_hud() -> void:
 	box.add_child(_overlay_title)
 
 	_overlay_body = Label.new()
-	_overlay_body.text = "A/D or Left/Right to steer | W/Space Boost | S Brake"
 	_overlay_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_overlay_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_overlay_body)
 
-	_shake_toggle = CheckButton.new()
-	_shake_toggle.text = "Reduced Camera Shake"
-	_shake_toggle.toggled.connect(func(v: bool) -> void: reduced_shake_toggled.emit(v))
-	box.add_child(_shake_toggle)
+	_mode_btn = Button.new()
+	_mode_btn.pressed.connect(_cycle_mode)
+	box.add_child(_mode_btn)
+	_refresh_mode_label()
+
+	_ghost_toggle = CheckButton.new()
+	_ghost_toggle.text = "Race Against Best Ghost"
+	box.add_child(_ghost_toggle)
+
+	var nav_row := HBoxContainer.new()
+	nav_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	nav_row.add_theme_constant_override("separation", 10)
+	box.add_child(nav_row)
+
+	var garage_btn := Button.new()
+	garage_btn.text = "Garage & Upgrades"
+	garage_btn.pressed.connect(func() -> void: _show_subpanel("garage"))
+	nav_row.add_child(garage_btn)
+
+	var cfg_btn := Button.new()
+	cfg_btn.text = "Settings & A11y"
+	cfg_btn.pressed.connect(func() -> void: _show_subpanel("settings"))
+	nav_row.add_child(cfg_btn)
 
 	_start_btn = Button.new()
 	_start_btn.text = "START RUN"
-	_start_btn.pressed.connect(func() -> void: start_requested.emit())
+	_start_btn.pressed.connect(func() -> void:
+		var ids := RRModes.list_ids()
+		start_requested.emit(ids[_mode_idx], _ghost_toggle.button_pressed)
+	)
 	box.add_child(_start_btn)
 
-	var touch_row := HBoxContainer.new()
-	touch_row.add_theme_constant_override("separation", 24)
-	root_vbox.add_child(touch_row)
+
+func _build_garage_panel(parent: VBoxContainer) -> void:
+	_garage_panel = PanelContainer.new()
+	_garage_panel.visible = false
+	_garage_panel.custom_minimum_size = Vector2(520, 320)
+	parent.add_child(_garage_panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	_garage_panel.add_child(box)
+
+	_garage_credits_lbl = Label.new()
+	_garage_credits_lbl.text = "GARAGE | 0 CR"
+	box.add_child(_garage_credits_lbl)
+
+	for vid in RRGarage.vehicle_ids():
+		var btn := Button.new()
+		btn.pressed.connect(func() -> void: garage_buy_vehicle.emit(vid))
+		box.add_child(btn)
+		_garage_vehicle_btns[vid] = btn
+
+	for stat in ["accel", "handling", "boost", "shield", "magnet"]:
+		var ubtn := Button.new()
+		ubtn.pressed.connect(func() -> void: garage_buy_upgrade.emit(stat))
+		box.add_child(ubtn)
+		_garage_upgrade_btns[stat] = ubtn
+
+	var close_btn := Button.new()
+	close_btn.text = "Back"
+	close_btn.pressed.connect(func() -> void: _show_subpanel("main"))
+	box.add_child(close_btn)
+
+
+func _build_settings_panel(parent: VBoxContainer) -> void:
+	_settings_panel = PanelContainer.new()
+	_settings_panel.visible = false
+	_settings_panel.custom_minimum_size = Vector2(460, 300)
+	parent.add_child(_settings_panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	_settings_panel.add_child(box)
+
+	_quality_btn = Button.new()
+	_quality_btn.pressed.connect(_cycle_quality)
+	box.add_child(_quality_btn)
+
+	_palette_btn = Button.new()
+	_palette_btn.pressed.connect(_cycle_palette)
+	box.add_child(_palette_btn)
+
+	_shake_toggle = CheckButton.new()
+	_shake_toggle.text = "Reduced Camera Shake"
+	_shake_toggle.toggled.connect(func(v: bool) -> void: _set_cfg("reduced_shake", v))
+	box.add_child(_shake_toggle)
+
+	_flash_toggle = CheckButton.new()
+	_flash_toggle.text = "Reduced Hazard Flash"
+	_flash_toggle.toggled.connect(func(v: bool) -> void: _set_cfg("reduced_flash", v))
+	box.add_child(_flash_toggle)
+
+	_mute_toggle = CheckButton.new()
+	_mute_toggle.text = "Mute Synthesized Audio"
+	_mute_toggle.toggled.connect(func(v: bool) -> void: _set_cfg("audio_muted", v))
+	box.add_child(_mute_toggle)
+
+	_haptics_toggle = CheckButton.new()
+	_haptics_toggle.text = "Enable Haptics Vibration"
+	_haptics_toggle.toggled.connect(func(v: bool) -> void: _set_cfg("haptics_enabled", v))
+	box.add_child(_haptics_toggle)
+
+	var back_btn := Button.new()
+	back_btn.text = "Back"
+	back_btn.pressed.connect(func() -> void: _show_subpanel("main"))
+	box.add_child(back_btn)
+	apply_settings_ui(_settings)
+
+
+func _build_touch_row(parent: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	parent.add_child(row)
 
 	var left_btn := Button.new()
 	left_btn.text = "< STEER LEFT"
 	left_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_btn.modulate = Color(1, 1, 1, 0.38)
+	left_btn.modulate = Color(1, 1, 1, 0.36)
 	left_btn.button_down.connect(func() -> void: _set_touch(true, _right_held))
 	left_btn.button_up.connect(func() -> void: _set_touch(false, _right_held))
-	touch_row.add_child(left_btn)
+	row.add_child(left_btn)
 
 	var right_btn := Button.new()
 	right_btn.text = "STEER RIGHT >"
 	right_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_btn.modulate = Color(1, 1, 1, 0.38)
+	right_btn.modulate = Color(1, 1, 1, 0.36)
 	right_btn.button_down.connect(func() -> void: _set_touch(_left_held, true))
 	right_btn.button_up.connect(func() -> void: _set_touch(_left_held, false))
-	touch_row.add_child(right_btn)
+	row.add_child(right_btn)
+
+
+func _show_subpanel(which: String) -> void:
+	_overlay.visible = (which == "main")
+	_garage_panel.visible = (which == "garage")
+	_settings_panel.visible = (which == "settings")
+
+
+func _cycle_mode() -> void:
+	var ids := RRModes.list_ids()
+	_mode_idx = (_mode_idx + 1) % ids.size()
+	_refresh_mode_label()
+
+
+func _refresh_mode_label() -> void:
+	var ids := RRModes.list_ids()
+	var spec := RRModes.get_spec(ids[_mode_idx])
+	_mode_btn.text = "Mode: %s (Tap to Switch)" % str(spec["title"])
+	if _overlay_title.text == "ROAD RUSH":
+		_overlay_body.text = str(spec["description"])
+
+
+func _cycle_quality() -> void:
+	var opts := ["high", "medium", "low"]
+	_quality_idx = (_quality_idx + 1) % opts.size()
+	_set_cfg("graphics_quality", opts[_quality_idx])
+
+
+func _cycle_palette() -> void:
+	var opts := ["default", "deuteranopia", "high_contrast"]
+	_palette_idx = (_palette_idx + 1) % opts.size()
+	_set_cfg("colorblind_palette", opts[_palette_idx])
+
+
+func _set_cfg(key: String, value: Variant) -> void:
+	_settings[key] = value
+	apply_settings_ui(_settings)
+	settings_changed.emit(_settings.duplicate())
+
+
+func apply_settings_ui(cfg: Dictionary) -> void:
+	_settings = cfg.duplicate()
+	var q := str(_settings.get("graphics_quality", "high"))
+	var p := str(_settings.get("colorblind_palette", "default"))
+	_quality_btn.text = "Graphics Quality: %s" % q.capitalize()
+	_palette_btn.text = "Color Palette: %s" % p.capitalize()
+	_shake_toggle.button_pressed = bool(_settings.get("reduced_shake", false))
+	_flash_toggle.button_pressed = bool(_settings.get("reduced_flash", false))
+	_mute_toggle.button_pressed = bool(_settings.get("audio_muted", false))
+	_haptics_toggle.button_pressed = bool(_settings.get("haptics_enabled", true))
+
+
+func refresh_garage_ui(garage: RRGarage) -> void:
+	_garage_credits_lbl.text = "GARAGE & UPGRADES | Credits: %d CR" % garage.credits
+	for vid in RRGarage.vehicle_ids():
+		var spec: Dictionary = RRGarage.VEHICLES[vid]
+		var btn: Button = _garage_vehicle_btns[vid]
+		if garage.selected_vehicle == vid:
+			btn.text = "%s [EQUIPPED]" % str(spec["name"])
+		elif garage.is_unlocked(vid):
+			btn.text = "%s [EQUIP]" % str(spec["name"])
+		else:
+			btn.text = "Unlock %s (%d CR)" % [str(spec["name"]), int(spec["cost"])]
+
+	for stat in _garage_upgrade_btns.keys():
+		var lvl := int(garage.upgrades.get(stat, 0))
+		var cost := garage.upgrade_cost(stat)
+		var ubtn: Button = _garage_upgrade_btns[stat]
+		ubtn.text = (
+			"%s Lv %d/%d (MAX)" % [stat.capitalize(), lvl, RRGarage.MAX_UPGRADE_LEVEL]
+			if cost < 0
+			else "Upgrade %s Lv %d->%d (%d CR)" % [stat.capitalize(), lvl, lvl + 1, cost]
+		)
 
 
 func _set_touch(left_on: bool, right_on: bool) -> void:
@@ -126,35 +346,52 @@ func _set_touch(left_on: bool, right_on: bool) -> void:
 	touch_steer_changed.emit(_left_held, _right_held)
 
 
-func set_reduced_shake_ui(enabled: bool) -> void:
-	if _shake_toggle != null:
-		_shake_toggle.button_pressed = enabled
+func update_from_snapshot(snap: Dictionary, total_credits: int) -> void:
+	var dist := int(round(float(snap.get("distance_m", 0.0))))
+	var target := int(round(float(snap.get("target_distance_m", 0.0))))
+	var rem_t := float(snap.get("time_remaining_s", 0.0))
+	if rem_t > 0.0:
+		_distance_lbl.text = "%d m | %.1fs left" % [dist, rem_t]
+	elif target > 0:
+		_distance_lbl.text = "%d / %d m" % [dist, target]
+	else:
+		_distance_lbl.text = "%d m" % dist
 
-
-func update_from_snapshot(snap: Dictionary) -> void:
-	_distance_lbl.text = "%d m" % int(round(float(snap.get("distance_m", 0.0))))
 	_score_lbl.text = "SCORE %d | x%d (BEST %d)" % [
 		int(snap.get("score", 0)),
 		int(snap.get("combo", 1)),
 		int(snap.get("best_score", 0)),
 	]
+	_status_lbl.text = "SHD %d | %d CR" % [int(snap.get("shield_charges", 0)), total_credits]
 	_speed_lbl.text = "%d KM/H" % int(snap.get("speed_kmh", 0))
 	_boost_bar.value = float(snap.get("boost_meter", 1.0)) * 100.0
 
 	var st: int = int(snap.get("state", RRSimulation.PlayState.READY))
-	_overlay.visible = st != RRSimulation.PlayState.PLAYING
+	var active := st == RRSimulation.PlayState.PLAYING
+	if active:
+		_overlay.visible = false
+		_garage_panel.visible = false
+		_settings_panel.visible = false
+		return
+	if not _garage_panel.visible and not _settings_panel.visible:
+		_overlay.visible = true
+
 	if st == RRSimulation.PlayState.READY:
 		_overlay_title.text = "ROAD RUSH"
 		_start_btn.text = "START RUN"
 	elif st == RRSimulation.PlayState.PAUSED:
 		_overlay_title.text = "PAUSED"
-		_overlay_body.text = "Best Score: %d | Press Resume or Esc" % int(snap.get("best_score", 0))
+		_overlay_body.text = "Best: %d | Credits: %d" % [int(snap.get("best_score", 0)), total_credits]
 		_start_btn.text = "RESTART RUN"
 	elif st == RRSimulation.PlayState.CRASHED:
 		_overlay_title.text = "WIPEOUT!"
-		_overlay_body.text = "Distance: %d m | Near Misses: %d | Best: %d" % [
-			int(round(float(snap.get("distance_m", 0.0)))),
-			int(snap.get("near_misses", 0)),
-			int(snap.get("best_score", 0)),
+		_overlay_body.text = "%d m | Near Misses: %d | +%d CR" % [
+			dist, int(snap.get("near_misses", 0)), int(snap.get("run_credits", 0))
 		]
 		_start_btn.text = "RETRY (R)"
+	elif st == RRSimulation.PlayState.COMPLETED:
+		_overlay_title.text = "SECTOR CLEARED!"
+		_overlay_body.text = "Score: %d | Bonus Credits: +%d CR" % [
+			int(snap.get("score", 0)), int(snap.get("run_credits", 0))
+		]
+		_start_btn.text = "RUN AGAIN"

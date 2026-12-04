@@ -8,10 +8,12 @@
 - **Telemetry & Shields:** `#22D3EE` (Cyber Cyan), `#F59E0B` (Near-Miss Amber)
 - **Typography Contrast:** High-contrast `#F8FAFC` on translucent `#0E092B` HUD panels (`> 10:1` WCAG AAA).
 
-## 2. Screen Inventory (Foundation Phase 4.1)
-1. **Start Overlay:** Mode summary, key/touch legend, Start CTA (`Enter` / `Space` / Tap).
-2. **Active Play HUD:** Top-left Home/Pause icon button, top-center distance & score/combo pill, top-right Speed (`KM/H`) + Boost meter, bottom-left/right subtle semi-transparent touch steering zones (auto-active on touch/click or dual-control mode).
-3. **Pause / Crash Overlay:** Run distance, peak speed, near-misses, high score (`user://`), Instant Retry (`R` / `Enter` / Button) and Main Overlay return.
+## 2. Screen Inventory (Complete Phase 4.2)
+1. **Start / Mode Overlay:** Mode switcher (`Endless`, `Sector 1`, `Mission: Boss Escape`, `45s Overdrive Sprint`, `Daily Curated Seed`), Ghost Racer toggle, navigation to Garage & Settings, Start CTA.
+2. **Active Play HUD:** Top-left Home/Pause icon button, distance/goal/timer readout, score/combo/best readout, Shields & Credits counters, Speed (`KM/H`) & Boost meter, bottom left/right semi-transparent touch steering buttons.
+3. **Vehicle Garage & Upgrades Panel:** Live credit balance, 4 unlockable/equippable vehicles (`Crimson Viper`, `Cyan Phantom`, `Emerald Apex`, `Gold Valkyrie`), and 5 real functional upgrades (`Accel`, `Handling`, `Boost`, `Shield`, `Magnet`).
+4. **Settings & Accessibility Panel:** `Graphics Quality` (`high`/`medium`/`low`), `Colorblind Palette` (`default`/`deuteranopia`/`high_contrast`), `Reduced Camera Shake`, `Reduced Hazard Flash`, `Mute Synthesized Audio`, `Enable Haptics`.
+5. **Pause / Wipeout / Sector Cleared Overlay:** Final stats, earned credits, Instant Retry (`R` / Button) and Replay Ghost option.
 
 ## 3. Accessibility & 60 FPS Discipline
 - Zero blocking allocations inside `_draw()`; fixed `60 Hz` accumulator tick decoupled from render frame rate.

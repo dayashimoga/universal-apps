@@ -1,56 +1,131 @@
 class_name RRSimulation
 extends RefCounted
 
-enum PlayState { READY, PLAYING, PAUSED, CRASHED }
+enum PlayState { READY, PLAYING, PAUSED, CRASHED, COMPLETED }
 
 var state: PlayState = PlayState.READY
+var mode_id: String = "endless"
+var weather: String = "clear"
 var player: RRVehicleState = null
 var traffic: Array[RRVehicleState] = []
+var pickups: Array[Dictionary] = []
 var rng: RRSeededRng = RRSeededRng.new()
 var traffic_gen: RRFairTrafficGen = RRFairTrafficGen.new()
 
 var distance_m: float = 0.0
 var road_scroll_m: float = 0.0
+var target_distance_m: float = 0.0
+var time_remaining_s: float = 0.0
 var score: int = 0
 var best_score: int = 0
+var run_credits: int = 0
 var combo: int = 1
 var near_misses: int = 0
 var elapsed_s: float = 0.0
 var speed_mps: float = RRConfig.BASE_CRUISE_SPEED_MPS
 var boost_meter: float = 1.0
+var shield_charges: int = 0
+var invuln_s: float = 0.0
 var camera_trauma: float = 0.0
 var difficulty: float = 0.0
+
+var boss_enabled: bool = false
+var boss_phase: String = "idle"
+var boss_timer_s: float = 4.0
+var boss_lanes: Array[int] = []
+
+var pending_events: Array[String] = []
+var replay_recorder: RRReplay = null
+var ghost_trace: Array[Dictionary] = []
+var ghost_tick: int = 0
+
+var _stats: Dictionary = {}
 var _accumulator_s: float = 0.0
 var _combo_timer_s: float = 0.0
+var _pickup_dist_m: float = 28.0
 
 
 func _init(initial_seed: int = 1337) -> void:
 	reset(initial_seed)
 
 
-func reset(initial_seed: int = 1337) -> void:
+func reset(
+	initial_seed: int = 1337,
+	selected_mode: String = "endless",
+	effective_stats: Dictionary = {}
+) -> void:
 	state = PlayState.READY
+	mode_id = selected_mode
+	var spec := RRModes.get_spec(mode_id)
+	weather = str(spec.get("weather", "clear"))
+	target_distance_m = float(spec.get("target_distance_m", 0.0))
+	time_remaining_s = float(spec.get("time_limit_s", 0.0))
+	boss_enabled = bool(spec.get("boss_enabled", false))
+
+	_stats = effective_stats if not effective_stats.is_empty() else {
+		"color": "#FF3B30",
+		"accel": 1.0,
+		"handling": 1.0,
+		"boost_drain_scale": 1.0,
+		"boost_mult": 1.0,
+		"shields": 0,
+		"magnet_radius_m": 1.6,
+	}
+
 	rng.reseed(initial_seed)
 	traffic_gen.reset(1)
 	player = RRVehicleState.create(0, "hero", 1, 0.0, RRConfig.BASE_CRUISE_SPEED_MPS)
+	player.color_hex = str(_stats.get("color", "#FF3B30"))
 	traffic.clear()
+	pickups.clear()
+	pending_events.clear()
+
 	distance_m = 0.0
 	road_scroll_m = 0.0
 	score = 0
+	run_credits = 0
 	combo = 1
 	near_misses = 0
 	elapsed_s = 0.0
 	speed_mps = RRConfig.BASE_CRUISE_SPEED_MPS
 	boost_meter = 1.0
+	shield_charges = int(_stats.get("shields", 0))
+	invuln_s = 0.0
 	camera_trauma = 0.0
 	difficulty = 0.0
+	boss_phase = "idle"
+	boss_timer_s = 4.2
+	boss_lanes.clear()
+	ghost_tick = 0
 	_accumulator_s = 0.0
 	_combo_timer_s = 0.0
+	_pickup_dist_m = 26.0
 
 
-func start_run(run_seed: int = 1337) -> void:
-	reset(run_seed)
+func start_run(
+	run_seed: int = 1337,
+	selected_mode: String = "endless",
+	effective_stats: Dictionary = {},
+	record_replay: bool = true
+) -> void:
+	reset(run_seed, selected_mode, effective_stats)
 	state = PlayState.PLAYING
+	if record_replay:
+		replay_recorder = RRReplay.new()
+		replay_recorder.begin_record(run_seed, selected_mode, _stats)
+	else:
+		replay_recorder = null
+
+
+func set_ghost_trace(trace: Array[Dictionary]) -> void:
+	ghost_trace = trace
+	ghost_tick = 0
+
+
+func pop_events() -> Array[String]:
+	var copy := pending_events.duplicate()
+	pending_events.clear()
+	return copy
 
 
 func toggle_pause() -> void:
@@ -74,8 +149,10 @@ func step(dt: float, input_dict: Dictionary) -> void:
 
 func _step_fixed(dt: float, input_dict: Dictionary) -> void:
 	elapsed_s += dt
+	ghost_tick += 1
 	difficulty = clampf(distance_m / 2400.0, 0.0, 1.0)
 	camera_trauma = maxf(0.0, camera_trauma - 2.2 * dt)
+	invuln_s = maxf(0.0, invuln_s - dt)
 
 	if _combo_timer_s > 0.0:
 		_combo_timer_s = maxf(0.0, _combo_timer_s - dt)
@@ -85,22 +162,13 @@ func _step_fixed(dt: float, input_dict: Dictionary) -> void:
 	var steer := float(input_dict.get("steer", 0.0))
 	var want_boost := bool(input_dict.get("boost", false))
 	var want_brake := bool(input_dict.get("brake", false))
+	if replay_recorder != null:
+		replay_recorder.record_tick(steer, want_boost, want_brake)
 
-	var base_target := lerpf(RRConfig.BASE_CRUISE_SPEED_MPS, RRConfig.MAX_CRUISE_SPEED_MPS, difficulty)
-	if want_boost and boost_meter > 0.05:
-		base_target += RRConfig.BOOST_BONUS_MPS
-		boost_meter = maxf(0.0, boost_meter - 0.38 * dt)
-	else:
-		boost_meter = minf(1.0, boost_meter + 0.14 * dt)
-		if want_brake:
-			base_target = maxf(RRConfig.BASE_MIN_SPEED_MPS, base_target - RRConfig.BRAKE_PENALTY_MPS)
-
-	speed_mps = lerpf(speed_mps, base_target, clampf(4.2 * dt, 0.0, 1.0))
-	player.speed_mps = speed_mps
-
+	_update_speed(dt, want_boost, want_brake)
 	var prev_px := player.x_m
 	var prev_pz := player.z_m
-	player.step_lateral(steer, 1.0, dt)
+	player.step_lateral(steer, float(_stats.get("handling", 1.0)), dt)
 
 	var dz := speed_mps * dt
 	distance_m += dz
@@ -109,47 +177,181 @@ func _step_fixed(dt: float, input_dict: Dictionary) -> void:
 	if score > best_score:
 		best_score = score
 
+	if not _step_traffic_and_hits(dt, prev_px, prev_pz):
+		return
+	_step_pickups(dt, dz)
+	_step_boss(dt)
+
+	for i in range(traffic.size() - 1, -1, -1):
+		if traffic[i].z_m < RRConfig.DESPAWN_BEHIND_M:
+			traffic.remove_at(i)
+	traffic_gen.advance_and_spawn(dz, difficulty, speed_mps, traffic, rng)
+	_check_mode_goals(dt)
+
+
+func _update_speed(dt: float, want_boost: bool, want_brake: bool) -> void:
+	var accel := float(_stats.get("accel", 1.0))
+	var boost_mult := float(_stats.get("boost_mult", 1.0))
+	var drain := float(_stats.get("boost_drain_scale", 1.0))
+	var base_target := lerpf(RRConfig.BASE_CRUISE_SPEED_MPS, RRConfig.MAX_CRUISE_SPEED_MPS, difficulty)
+	base_target *= (0.95 + 0.05 * accel)
+	if want_boost and boost_meter > 0.05:
+		base_target += RRConfig.BOOST_BONUS_MPS * boost_mult
+		boost_meter = maxf(0.0, boost_meter - 0.38 * drain * dt)
+	else:
+		boost_meter = minf(1.0, boost_meter + 0.14 * dt)
+		if want_brake:
+			base_target = maxf(RRConfig.BASE_MIN_SPEED_MPS, base_target - RRConfig.BRAKE_PENALTY_MPS)
+	speed_mps = lerpf(speed_mps, base_target, clampf(4.2 * accel * dt, 0.0, 1.0))
+	player.speed_mps = speed_mps
+
+
+func _step_traffic_and_hits(dt: float, prev_px: float, prev_pz: float) -> bool:
 	for obs in traffic:
 		var prev_oz := obs.z_m
 		obs.z_m -= (speed_mps - obs.speed_mps) * dt
-		if RRCollision.check_swept_aabb(prev_px, prev_pz, player, obs, prev_oz):
-			state = PlayState.CRASHED
-			camera_trauma = 1.0
-			return
+		if invuln_s <= 0.0 and RRCollision.check_swept_aabb(prev_px, prev_pz, player, obs, prev_oz):
+			return _handle_impact()
 		if RRCollision.check_near_miss(player, obs):
 			obs.near_missed = true
 			near_misses += 1
 			combo = mini(10, combo + 1)
 			_combo_timer_s = 3.2
 			score += 120 * combo
+			run_credits += 5
 			if score > best_score:
 				best_score = score
 			boost_meter = minf(1.0, boost_meter + 0.16)
 			camera_trauma = maxf(camera_trauma, 0.28)
+			pending_events.append("near_miss")
+	return true
 
-	for i in range(traffic.size() - 1, -1, -1):
-		if traffic[i].z_m < RRConfig.DESPAWN_BEHIND_M:
-			traffic.remove_at(i)
 
-	traffic_gen.advance_and_spawn(dz, difficulty, speed_mps, traffic, rng)
+func _handle_impact() -> bool:
+	if shield_charges > 0:
+		shield_charges -= 1
+		invuln_s = 1.6
+		camera_trauma = 0.55
+		pending_events.append("shield")
+		return true
+	state = PlayState.CRASHED
+	camera_trauma = 1.0
+	pending_events.append("crash")
+	return false
+
+
+func _step_pickups(dt: float, dz: float) -> void:
+	var magnet_r := float(_stats.get("magnet_radius_m", 1.6))
+	for i in range(pickups.size() - 1, -1, -1):
+		var p: Dictionary = pickups[i]
+		p["z_m"] = float(p["z_m"]) - dz
+		var dx := player.x_m - float(p["x_m"])
+		var d_z := player.z_m - float(p["z_m"])
+		var dist := sqrt(dx * dx + d_z * d_z)
+		if dist < magnet_r and dist > 0.05:
+			p["x_m"] = float(p["x_m"]) + (dx / dist) * 14.0 * dt
+			p["z_m"] = float(p["z_m"]) + (d_z / dist) * 14.0 * dt
+		if absf(player.x_m - float(p["x_m"])) < 1.35 and absf(player.z_m - float(p["z_m"])) < 2.2:
+			if str(p["kind"]) == "coin":
+				run_credits += 25
+				score += 50 * combo
+			else:
+				boost_meter = minf(1.0, boost_meter + 0.30)
+			if score > best_score:
+				best_score = score
+			pending_events.append("pickup")
+			pickups.remove_at(i)
+		elif float(p["z_m"]) < RRConfig.DESPAWN_BEHIND_M:
+			pickups.remove_at(i)
+
+	_pickup_dist_m -= dz
+	if _pickup_dist_m <= 0.0:
+		_pickup_dist_m = rng.next_range_f(24.0, 40.0)
+		var open := RRFairTrafficGen.compute_passable_lanes(
+			traffic,
+			RRConfig.SPAWN_AHEAD_M - 12.0,
+			RRConfig.SPAWN_AHEAD_M + 12.0
+		)
+		var lane := open[rng.pick_index(open.size())] if not open.is_empty() else 1
+		pickups.append({
+			"kind": "coin" if rng.next_float() < 0.78 else "boost",
+			"x_m": RRConfig.lane_center_m(lane),
+			"z_m": RRConfig.SPAWN_AHEAD_M,
+		})
+
+
+func _step_boss(dt: float) -> void:
+	if not boss_enabled:
+		return
+	boss_timer_s -= dt
+	if boss_phase == "idle" and boss_timer_s <= 0.0:
+		boss_phase = "warn"
+		boss_timer_s = 1.6
+		boss_lanes.clear()
+		var first_lane := rng.pick_index(RRConfig.LANE_COUNT)
+		boss_lanes.append(first_lane)
+		if RRConfig.LANE_COUNT >= 4 and rng.next_float() < 0.45:
+			boss_lanes.append((first_lane + 2) % RRConfig.LANE_COUNT)
+	elif boss_phase == "warn" and boss_timer_s <= 0.0:
+		boss_phase = "strike"
+		boss_timer_s = 0.65
+		if invuln_s <= 0.0 and boss_lanes.has(player.lane):
+			_handle_impact()
+	elif boss_phase == "strike" and boss_timer_s <= 0.0:
+		boss_phase = "idle"
+		boss_timer_s = 3.8
+		boss_lanes.clear()
+
+
+func _check_mode_goals(dt: float) -> void:
+	if mode_id == RRModes.MODE_TIME_TRIAL:
+		time_remaining_s = maxf(0.0, time_remaining_s - dt)
+		if time_remaining_s <= 0.0:
+			state = PlayState.COMPLETED
+			run_credits += 150
+			pending_events.append("victory")
+	elif target_distance_m > 0.0 and distance_m >= target_distance_m:
+		state = PlayState.COMPLETED
+		run_credits += 250
+		pending_events.append("victory")
 
 
 func to_snapshot() -> Dictionary:
 	var obs_list: Array[Dictionary] = []
 	for obs in traffic:
 		obs_list.append(obs.to_dict())
+	var ghost_data := {}
+	if ghost_tick > 0 and ghost_tick <= ghost_trace.size():
+		var g: Dictionary = ghost_trace[ghost_tick - 1]
+		ghost_data = {
+			"x_m": float(g.get("x_m", 0.0)),
+			"z_m": float(g.get("dist_m", 0.0)) - distance_m,
+			"heading_rad": float(g.get("heading_rad", 0.0)),
+		}
 	return {
 		"state": state,
+		"mode_id": mode_id,
+		"weather": weather,
 		"distance_m": distance_m,
+		"target_distance_m": target_distance_m,
+		"time_remaining_s": time_remaining_s,
 		"road_scroll_m": road_scroll_m,
 		"score": score,
 		"best_score": best_score,
+		"run_credits": run_credits,
 		"combo": combo,
 		"near_misses": near_misses,
 		"speed_kmh": int(round(speed_mps * 3.6)),
 		"boost_meter": boost_meter,
+		"shield_charges": shield_charges,
+		"invuln_s": invuln_s,
 		"camera_trauma": camera_trauma,
 		"difficulty": difficulty,
+		"boss_enabled": boss_enabled,
+		"boss_phase": boss_phase,
+		"boss_lanes": boss_lanes.duplicate(),
 		"player": player.to_dict(),
 		"traffic": obs_list,
+		"pickups": pickups.duplicate(true),
+		"ghost": ghost_data,
 	}

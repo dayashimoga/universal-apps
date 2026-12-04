@@ -3,34 +3,52 @@ extends Node2D
 const SAVE_PATH := "user://road_rush_save.json"
 
 var sim: RRSimulation = RRSimulation.new()
+var garage: RRGarage = RRGarage.new()
 var input_norm: RRInputNormalizer = RRInputNormalizer.new()
 var _renderer: RRRendererBridge
 var _hud: RRHudController
+var _sfx: RRSfxEngine
 var _run_counter: int = 1
+var _best_replay_dict: Dictionary = {}
+var _settings: Dictionary = {
+	"graphics_quality": "high",
+	"colorblind_palette": "default",
+	"reduced_shake": false,
+	"reduced_flash": false,
+	"audio_muted": false,
+	"haptics_enabled": true,
+}
 
 
 func _ready() -> void:
 	_renderer = RRRendererBridge.new()
 	add_child(_renderer)
 
+	_sfx = RRSfxEngine.new()
+	add_child(_sfx)
+
 	_hud = RRHudController.new()
 	add_child(_hud)
 	_hud.start_requested.connect(_on_start_requested)
 	_hud.pause_requested.connect(_on_pause_requested)
 	_hud.touch_steer_changed.connect(_on_touch_changed)
-	_hud.reduced_shake_toggled.connect(_on_reduced_shake_toggled)
+	_hud.settings_changed.connect(_on_settings_changed)
+	_hud.garage_buy_vehicle.connect(_on_buy_vehicle)
+	_hud.garage_buy_upgrade.connect(_on_buy_upgrade)
 
 	_load_save()
+	_apply_settings()
+	_hud.refresh_garage_ui(garage)
 	var snap := sim.to_snapshot()
 	_renderer.render_snapshot(snap)
-	_hud.update_from_snapshot(snap)
+	_hud.update_from_snapshot(snap, garage.credits)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		_on_pause_requested()
 	elif event.is_action_pressed("retry") and sim.state == RRSimulation.PlayState.CRASHED:
-		_on_start_requested()
+		_on_start_requested(sim.mode_id, false)
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		input_norm.swipe_steer = clampf(drag.relative.x * 0.035, -1.0, 1.0)
@@ -49,24 +67,45 @@ func _process(delta: float) -> void:
 
 	var prev_state := sim.state
 	sim.step(delta, norm)
-	if prev_state == RRSimulation.PlayState.PLAYING and sim.state == RRSimulation.PlayState.CRASHED:
+	for ev in sim.pop_events():
+		_sfx.trigger_event(ev)
+
+	if prev_state == RRSimulation.PlayState.PLAYING and (
+		sim.state == RRSimulation.PlayState.CRASHED
+		or sim.state == RRSimulation.PlayState.COMPLETED
+	):
+		garage.credits += sim.run_credits
+		if sim.score >= sim.best_score and sim.replay_recorder != null:
+			_best_replay_dict = sim.replay_recorder.to_dict()
+		_hud.refresh_garage_ui(garage)
 		_save_state()
 
 	var snap := sim.to_snapshot()
 	_renderer.render_snapshot(snap)
-	_hud.update_from_snapshot(snap)
+	_hud.update_from_snapshot(snap, garage.credits)
 
 
-func _on_start_requested() -> void:
+func _on_start_requested(mode_id: String, ghost_enabled: bool) -> void:
 	_run_counter += 1
-	sim.start_run(1337 + _run_counter)
-	_renderer.render_snapshot(sim.to_snapshot())
-	_hud.update_from_snapshot(sim.to_snapshot())
+	var run_seed := (
+		RRModes.compute_daily_seed(Time.get_date_string_from_system())
+		if mode_id == RRModes.MODE_DAILY
+		else 1337 + _run_counter
+	)
+	if ghost_enabled and not _best_replay_dict.is_empty():
+		sim.set_ghost_trace(RRReplay.from_dict(_best_replay_dict).build_ghost_player_positions())
+	else:
+		sim.set_ghost_trace([])
+
+	sim.start_run(run_seed, mode_id, garage.compute_effective_stats(), true)
+	var snap := sim.to_snapshot()
+	_renderer.render_snapshot(snap)
+	_hud.update_from_snapshot(snap, garage.credits)
 
 
 func _on_pause_requested() -> void:
 	sim.toggle_pause()
-	_hud.update_from_snapshot(sim.to_snapshot())
+	_hud.update_from_snapshot(sim.to_snapshot(), garage.credits)
 
 
 func _on_touch_changed(left_on: bool, right_on: bool) -> void:
@@ -74,29 +113,59 @@ func _on_touch_changed(left_on: bool, right_on: bool) -> void:
 	input_norm.touch_right_active = right_on
 
 
-func _on_reduced_shake_toggled(enabled: bool) -> void:
-	_renderer.reduced_shake = enabled
+func _on_settings_changed(new_cfg: Dictionary) -> void:
+	_settings = new_cfg
+	_apply_settings()
 	_save_state()
 
 
+func _on_buy_vehicle(vehicle_id: String) -> void:
+	if garage.unlock_or_select(vehicle_id):
+		_hud.refresh_garage_ui(garage)
+		_hud.update_from_snapshot(sim.to_snapshot(), garage.credits)
+		_save_state()
+
+
+func _on_buy_upgrade(stat_key: String) -> void:
+	if garage.buy_upgrade(stat_key):
+		_hud.refresh_garage_ui(garage)
+		_hud.update_from_snapshot(sim.to_snapshot(), garage.credits)
+		_save_state()
+
+
+func _apply_settings() -> void:
+	_renderer.graphics_quality = str(_settings.get("graphics_quality", "high"))
+	_renderer.colorblind_palette = str(_settings.get("colorblind_palette", "default"))
+	_renderer.reduced_shake = bool(_settings.get("reduced_shake", false))
+	_renderer.reduced_flash = bool(_settings.get("reduced_flash", false))
+	_sfx.muted = bool(_settings.get("audio_muted", false))
+	_sfx.haptics_enabled = bool(_settings.get("haptics_enabled", true))
+
+
 func _load_save() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var res := RRSaveStore.load_from_path(SAVE_PATH)
+	if not bool(res.get("ok", false)):
 		return
-	var txt := FileAccess.get_file_as_string(SAVE_PATH)
-	var parsed: Variant = JSON.parse_string(txt)
-	if parsed is Dictionary:
-		var data := parsed as Dictionary
-		sim.best_score = int(data.get("best_score", 0))
-		var shake := bool(data.get("reduced_shake", false))
-		_renderer.reduced_shake = shake
-		_hud.set_reduced_shake_ui(shake)
+	var data: Dictionary = res["payload"]
+	sim.best_score = int(data.get("best_score", 0))
+	var g_data: Variant = data.get("garage", {})
+	if g_data is Dictionary:
+		garage.load_from_dict(g_data as Dictionary)
+	var s_data: Variant = data.get("settings", {})
+	if s_data is Dictionary:
+		for k in _settings.keys():
+			if (s_data as Dictionary).has(k):
+				_settings[k] = (s_data as Dictionary)[k]
+	var rep_data: Variant = data.get("best_replay", {})
+	if rep_data is Dictionary:
+		_best_replay_dict = rep_data as Dictionary
+	_hud.apply_settings_ui(_settings)
 
 
 func _save_state() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(JSON.stringify({
+	RRSaveStore.save_to_path(SAVE_PATH, {
 		"best_score": sim.best_score,
-		"reduced_shake": _renderer.reduced_shake,
-	}))
+		"garage": garage.to_dict(),
+		"settings": _settings,
+		"best_replay": _best_replay_dict,
+	})

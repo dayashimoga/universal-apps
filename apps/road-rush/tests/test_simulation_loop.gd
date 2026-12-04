@@ -62,3 +62,14 @@ func test_near_miss_increases_combo_and_best_score() -> void:
 	assert_eq(sim.near_misses, 1, "Near miss increments counter")
 	assert_eq(sim.combo, 2, "Near miss increments combo multiplier")
 	assert_gt(float(sim.best_score), 200.0, "Best score reflects near-miss bonus")
+
+
+func test_sixty_fps_simulation_frame_budget() -> void:
+	var sim := RRSimulation.new(1234)
+	sim.start_run(1234, RRModes.MODE_MISSIONS)
+	var t0_usec := Time.get_ticks_usec()
+	for i in range(600):
+		sim.step(RRConfig.FIXED_DT, {"steer": sin(float(i) * 0.05), "boost": true, "brake": false})
+	var elapsed_ms := float(Time.get_ticks_usec() - t0_usec) / 1000.0
+	# 600 ticks (10 simulated seconds at 60 FPS) must execute well under 500 ms (~0.8 ms/frame).
+	assert_lt(elapsed_ms, 500.0, "600 simulation ticks exceeded 500ms budget")
