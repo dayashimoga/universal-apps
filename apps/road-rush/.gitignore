@@ -1,0 +1,6 @@
+.godot/
+*.tmp
+dist/
+export/
+reports/
+.import/

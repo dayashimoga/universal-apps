@@ -84,7 +84,9 @@ jobs:
           use-dotnet: false
       - name: Run headless tests
         run: |
+          set -o pipefail
           mkdir -p reports/road-rush
+          godot --headless --path apps/road-rush --import
           godot --headless --path apps/road-rush -s addons/gut/gut_cmdln.gd -gexit | tee reports/road-rush/test-report.log
       - uses: actions/upload-artifact@v4
         with:

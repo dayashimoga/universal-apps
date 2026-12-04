@@ -97,3 +97,10 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Exposed all 8 Development Intelligence tools in `packages/tp-mcp/src/server.ts` (16 total MCP tools) + unit tests in `server.test.ts` and `webviewHost.test.ts`.
 - Built Svelte 5 `IntelligencePanel.svelte` and integrated the `intelligence` tab + template handoff into `App.svelte`.
 - Fixed `tp-webview`-first build ordering in `apps/tokenpilot/package.json` and `-o tokenpilot.vsix` packaging (`17 files, 44.58 KB`), synced standalone TokenPilot docs (`README.md`, `TECHNICAL_ARCHITECTURE.md`, `UI_SPEC.md`), and verified `secret_scan.py`, `validator.py --detect`, markdown standalone link check (`44` files, `0` broken, `0` escaping `apps/tokenpilot`), `7/7` Vitest tests, `tsc --noEmit`, and `TP-01`/`TP-07` marked `VERIFIED`.
+
+### 2026-12-04 — Stage 4 / Phase 4.1 / Subphase 4.1.1 (Road Rush Foundation)
+- Authored standalone Road Rush documentation (`README.md`, `CHANGELOG.md`, `docs/PRODUCT_REQUIREMENTS.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/UI_SPEC.md`, `docs/SECURITY.md`).
+- Initialized Godot 4.3 project (`apps/road-rush/project.godot`, `export_presets.cfg`, `.gitignore`) and headless GUT test harness (`addons/gut/test.gd`, `gut_cmdln.gd`).
+- Implemented decoupled 60 Hz deterministic simulation core (`src/sim/game_config.gd`, `prng.gd`, `vehicle_state.gd`, `collision.gd`, `traffic_gen.gd`, `simulation.gd`) featuring swept-AABB collision, near-miss halo detection, and provably fair open-corridor traffic invariants.
+- Implemented multi-input normalizer (`src/input/input_normalizer.gd`), neon 2.5D `RendererBridge` (`src/render/renderer_bridge.gd`), HUD controller with reduced-shake toggle (`src/ui/hud_controller.gd`), and playable `scenes/Main.tscn` (`src/main.gd`).
+- Verified `gdlint src/ tests/` (`0` issues), `godot --headless --path apps/road-rush -s addons/gut/gut_cmdln.gd -gexit` (`4/4` suites, `11/11` tests, `177` assertions, including `10,200`-tick corridor solvability), `--quit` scene smoke launch, and updated `.github/workflows/ci-road-rush.yml` (`--import` + `set -o pipefail`).
