@@ -25,3 +25,8 @@ Append-only history for `apps/tokenpilot`.
 - Implemented Persistent Project Memory CRUD + live SHA-256 freshness audit (`memory.rs`: `memory.put`, `memory.list`, `memory.get`, `memory.delete`) and exposed `tp_memory_put`/`tp_memory_list` in `tp-mcp`.
 - Built GitNexus-inspired Svelte 5 Knowledge Graph Explorer, Memory Inspector, and Context Pack Preview (`App.svelte`, `graphLayout.ts`, `bridge.ts`) wired to `WebviewMessageRouter` (`webviewHost.ts`) and bundled inside `tokenpilot.vsix`.
 - Verified 15/15 Rust tests (`91.32%` line coverage, `100%` on `memory.rs`), 7/7 Vitest tests, TypeScript lint, and `tokenpilot.vsix` (`37.4 KB`).
+
+### 2026-12-04 — Stage 2 / Phase 2.1 / Subphase 2.1.1
+- Implemented `tiktoken-rs` BPE tokenizer counting (`tokenizer.rs`) and structured prompt extraction, 3-mode compression (`conservative`/`balanced`/`aggressive`), mandatory retention verification with safe fallback, and SQLite `prompt_audit` persistence (`prompt.rs`).
+- Wired `prompt.extract`, `prompt.optimize`, `prompt.audit.list`, `prompt.audit.approve` into JSON-RPC, `optimize`/`prompt-audit` into `tp-cli`, and `tp_optimize_prompt` into `tp-mcp`.
+- Verified 19/19 Rust tests (`90.85%` line coverage via `cargo llvm-cov`), `clippy`, and retention benchmark suite.

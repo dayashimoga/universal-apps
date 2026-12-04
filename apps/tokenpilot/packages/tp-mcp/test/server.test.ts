@@ -23,6 +23,7 @@ describe("tokenpilot-mcp server", () => {
       "tp_context_pack",
       "tp_memory_put",
       "tp_memory_list",
+      "tp_optimize_prompt",
     ]);
   });
 

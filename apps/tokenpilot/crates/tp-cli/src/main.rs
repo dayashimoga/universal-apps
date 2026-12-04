@@ -3,6 +3,7 @@
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
+use tp_core::prompt::{optimize_prompt, CompressionMode};
 use tp_core::retrieval::ContextRequest;
 use tp_core::store::IndexStore;
 use tp_core::{handle_rpc_line, CoreConfig, CORE_VERSION};
@@ -16,6 +17,8 @@ enum Command {
     Graph(Option<String>),
     Trace(String),
     Context { query: String, budget: usize },
+    Optimize { prompt: String, mode: String, model: String },
+    PromptAudit(usize),
     StdioRpc,
     Help,
 }
@@ -26,6 +29,8 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
     let mut cmd = Command::Help;
     let mut filter: Option<String> = None;
     let mut budget: usize = 2000;
+    let mut mode = "balanced".to_string();
+    let mut model = "gpt-4o".to_string();
 
     let mut i = 0;
     while i < args.len() {
@@ -37,6 +42,32 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
             "index" => cmd = Command::Index,
             "status" => cmd = Command::Status,
             "graph" => cmd = Command::Graph(None),
+            "prompt-audit" => cmd = Command::PromptAudit(20),
+            "optimize" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("optimize requires a prompt string".to_string());
+                }
+                cmd = Command::Optimize {
+                    prompt: args[i].clone(),
+                    mode: mode.clone(),
+                    model: model.clone(),
+                };
+            }
+            "--mode" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--mode requires conservative|balanced|aggressive".to_string());
+                }
+                mode = args[i].clone();
+            }
+            "--model" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--model requires a model name".to_string());
+                }
+                model = args[i].clone();
+            }
             "search" => {
                 i += 1;
                 if i >= args.len() {
@@ -94,6 +125,8 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
         cmd = Command::Graph(filter);
     } else if let Command::Context { query, .. } = cmd {
         cmd = Command::Context { query, budget };
+    } else if let Command::Optimize { prompt, .. } = cmd {
+        cmd = Command::Optimize { prompt, mode, model };
     }
 
     let cfg = CoreConfig::new(workspace, local_only).map_err(|e| e.to_string())?;
@@ -186,6 +219,25 @@ fn main() {
             print_json_or_exit(
                 IndexStore::open(cfg.db_path()).and_then(|s| s.build_context_pack(&cfg.workspace_root, &req)),
                 "context",
+            );
+        }
+        Command::Optimize { prompt, mode, model } => {
+            let parsed_mode = CompressionMode::parse(&mode).unwrap_or_else(|e| {
+                eprintln!("error: {e}");
+                std::process::exit(2);
+            });
+            let mut res = optimize_prompt(&prompt, parsed_mode, &model);
+            if let Ok(store) = IndexStore::open(cfg.db_path()) {
+                if let Ok(id) = store.record_prompt_audit(&res, false) {
+                    res.audit_id = Some(id);
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&res).unwrap_or_default());
+        }
+        Command::PromptAudit(limit) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.list_prompt_audits(limit)),
+                "prompt-audit",
             );
         }
         Command::StdioRpc => {

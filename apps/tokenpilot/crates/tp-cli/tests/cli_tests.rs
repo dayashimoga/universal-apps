@@ -69,6 +69,29 @@ fn cli_binary_executes_version_help_health_index_status_and_search() {
     assert!(ctx.status.success());
     assert!(String::from_utf8_lossy(&ctx.stdout).contains("demo.rs"));
 
+    let opt = Command::new(bin)
+        .args([
+            "optimize",
+            "Please could you kindly verify `pilot_entry` in order to pass 100% tests.",
+            "--mode",
+            "balanced",
+            "--model",
+            "gpt-4o",
+            "--workspace",
+            &ws,
+        ])
+        .output()
+        .expect("optimize");
+    assert!(opt.status.success());
+    assert!(String::from_utf8_lossy(&opt.stdout).contains("saved_tokens"));
+
+    let audit = Command::new(bin)
+        .args(["prompt-audit", "--workspace", &ws])
+        .output()
+        .expect("prompt-audit");
+    assert!(audit.status.success());
+    assert!(String::from_utf8_lossy(&audit.stdout).contains("balanced"));
+
     let bad = Command::new(bin).arg("--bogus").output().expect("bad");
     assert!(!bad.status.success());
 }

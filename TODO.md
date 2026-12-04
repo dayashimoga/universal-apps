@@ -21,7 +21,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S1-P1.5-SP1.5.1` Implement persistent memory & Svelte Webview dashboard (graph, memory, status) + UI/extension tests (2026-12-04)
 
 ## Stage 2 — TokenPilot Prompt & Context Intelligence
-- [ ] `S2-P2.1-SP2.1.1` Prompt capture, requirement/constraint/exclusion extraction, and tokenizer-backed compression (`conservative`/`balanced`/`aggressive`) + retention benchmarks
+- [x] `S2-P2.1-SP2.1.1` Prompt capture, requirement/constraint/exclusion extraction, and tokenizer-backed compression (`conservative`/`balanced`/`aggressive`) + retention benchmarks (2026-12-04)
 - [ ] `S2-P2.2-SP2.2.1` Side-by-side Prompt Workbench UI, audit history, analytics dashboard, privacy/budget controls & MCP/CLI routing
 - [ ] Stage 2: Prompt & Context Intelligence (capture, extraction, compression, tokenizers, benchmarks, MCP, analytics/privacy)
 - [ ] Stage 3: Development Intelligence (explanation, traceability, impact, bug/RCA, refactoring/review, test selection, audit)

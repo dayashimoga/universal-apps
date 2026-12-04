@@ -31,6 +31,10 @@ const ALLOWED_WEBVIEW_RPC_METHODS = new Set([
   "memory.put",
   "memory.get",
   "memory.delete",
+  "prompt.extract",
+  "prompt.optimize",
+  "prompt.audit.list",
+  "prompt.audit.approve",
 ]);
 
 /**

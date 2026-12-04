@@ -3,11 +3,14 @@
 pub mod graph;
 pub mod memory;
 pub mod parser;
+pub mod prompt;
 pub mod retrieval;
 pub mod store;
+pub mod tokenizer;
 pub mod walker;
 
 use memory::PutMemoryRequest;
+use prompt::{extract_prompt_spec, optimize_prompt, CompressionMode};
 use retrieval::ContextRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -137,7 +140,8 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                     "health.ping", "workspace.info",
                     "index.run", "index.status", "symbols.search",
                     "graph.export", "graph.neighbors", "graph.trace", "context.pack",
-                    "memory.put", "memory.list", "memory.get", "memory.delete"
+                    "memory.put", "memory.list", "memory.get", "memory.delete",
+                    "prompt.extract", "prompt.optimize", "prompt.audit.list", "prompt.audit.approve"
                 ]
             }),
         ),
@@ -270,6 +274,66 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
             match IndexStore::open(config.db_path()).and_then(|s| s.delete_memory(key)) {
                 Ok(deleted) => RpcResponse::ok(req_id, serde_json::json!({ "deleted": deleted })),
                 Err(e) => RpcResponse::err(req_id, -32000, format!("memory delete error: {e}")),
+            }
+        }
+        "prompt.extract" => {
+            let text = req.params.get("prompt").and_then(|v| v.as_str()).unwrap_or("");
+            let spec = extract_prompt_spec(text);
+            RpcResponse::ok(req_id, serde_json::to_value(spec).unwrap_or(Value::Null))
+        }
+        "prompt.optimize" => {
+            let text = req.params.get("prompt").and_then(|v| v.as_str()).unwrap_or("");
+            let mode_str = req
+                .params
+                .get("mode")
+                .and_then(|v| v.as_str())
+                .unwrap_or("balanced");
+            let model = req
+                .params
+                .get("model")
+                .and_then(|v| v.as_str())
+                .unwrap_or("gpt-4o");
+            let record = req
+                .params
+                .get("record_audit")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let mode = match CompressionMode::parse(mode_str) {
+                Ok(m) => m,
+                Err(e) => return RpcResponse::err(req_id, -32602, e),
+            };
+            let mut res = optimize_prompt(text, mode, model);
+            if record {
+                if let Ok(store) = IndexStore::open(config.db_path()) {
+                    if let Ok(id) = store.record_prompt_audit(&res, false) {
+                        res.audit_id = Some(id);
+                    }
+                }
+            }
+            RpcResponse::ok(req_id, serde_json::to_value(res).unwrap_or(Value::Null))
+        }
+        "prompt.audit.list" => {
+            let limit = req.params.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+            match IndexStore::open(config.db_path()).and_then(|s| s.list_prompt_audits(limit)) {
+                Ok(entries) => {
+                    RpcResponse::ok(req_id, serde_json::json!({ "entries": entries }))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("audit list error: {e}")),
+            }
+        }
+        "prompt.audit.approve" => {
+            let id = req.params.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+            let edited = req.params.get("edited_prompt").and_then(|v| v.as_str());
+            let model = req
+                .params
+                .get("model")
+                .and_then(|v| v.as_str())
+                .unwrap_or("gpt-4o");
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.approve_prompt_audit(id, edited, model))
+            {
+                Ok(approved) => RpcResponse::ok(req_id, serde_json::json!({ "approved": approved })),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("audit approve error: {e}")),
             }
         }
         other => RpcResponse::err(req_id, -32601, format!("method not found: {other}")),

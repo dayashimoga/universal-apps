@@ -93,6 +93,19 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "tp_optimize_prompt",
+    description: "Extract requirements/constraints/exclusions and optimize prompt tokens with retention checks.",
+    inputSchema: {
+      type: "object",
+      required: ["prompt"],
+      properties: {
+        prompt: { type: "string" },
+        mode: { type: "string", enum: ["conservative", "balanced", "aggressive"] },
+        model: { type: "string" },
+      },
+    },
+  },
 ];
 
 const TOOL_TO_RPC: Record<string, string> = {
@@ -103,6 +116,7 @@ const TOOL_TO_RPC: Record<string, string> = {
   tp_context_pack: "context.pack",
   tp_memory_put: "memory.put",
   tp_memory_list: "memory.list",
+  tp_optimize_prompt: "prompt.optimize",
 };
 
 export async function handleMcpRequest(req: McpRequest, callCore: CoreRpcCaller): Promise<McpResponse> {

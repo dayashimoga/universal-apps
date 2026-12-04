@@ -116,6 +116,22 @@ impl IndexStore {
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS prompt_audit (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                mode TEXT NOT NULL,
+                model TEXT NOT NULL,
+                orig_tokens INTEGER NOT NULL,
+                opt_tokens INTEGER NOT NULL,
+                saved_tokens INTEGER NOT NULL,
+                savings_pct REAL NOT NULL,
+                retention_score REAL NOT NULL,
+                fallback_applied INTEGER NOT NULL DEFAULT 0,
+                warnings_json TEXT NOT NULL,
+                approved INTEGER NOT NULL DEFAULT 0,
+                orig_prompt TEXT NOT NULL,
+                opt_prompt TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             ",
         )?;
         Ok(Self { conn, db_path })

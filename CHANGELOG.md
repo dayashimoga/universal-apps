@@ -76,3 +76,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented Persistent Project Memory (`crates/tp-core/src/memory.rs`) with live SHA-256 staleness verification, wired into RPC, `tp-mcp`, and `WebviewMessageRouter` (`webviewHost.ts`).
 - Built TokenPilot's GitNexus-inspired Svelte 5 interactive Knowledge Graph Explorer, Memory Inspector, and Context Pack Preview (`App.svelte`, `graphLayout.ts`, `bridge.ts`), bundled into `tokenpilot.vsix` (`37.4 KB`).
 - Verified 15/15 Rust tests (`91.32%` line coverage via `cargo llvm-cov`), 7/7 Vitest tests, TypeScript lint, and `TP-04`/`TP-05` marked `VERIFIED`.
+
+### 2026-12-04 — Stage 2 / Phase 2.1 / Subphase 2.1.1
+- Implemented TokenPilot `tiktoken-rs` tokenizer engine (`tokenizer.rs`), structured prompt extractor, 3 compression modes with retention verification & safe fallback, and SQLite `prompt_audit` history (`prompt.rs`).
+- Wired `optimize` & `prompt-audit` into `tp-cli`, `prompt.*` RPC methods, `webviewHost.ts`, and `tp_optimize_prompt` in `tp-mcp`, achieving 19/19 Rust tests (`90.85%` line coverage via `cargo llvm-cov`) and `0` clippy warnings.
+- Updated `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.
