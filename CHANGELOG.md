@@ -9,3 +9,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Created monorepo directory skeleton (`apps/`, `engineering/`, `platform/`, `tooling/`, `agents/`, `.agents/`, `.github/`, `docs/`).
 - Added `.gitignore`, `.gitattributes`, `README.md`, `TODO.md`, `CHANGELOG.md`.
 - Authored baseline `docs/PRODUCT_REQUIREMENTS.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/PLATFORM_COMPATIBILITY.md`, `docs/PROJECT_STATUS.md`, `docs/adr/ADR-0001-monorepo-and-subtree-publishing.md`, and `docs/adr/ADR-0002-tech-stack-selection.md`.
+
+### 2026-12-04 — Stage 0 / Phase 0.1 / Subphase 0.1.2
+- Authored [`engineering/contracts/ENGINEERING_CONTRACT.md`](engineering/contracts/ENGINEERING_CONTRACT.md) (Global Engineering Contract, DoR, DoD).
+- Authored [`engineering/standards/STANDARDS.md`](engineering/standards/STANDARDS.md), [`engineering/standards/TOKEN_EFFICIENCY_GUIDE.md`](engineering/standards/TOKEN_EFFICIENCY_GUIDE.md), [`engineering/security/SECURITY.md`](engineering/security/SECURITY.md), and [`engineering/release/RELEASE_POLICY.md`](engineering/release/RELEASE_POLICY.md).
+- Authored [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md), [`docs/REQUIREMENT_TRACEABILITY.md`](docs/REQUIREMENT_TRACEABILITY.md), [`docs/DEVELOPMENT_GUIDE.md`](docs/DEVELOPMENT_GUIDE.md), [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md), and [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+- Initialized append-only [`tooling/token_ledger.jsonl`](tooling/token_ledger.jsonl) and updated `TODO.md` and `docs/PROJECT_STATUS.md`.

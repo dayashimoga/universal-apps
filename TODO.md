@@ -4,7 +4,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 
 ## Stage 0 — Engineering Foundation
 - [x] `S0-P0.1-SP0.1.1` Initialize monorepo skeleton, core architecture, requirements, platform matrix, ADRs, status ledger (2026-12-04)
-- [ ] `S0-P0.1-SP0.1.2` Author Global Engineering Contract, Security policy, Test Strategy, DoR/DoD, Requirement Traceability Matrix, Token-Efficiency Guide
+- [x] `S0-P0.1-SP0.1.2` Author Global Engineering Contract, Security policy, Test Strategy, DoR/DoD, Requirement Traceability Matrix, Token-Efficiency Guide (2026-12-04)
 - [ ] `S0-P0.2-SP0.2.1` Configure Antigravity `AGENTS.md`, `.agents/skills/`, and `agents/` specialized role definitions
 - [ ] `S0-P0.2-SP0.2.2` Configure Antigravity local engineering plugin & lifecycle hooks (`.agents/plugins/appsuite-eng/`)
 - [ ] `S0-P0.3-SP0.3.1` Implement `platform/app-registry` and `platform/app-scaffolder` with unit tests
