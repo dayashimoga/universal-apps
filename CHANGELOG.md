@@ -21,3 +21,7 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Added 13 specialized subagent role specs in [`agents/ROSTER.md`](agents/ROSTER.md) and [`agents/roster.json`](agents/roster.json).
 - Created 11 Antigravity skills in `.agents/skills/*/SKILL.md` (requirements, architecture, implementation, UI/UX, QA, security, performance, docs, CI, release, token efficiency).
 - Updated `TODO.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 0 / Phase 0.2 / Subphase 0.2.2
+- Configured Antigravity plugin [`.agents/plugins/appsuite-eng/`](.agents/plugins/appsuite-eng/plugin.json) with `hooks.json`, `rules/AGENTS.md`, `scripts/safety_gate.py`, and `scripts/test_safety_gate.py`.
+- Added [`.agents/skills.json`](.agents/skills.json) and updated [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md), `TODO.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.

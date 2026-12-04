@@ -1,13 +1,13 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 0 → Phase 0.2 → Subphase 0.2.1` (Completed)
-**Next Action:** `Stage 0 → Phase 0.2 → Subphase 0.2.2` (Antigravity local engineering plugin `.agents/plugins/appsuite-eng/` with lifecycle hooks & discovery verification)
+**Current Position:** `Stage 0 → Phase 0.2 → Subphase 0.2.2` (Completed — Phase 0.2 Complete)
+**Next Action:** `Stage 0 → Phase 0.3 → Subphase 0.3.1` (`platform/app-registry/` & `platform/app-scaffolder/` — **awaiting Phase 0.3 approval**)
 
 ## Stage Progress Overview
 
 | Stage | Name | Status |
 |---|---|---|
-| Stage 0 | Engineering Foundation | `IN PROGRESS` (3 / 9 subphases complete) |
+| Stage 0 | Engineering Foundation | `IN PROGRESS` (4 / 9 subphases complete; Phase 0.2 complete) |
 | Stage 1–3 | TokenPilot | `PENDING` |
 | Stage 4–6 | Road Rush | `PENDING` |
 | Stage 7–9 | Chrono | `PENDING` |
@@ -19,7 +19,8 @@
 |---|---|---|---:|---|---|---|
 | `S0-P0.1-SP0.1.1` | Git init, skeleton, baseline docs & ADRs | M | 8,000 | ~5,800 est. (provider exact telemetry unavailable) | `DONE` | `5a0b678` |
 | `S0-P0.1-SP0.1.2` | Contracts, security, test strategy, traceability, token guide & ledger | M | 8,000 | ~6,400 est. (provider exact telemetry unavailable) | `DONE` | `89cc476` |
-| `S0-P0.2-SP0.2.1` | Root `AGENTS.md`, `AGENT_GUIDE`, 13-role roster, 11 Antigravity skills | L | 14,000 | ~7,200 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S0-P0.2-SP0.2.1` | Root `AGENTS.md`, `AGENT_GUIDE`, 13-role roster, 11 Antigravity skills | L | 14,000 | ~7,200 est. (provider exact telemetry unavailable) | `DONE` | `fc5aecf` |
+| `S0-P0.2-SP0.2.2` | `appsuite-eng` Antigravity plugin, `PreToolUse` safety hook & tests | S | 4,000 | ~3,100 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **GitHub Target Owner & Visibility:** Confirm creating `universal-apps`, `road-rush`, `chrono`, and `tokenpilot` under `dayashimoga` (public vs. private) before `S0-P0.4-SP0.4.1`.

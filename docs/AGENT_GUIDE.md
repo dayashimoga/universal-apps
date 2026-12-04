@@ -4,7 +4,7 @@
 This repository uses verified Antigravity workspace mechanisms:
 - **Always-on Root Rules:** [`AGENTS.md`](../AGENTS.md) (strictly `<24 KB` per Antigravity's per-file limit).
 - **On-Demand Skills:** `.agents/skills/<skill-name>/SKILL.md` (progressive disclosure + `/<skill-name>` slash commands; replaces legacy `.agent/workflows/`).
-- **Lifecycle Plugin & Hooks:** `.agents/plugins/appsuite-eng/` *(configured in Subphase 0.2.2)*.
+- **Lifecycle Plugin & Hooks:** `.agents/plugins/appsuite-eng/` (`plugin.json`, `hooks.json`, `rules/AGENTS.md`, `scripts/safety_gate.py`).
 - **Subagent Orchestration:** `define_subagent` + `invoke_subagent` (`Workspace: 'branch' | 'share' | 'inherit'`), `send_message`, and `run_workflow`.
 
 ## 2. Coordination Rules

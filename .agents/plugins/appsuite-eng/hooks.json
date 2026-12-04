@@ -1,0 +1,16 @@
+{
+  "appsuite-safety-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-project scripts/safety_gate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
