@@ -47,3 +47,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Added GitHub Actions workflows: `ci-master.yml`, `ci-platform.yml`, `ci-road-rush.yml`, `ci-chrono.yml`, `ci-tokenpilot.yml`, and `publish-standalone.yml`.
 - Added workflow YAML/permission/dispatch validation tests in [`platform/tests/test_workflows.py`](platform/tests/test_workflows.py) and locked `pyyaml` in `platform/uv.lock`.
 - Updated `TODO.md`, `docs/REQUIREMENT_TRACEABILITY.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 0 / Phase 0.5 / Subphase 0.5.1 (Stage 0 Complete)
+- Diagnosed and fixed initial GitHub Actions failures (`apps/*/VERSION` tracked for CI checkout + extracted `release-apps.yml` so reusable `ci-*.yml` workflows stay `contents: read`).
+- Verified all 6 live GitHub Actions workflows green at `a5cede2` (`ci-platform`, `ci-master`, `ci-road-rush`, `ci-chrono`, `ci-tokenpilot`, `publish-standalone`).
+- Executed live `dummy-probe` future-app scaffold/registry/CI-detect/build-plan/removal roundtrip and `repository-publisher` dry-run against `dayashimoga/*`.
+- Marked `PLT-01`, `PLT-03`, `PLT-04` `VERIFIED` in `docs/REQUIREMENT_TRACEABILITY.md`, completed Stage 0 in `docs/PROJECT_STATUS.md`, and logged `S0-P0.5-SP0.5.1` in `tooling/token_ledger.jsonl`.
