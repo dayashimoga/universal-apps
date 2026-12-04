@@ -31,3 +31,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented [`platform/app-scaffolder/scaffolder.py`](platform/app-scaffolder/scaffolder.py) and [`platform/pyproject.toml`](platform/pyproject.toml) with unit/integration tests (`platform/tests/test_registry_and_scaffolder.py`, 6/6 passed, 93% coverage).
 - Fixed `PreToolUse` hook response in [`.agents/plugins/appsuite-eng/scripts/safety_gate.py`](.agents/plugins/appsuite-eng/scripts/safety_gate.py) to always emit required `decision` (`allow`/`ask`/`deny`) + updated `test_safety_gate.py` (5/5 passed).
 - Synced `registry.json` references and updated `TODO.md`, `docs/REQUIREMENT_TRACEABILITY.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 0 / Phase 0.3 / Subphase 0.3.2
+- Implemented [`platform/build-orchestrator/build_orchestrator.py`](platform/build-orchestrator/build_orchestrator.py), [`platform/test-orchestrator/test_orchestrator.py`](platform/test-orchestrator/test_orchestrator.py), [`platform/repository-publisher/publisher.py`](platform/repository-publisher/publisher.py), and [`tooling/secret_scan.py`](tooling/secret_scan.py).
+- Added unit and real bare-git subtree integration tests in [`platform/tests/test_orchestrators_and_publisher.py`](platform/tests/test_orchestrators_and_publisher.py).
+- Updated `TODO.md`, `docs/REQUIREMENT_TRACEABILITY.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.

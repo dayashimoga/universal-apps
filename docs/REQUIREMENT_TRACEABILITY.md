@@ -38,6 +38,6 @@ Every requirement traces `Requirement -> UI -> Implementation -> Persistence/Int
 | `UX-01` | All Apps | Cohesive design systems, responsive, zero dead UI | All screens | Per-app UI layers | Theme/layout prefs | Screenshot + UI automation | Per-app UI specs | `PENDING` | — |
 | `UX-02` | All Apps | A11y, keyboard nav, search, explicit states | All screens | Per-app UI layers | Local prefs | A11y audit + keyboard matrix | Per-app UI specs | `PENDING` | — |
 | `PLT-01` | Platform | Config-driven `app-registry` & scaffolder | CLI | `platform/app-{registry,scaffolder}` | `registry.json` | Registry + dummy scaffold tests | `docs/DEVELOPMENT_GUIDE.md` | `IN_PROGRESS` | 6/6 pytest (93% cov) |
-| `PLT-02` | Platform | Loop-safe standalone subtree publishing | CI / CLI | `platform/repository-publisher` | Git remotes | Bare-repo subtree dry-run tests | `docs/BUILD_AND_RELEASE.md` | `PENDING` | — |
+| `PLT-02` | Platform | Loop-safe standalone subtree publishing | CI / CLI | `platform/repository-publisher` | Git remotes | Bare-repo subtree dry-run tests | `docs/BUILD_AND_RELEASE.md` | `IN_PROGRESS` | Verified on local bare Git repo |
 | `PLT-03` | Platform | Master/app CI, `workflow_dispatch`, releases | GitHub Actions UI | `.github/workflows/` | GitHub Releases | Workflow lint + CI run evidence | `docs/BUILD_AND_RELEASE.md` | `PENDING` | — |
 | `PLT-04` | Platform | 100% pass, >90% coverage, security, runtime gates | CI reports | `platform/test-orchestrator` | Coverage/audit artifacts | Gate enforcement tests | `docs/TEST_STRATEGY.md` | `PENDING` | — |
