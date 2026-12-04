@@ -106,6 +106,75 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "tp_explain",
+    description: "Explain a symbol or file using AST definitions, callers, callees, linked tests, and requirements.",
+    inputSchema: {
+      type: "object",
+      required: ["target"],
+      properties: { target: { type: "string" } },
+    },
+  },
+  {
+    name: "tp_impact",
+    description: "Analyze transitive blast radius, affected tests, requirement links, and doc updates for changed files.",
+    inputSchema: {
+      type: "object",
+      required: ["files"],
+      properties: { files: { type: "array", items: { type: "string" } } },
+    },
+  },
+  {
+    name: "tp_rca",
+    description: "Run root-cause investigation and match verified issue memory for a bug symptom.",
+    inputSchema: {
+      type: "object",
+      required: ["symptom"],
+      properties: { symptom: { type: "string" } },
+    },
+  },
+  {
+    name: "tp_review",
+    description: "Scan indexed files for security leaks, architecture drift, and >80-line refactoring candidates.",
+    inputSchema: {
+      type: "object",
+      properties: { files: { type: "array", items: { type: "string" } } },
+    },
+  },
+  {
+    name: "tp_select_tests",
+    description: "Select focused tests covering changed files via graph edges with fallback rationale.",
+    inputSchema: {
+      type: "object",
+      required: ["files"],
+      properties: { files: { type: "array", items: { type: "string" } } },
+    },
+  },
+  {
+    name: "tp_decompose",
+    description: "Decompose a development goal into structured exploration, implementation, verification, and doc steps.",
+    inputSchema: {
+      type: "object",
+      required: ["goal"],
+      properties: { goal: { type: "string" } },
+    },
+  },
+  {
+    name: "tp_templates",
+    description: "List reusable structured prompt templates for RCA, blast-radius review, implementation, and security.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "tp_route_model",
+    description: "Recommend local Ollama vs. cloud model routing based on task kind, complexity, and privacy settings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_kind: { type: "string" },
+        complexity: { type: "string", enum: ["S", "M", "L", "XL"] },
+      },
+    },
+  },
 ];
 
 const TOOL_TO_RPC: Record<string, string> = {
@@ -117,6 +186,14 @@ const TOOL_TO_RPC: Record<string, string> = {
   tp_memory_put: "memory.put",
   tp_memory_list: "memory.list",
   tp_optimize_prompt: "prompt.optimize",
+  tp_explain: "intel.explain",
+  tp_impact: "intel.impact",
+  tp_rca: "intel.rca",
+  tp_review: "intel.review",
+  tp_select_tests: "intel.select_tests",
+  tp_decompose: "intel.decompose",
+  tp_templates: "intel.templates",
+  tp_route_model: "intel.route",
 };
 
 export async function handleMcpRequest(req: McpRequest, callCore: CoreRpcCaller): Promise<McpResponse> {

@@ -20,8 +20,10 @@ Visual direction inspired by the supplied GitNexus knowledge graph reference: hi
    - Input box + capture source selector (`Manual`, `Editor Selection`, `Clipboard`, `Template`).
    - Mode selector (`Conservative`, `Balanced`, `Aggressive`) + model tokenizer picker.
    - Side-by-side **Original vs. Optimized** editable diff with token counts, `% saved`, extracted `Requirements / Constraints / Exclusions` retention checklist, warnings banner, and `Approve & Copy / Route` actions + audit history drawer.
-4. **Development Intelligence & Analytics Panel (Webview Tab):**
-   - Change-Impact Blast Radius viewer, Focused Test selector, Traceability matrix view, and Analytics charts (Original vs. Optimized tokens, Repeated Context Avoided, Measured vs. Estimated badge, Budget Cap slider, Privacy Local-Only toggle).
+4. **Development Intelligence Panel (`Intelligence` Webview Tab):**
+   - Symbol Explanation (`intel.explain`), Change-Impact Blast Radius + Focused Test selector (`intel.impact`, `intel.select_tests`), Root-Cause Analysis & verified issue memory (`intel.rca`), Security & Architecture Drift scan (`intel.review`), Task Decomposer & prompt template loader (`intel.decompose`, `intel.templates`), and privacy-aware Model / Local-LLM Router (`intel.route`).
+5. **Memory, Context & Analytics Tabs (`Memory`, `Context`, `Analytics`):**
+   - Persistent Project Memory CRUD with live freshness checks, hybrid Context Pack token-budget preview, and Analytics charts (Original vs. Optimized tokens, Repeated Context Avoided, Measured vs. Estimated badge, Budget Cap input, Privacy Local-Only toggle, Secret Redactor preview).
 
 ## 3. Responsive Breakpoints, Accessibility & States
 - **Breakpoints:** Compact sidebar (`< 480px` single-column accordion), Split workbench (`480px–1024px`), Full multi-pane workbench (`> 1024px`).

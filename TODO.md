@@ -26,9 +26,9 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 
 ## Stage 3 — TokenPilot Development Intelligence
 - [x] `S3-P3.1-SP3.1.1` Change-impact blast-radius, code explanation, RCA/issue memory, architecture-drift, refactoring/security review, focused test selection & model/local-LLM routing (2026-12-04)
-- [ ] `S3-P3.2-SP3.2.1` Full Dev Intelligence UI integration, performance/security audit, and TokenPilot release readiness
-- [ ] Stage 2: Prompt & Context Intelligence (capture, extraction, compression, tokenizers, benchmarks, MCP, analytics/privacy)
-- [ ] Stage 3: Development Intelligence (explanation, traceability, impact, bug/RCA, refactoring/review, test selection, audit)
+- [x] `S3-P3.2-SP3.2.1` Full Dev Intelligence UI integration, performance/security audit, and TokenPilot release readiness (2026-12-04)
+- [x] Stage 2: Prompt & Context Intelligence (capture, extraction, compression, tokenizers, benchmarks, MCP, analytics/privacy) (2026-12-04)
+- [x] Stage 3: Development Intelligence (explanation, traceability, impact, bug/RCA, refactoring/review, test selection, audit) (2026-12-04)
 
 ## Stages 4–6 — Road Rush
 - [ ] Stage 4: Foundation (architecture, neon/2.5D visual system, road/camera, input/physics, traffic/collision)

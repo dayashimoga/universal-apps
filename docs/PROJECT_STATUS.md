@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 3 → Phase 3.1 → Subphase 3.1.1` (**Complete**)
-**Next Action:** `Stage 3 → Phase 3.2 → Subphase 3.2.1` (Full Dev Intelligence Svelte UI + MCP tools, performance/security audit, and TokenPilot release readiness — **awaiting Stage 3 Phase 3.2 approval**)
+**Current Position:** `Stage 3 → Phase 3.2 → Subphase 3.2.1` (**Stage 3 Complete** — TokenPilot core, 16-tool MCP, 6-tab Svelte UI, VSIX & standalone docs release-ready)
+**Next Action:** `Stage 4 → Phase 4.1 → Subphase 4.1.1` (**Road Rush Foundation** — architecture, neon 2.5D visual system, road/camera, input/physics & traffic/collision — **awaiting Stage 4 Phase 4.1 approval**)
 
 ## Stage Progress Overview
 
@@ -10,8 +10,8 @@
 | Stage 0 | Engineering Foundation | `DONE` (9 / 9 subphases complete) |
 | Stage 1 | TokenPilot Foundation | `DONE` (5 / 5 subphases complete) |
 | Stage 2 | TokenPilot Prompt & Context Intelligence | `DONE` (2 / 2 subphases complete) |
-| Stage 3 | TokenPilot Dev Intelligence | `IN PROGRESS` (1 / 2 subphases complete) |
-| Stage 4–6 | Road Rush | `PENDING` |
+| Stage 3 | TokenPilot Dev Intelligence | `DONE` (2 / 2 subphases complete) |
+| Stage 4–6 | Road Rush | `NEXT` |
 | Stage 7–9 | Chrono | `PENDING` |
 | Stage 10 | Ecosystem Audit | `PENDING` |
 
@@ -35,7 +35,8 @@
 | `S1-P1.5-SP1.5.1` | Persistent memory (100% cov), Svelte 5 Graph/Memory/Context UI & VSIX | XL | 22,000 | ~16,200 est. (provider exact telemetry unavailable) | `DONE` | `5447908` |
 | `S2-P2.1-SP2.1.1` | `tiktoken-rs` + prompt extraction/compression/retention + `prompt_audit` (90.85% cov) | XL | 22,000 | ~15,600 est. (provider exact telemetry unavailable) | `DONE` | `03317fc` |
 | `S2-P2.2-SP2.2.1` | Analytics/privacy/redactor + PromptWorkbench & Analytics UI (90.65% cov) | XL | 22,000 | ~16,900 est. (provider exact telemetry unavailable) | `DONE` | `dfa319b` |
-| `S3-P3.1-SP3.1.1` | Dev Intelligence Core (explain, impact, RCA, review, test-select, routing — 91.41% cov) | XL | 22,000 | ~16,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S3-P3.1-SP3.1.1` | Dev Intelligence Core (explain, impact, RCA, review, test-select, routing — 91.41% cov) | XL | 22,000 | ~16,400 est. (provider exact telemetry unavailable) | `DONE` | `903ba24` |
+| `S3-P3.2-SP3.2.1` | 16-tool MCP, Svelte IntelligencePanel, build-order/VSIX fix (`44.58 KB`) & audit | L | 14,000 | ~10,800 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Gaps (non-blocking for Stage 0):** Godot 4.3+ CLI not installed locally; Flutter Android `cmdline-tools` and VS Desktop C++ workload missing locally; Podman Hyper-V requires Hyper-V Admin privileges.

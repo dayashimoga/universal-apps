@@ -18,3 +18,12 @@ Minimize unnecessary AI tokens, repeated codebase scans, and context rediscovery
 - [Security & Privacy](docs/SECURITY.md)
 - [UI/UX & Design System](docs/UI_SPEC.md)
 - [Changelog](CHANGELOG.md)
+
+## Quick Start (Standalone Workspace)
+```bash
+cargo test --manifest-path crates/Cargo.toml
+cargo build --manifest-path crates/Cargo.toml --release --bin tokenpilot
+pnpm install --frozen-lockfile && pnpm build && pnpm test && pnpm package
+```
+- **Extension VSIX:** `packages/tp-extension/tokenpilot.vsix` (`tokenpilot-extension`)
+- **MCP Server (`stdio`):** `node packages/tp-mcp/dist/index.js` (`16` tools backed by `tp-cli --stdio-rpc`)

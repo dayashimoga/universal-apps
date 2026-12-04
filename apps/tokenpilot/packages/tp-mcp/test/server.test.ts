@@ -9,7 +9,7 @@ describe("tokenpilot-mcp server", () => {
     local_only: true,
   });
 
-  it("handles initialize and lists all 5 tools", async () => {
+  it("handles initialize and lists all 16 tools", async () => {
     const initRes = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize" }, mockCore);
     expect((initRes.result as { serverInfo: { name: string } }).serverInfo.name).toBe("tokenpilot-mcp");
 
@@ -24,10 +24,18 @@ describe("tokenpilot-mcp server", () => {
       "tp_memory_put",
       "tp_memory_list",
       "tp_optimize_prompt",
+      "tp_explain",
+      "tp_impact",
+      "tp_rca",
+      "tp_review",
+      "tp_select_tests",
+      "tp_decompose",
+      "tp_templates",
+      "tp_route_model",
     ]);
   });
 
-  it("routes tp_health, tp_context_pack, and rejects unknown tools/methods", async () => {
+  it("routes tp_health, tp_context_pack, intel tools, and rejects unknown tools/methods", async () => {
     const callRes = await handleMcpRequest(
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "tp_health" } },
       mockCore,
@@ -48,6 +56,36 @@ describe("tokenpilot-mcp server", () => {
     expect(JSON.parse(ctxContent[0].text)).toMatchObject({
       method: "context.pack",
       params: { query: "retrieveContext", token_budget: 800 },
+    });
+
+    const impactRes = await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 7,
+        method: "tools/call",
+        params: { name: "tp_impact", arguments: { files: ["crates/tp-core/src/intel.rs"] } },
+      },
+      mockCore,
+    );
+    const impactContent = (impactRes.result as { content: Array<{ text: string }> }).content;
+    expect(JSON.parse(impactContent[0].text)).toMatchObject({
+      method: "intel.impact",
+      params: { files: ["crates/tp-core/src/intel.rs"] },
+    });
+
+    const routeRes = await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 8,
+        method: "tools/call",
+        params: { name: "tp_route_model", arguments: { task_kind: "debugging", complexity: "L" } },
+      },
+      mockCore,
+    );
+    const routeContent = (routeRes.result as { content: Array<{ text: string }> }).content;
+    expect(JSON.parse(routeContent[0].text)).toMatchObject({
+      method: "intel.route",
+      params: { task_kind: "debugging", complexity: "L" },
     });
 
     const badTool = await handleMcpRequest(

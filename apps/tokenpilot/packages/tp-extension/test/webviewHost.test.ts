@@ -42,6 +42,32 @@ describe("WebviewMessageRouter", () => {
     });
     expect(copyRes).toBeNull();
     expect(copied).toEqual(["Optimized prompt"]);
+
+    const explainRes = await router.handle({
+      type: "rpc",
+      requestId: "43",
+      method: "intel.explain",
+      params: { target: "explain_symbol" },
+    });
+    expect(explainRes).toEqual({
+      type: "rpcResult",
+      requestId: "43",
+      ok: true,
+      data: { method: "intel.explain", params: { target: "explain_symbol" }, ok: true },
+    });
+
+    const reviewRes = await router.handle({
+      type: "rpc",
+      requestId: "44",
+      method: "intel.review",
+      params: {},
+    });
+    expect(reviewRes).toEqual({
+      type: "rpcResult",
+      requestId: "44",
+      ok: true,
+      data: { method: "intel.review", params: {}, ok: true },
+    });
   });
 
   it("rejects unsupported methods and surfaces RPC failures", async () => {

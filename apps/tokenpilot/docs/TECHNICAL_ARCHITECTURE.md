@@ -25,11 +25,11 @@
 ```
 
 ## 2. Workspace Layout (`apps/tokenpilot/`)
-- `crates/tp-core/` — Pure Rust library: file walker (`.gitignore` + generated-file rules), Tree-sitter AST parser, symbol/edge graph builder, SQLite/FTS5 repository & memory DB, Git SHA/diff staleness engine, tokenizer & prompt optimizer, context packer, and analytics store.
-- `crates/tp-cli/` — Native CLI binary (`tokenpilot`) exposing `index`, `query`, `graph`, `optimize`, `memory`, `impact`, `stats`, and `--stdio-rpc` mode for the IDE extension.
-- `packages/tp-extension/` — VS Code / Antigravity extension managing lifecycle, spawning `tp-cli --stdio-rpc`, registering commands/views, and hosting Webviews.
-- `packages/tp-webview/` — Svelte 5 SPA compiled into extension webview assets.
-- `packages/tp-mcp/` — Model Context Protocol server bridging Antigravity/IDE agents to `tp-core` tools (`tp_search`, `tp_context_pack`, `tp_impact`, `tp_optimize_prompt`, `tp_memory_get`, `tp_memory_put`).
+- `crates/tp-core/` — Pure Rust library: file walker (`.gitignore` + generated-file rules), Tree-sitter AST parser, symbol/edge graph builder, SQLite/FTS5 repository & memory DB, Git SHA/diff staleness engine, `tiktoken-rs` tokenizer & prompt optimizer, context packer, analytics/privacy/redactor store, and development intelligence engine (`intel.rs`).
+- `crates/tp-cli/` — Native CLI binary (`tokenpilot`) exposing `health`, `index`, `status`, `search`, `graph`, `trace`, `context`, `optimize`, `prompt-audit`, `analytics`, `redact`, `explain`, `impact`, `review`, `select-tests`, `--version`, and `--stdio-rpc` mode for the IDE extension & MCP server.
+- `packages/tp-extension/` — VS Code / Antigravity extension managing lifecycle, spawning `tp-cli --stdio-rpc`, registering commands/views (`openDashboard`, `healthCheck`, `captureSelection`, `captureClipboard`), and hosting Webviews.
+- `packages/tp-webview/` — Svelte 5 SPA compiled into extension webview assets (`Graph`, `Prompt`, `Intelligence`, `Memory`, `Context`, `Analytics`).
+- `packages/tp-mcp/` — Model Context Protocol server exposing 16 local tools (`tp_health`, `tp_search`, `tp_graph`, `tp_trace`, `tp_context_pack`, `tp_memory_put`, `tp_memory_list`, `tp_optimize_prompt`, `tp_explain`, `tp_impact`, `tp_rca`, `tp_review`, `tp_select_tests`, `tp_decompose`, `tp_templates`, `tp_route_model`).
 
 ## 3. SQLite + FTS5 Data Model (`.tokenpilot/index.db`)
 - `files(id, rel_path, language, sha256, mtime_ns, size_bytes, indexed_commit, stale)`

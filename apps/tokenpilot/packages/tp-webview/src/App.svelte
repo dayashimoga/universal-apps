@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import AnalyticsPanel from "./components/AnalyticsPanel.svelte";
+  import IntelligencePanel from "./components/IntelligencePanel.svelte";
   import PromptWorkbench from "./components/PromptWorkbench.svelte";
   import { WebviewBridge } from "./lib/bridge";
   import {
@@ -35,7 +36,7 @@
 
   const bridge = new WebviewBridge();
 
-  let activeTab = $state<"graph" | "prompt" | "memory" | "context" | "analytics">("graph");
+  let activeTab = $state<"graph" | "prompt" | "intelligence" | "memory" | "context" | "analytics">("graph");
   let drawerOpen = $state(true);
   let loading = $state(false);
   let errorMsg = $state<string | null>(null);
@@ -250,7 +251,7 @@
     </div>
 
     <nav class="tp-tabs" aria-label="Workbench Views">
-      {#each ["graph", "prompt", "memory", "context", "analytics"] as tab}
+      {#each ["graph", "prompt", "intelligence", "memory", "context", "analytics"] as tab}
         <button
           type="button"
           class:active={activeTab === tab}
@@ -385,6 +386,16 @@
       capturedPrompt={capturedPromptText}
       captureSource={capturedSourceLabel}
       onError={(m) => (errorMsg = m)}
+    />
+  {:else if activeTab === "intelligence"}
+    <IntelligencePanel
+      {bridge}
+      onError={(m) => (errorMsg = m)}
+      onUseTemplate={(body, label) => {
+        capturedPromptText = body;
+        capturedSourceLabel = label;
+        activeTab = "prompt";
+      }}
     />
   {:else if activeTab === "analytics"}
     <AnalyticsPanel

@@ -92,3 +92,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Wired `intel.explain`, `intel.impact`, `intel.rca`, `intel.review`, `intel.select_tests`, `intel.decompose`, `intel.templates`, and `intel.route` into JSON-RPC (`lib.rs`), webview host allowlist (`webviewHost.ts`), and `tp-cli` (`explain`, `impact`, `review`, `select-tests`).
 - Verified 24/24 Rust tests (`91.41%` line coverage overall via `cargo llvm-cov`, `93.45%` on `intel.rs`), `0` clippy warnings, 7/7 Vitest tests, TypeScript lint, and `pnpm build`.
 - Updated `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 3 / Phase 3.2 / Subphase 3.2.1 (TokenPilot Stage 3 Complete)
+- Exposed all 8 Development Intelligence tools in `packages/tp-mcp/src/server.ts` (16 total MCP tools) + unit tests in `server.test.ts` and `webviewHost.test.ts`.
+- Built Svelte 5 `IntelligencePanel.svelte` and integrated the `intelligence` tab + template handoff into `App.svelte`.
+- Fixed `tp-webview`-first build ordering in `apps/tokenpilot/package.json` and `-o tokenpilot.vsix` packaging (`17 files, 44.58 KB`), synced standalone TokenPilot docs (`README.md`, `TECHNICAL_ARCHITECTURE.md`, `UI_SPEC.md`), and verified `secret_scan.py`, `validator.py --detect`, markdown standalone link check (`44` files, `0` broken, `0` escaping `apps/tokenpilot`), `7/7` Vitest tests, `tsc --noEmit`, and `TP-01`/`TP-07` marked `VERIFIED`.
