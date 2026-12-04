@@ -10,3 +10,8 @@ Append-only history for `apps/tokenpilot`.
 ### 2026-12-04 — Stage 1 / Phase 1.2 / Subphase 1.2.1
 - Implemented Rust workspace (`crates/Cargo.toml`, `tp-core`, `tp-cli`) with JSON-RPC 2.0 stdio server (`health.ping`, `workspace.info`).
 - Implemented `pnpm` workspace (`packages/tp-extension`, `packages/tp-webview` Svelte 5 shell, `packages/tp-mcp` stdio server) and verified `.vsix` packaging (`tokenpilot.vsix`).
+
+### 2026-12-04 — Stage 1 / Phase 1.3 / Subphase 1.3.1
+- Implemented `.gitignore`-aware repository walker (`walker.rs`), Tree-sitter AST symbol/import/call/test/requirement-ref extractor (`parser.rs`), and SQLite + FTS5 persistent incremental store (`store.rs`) in `tp-core`.
+- Wired `index`, `status`, `search` CLI subcommands and `index.run`, `index.status`, `symbols.search` JSON-RPC methods in `tp-cli`.
+- Verified 11/11 Rust tests (`91.15%` line coverage via `cargo llvm-cov`), `clippy`, and live `StdioRpcClient` tests.

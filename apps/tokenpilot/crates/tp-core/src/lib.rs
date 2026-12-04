@@ -1,8 +1,13 @@
-//! Core engine and JSON-RPC contract for TokenPilot.
+//! Core engine, Tree-sitter AST indexer, SQLite/FTS5 store, and JSON-RPC contract for TokenPilot.
+
+pub mod parser;
+pub mod store;
+pub mod walker;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
+use store::IndexStore;
 use thiserror::Error;
 
 pub const PROTOCOL_VERSION: &str = "1.0.0";
@@ -17,12 +22,18 @@ pub struct CoreConfig {
 impl CoreConfig {
     pub fn new(workspace_root: PathBuf, local_only: bool) -> Result<Self, CoreError> {
         if workspace_root.as_os_str().is_empty() {
-            return Err(CoreError::InvalidConfig("workspace_root cannot be empty".into()));
+            return Err(CoreError::InvalidConfig(
+                "workspace_root cannot be empty".into(),
+            ));
         }
         Ok(Self {
             workspace_root,
             local_only,
         })
+    }
+
+    pub fn db_path(&self) -> PathBuf {
+        IndexStore::default_db_path(&self.workspace_root)
     }
 }
 
@@ -117,9 +128,33 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
             serde_json::json!({
                 "workspace_root": config.workspace_root.to_string_lossy(),
                 "local_only": config.local_only,
-                "capabilities": ["health.ping", "workspace.info"]
+                "capabilities": ["health.ping", "workspace.info", "index.run", "index.status", "symbols.search"]
             }),
         ),
+        "index.run" => match IndexStore::open(config.db_path())
+            .and_then(|mut s| s.index_workspace(&config.workspace_root))
+        {
+            Ok(stats) => RpcResponse::ok(req_id, serde_json::to_value(stats).unwrap_or(Value::Null)),
+            Err(e) => RpcResponse::err(req_id, -32000, format!("index error: {e}")),
+        },
+        "index.status" => match IndexStore::open(config.db_path())
+            .and_then(|s| s.index_status(&config.workspace_root))
+        {
+            Ok(status) => {
+                RpcResponse::ok(req_id, serde_json::to_value(status).unwrap_or(Value::Null))
+            }
+            Err(e) => RpcResponse::err(req_id, -32000, format!("status error: {e}")),
+        },
+        "symbols.search" => {
+            let query = req.params.get("query").and_then(|v| v.as_str()).unwrap_or("");
+            let limit = req.params.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+            match IndexStore::open(config.db_path()).and_then(|s| s.search_fts(query, limit)) {
+                Ok(matches) => {
+                    RpcResponse::ok(req_id, serde_json::json!({ "matches": matches }))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("search error: {e}")),
+            }
+        }
         other => RpcResponse::err(req_id, -32601, format!("method not found: {other}")),
     }
 }
@@ -145,7 +180,10 @@ mod tests {
         assert_eq!(res["local_only"], true);
         assert_eq!(res["protocol_version"], PROTOCOL_VERSION);
 
-        let info = handle_rpc_line(r#"{"jsonrpc":"2.0","id":"w1","method":"workspace.info"}"#, &cfg);
+        let info = handle_rpc_line(
+            r#"{"jsonrpc":"2.0","id":"w1","method":"workspace.info"}"#,
+            &cfg,
+        );
         assert!(info.error.is_none());
         assert_eq!(info.result.expect("info")["workspace_root"], "/repo/demo");
     }

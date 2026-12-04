@@ -1,0 +1,53 @@
+//! End-to-end CLI binary tests for `tokenpilot`.
+
+use std::fs;
+use std::process::Command;
+use tempfile::TempDir;
+
+#[test]
+fn cli_binary_executes_version_help_health_index_status_and_search() {
+    let bin = env!("CARGO_BIN_EXE_tokenpilot");
+    let dir = TempDir::new().expect("tempdir");
+    fs::write(dir.path().join("demo.rs"), "pub fn pilot_entry() -> i32 { 1 }\n").unwrap();
+
+    let ver = Command::new(bin).arg("--version").output().expect("version");
+    assert!(ver.status.success());
+    assert!(String::from_utf8_lossy(&ver.stdout).contains("tokenpilot 0.1.0"));
+
+    let help = Command::new(bin).arg("--help").output().expect("help");
+    assert!(help.status.success());
+    assert!(String::from_utf8_lossy(&help.stdout).contains("Usage: tokenpilot"));
+
+    let ws = dir.path().to_string_lossy().into_owned();
+
+    let health = Command::new(bin)
+        .args(["health", "--workspace", &ws])
+        .output()
+        .expect("health");
+    assert!(health.status.success());
+    assert!(String::from_utf8_lossy(&health.stdout).contains(r#""status": "ok""#));
+
+    let idx = Command::new(bin)
+        .args(["index", "--workspace", &ws])
+        .output()
+        .expect("index");
+    assert!(idx.status.success());
+    assert!(String::from_utf8_lossy(&idx.stdout).contains(r#""files_indexed": 1"#));
+
+    let status = Command::new(bin)
+        .args(["status", "--workspace", &ws])
+        .output()
+        .expect("status");
+    assert!(status.status.success());
+    assert!(String::from_utf8_lossy(&status.stdout).contains(r#""files_total": 1"#));
+
+    let search = Command::new(bin)
+        .args(["search", "pilot_entry", "--workspace", &ws])
+        .output()
+        .expect("search");
+    assert!(search.status.success());
+    assert!(String::from_utf8_lossy(&search.stdout).contains("demo.rs"));
+
+    let bad = Command::new(bin).arg("--bogus").output().expect("bad");
+    assert!(!bad.status.success());
+}

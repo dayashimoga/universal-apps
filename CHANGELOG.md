@@ -61,3 +61,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 ### 2026-12-04 — Stage 1 / Phase 1.2 / Subphase 1.2.1
 - Implemented TokenPilot Rust workspace (`crates/tp-core`, `crates/tp-cli`) and `pnpm` workspace (`packages/tp-extension`, `packages/tp-webview`, `packages/tp-mcp`) with live stdio JSON-RPC bridge, `.vsix` packaging, and locked `Cargo.lock` + `pnpm-lock.yaml`.
 - Updated `.github/workflows/ci-tokenpilot.yml` (`cargo build --bin tokenpilot` + `pnpm 12.23.0`), `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 1 / Phase 1.3 / Subphase 1.3.1
+- Implemented TokenPilot's `.gitignore`/generated-file walker (`walker.rs`), Tree-sitter AST + multi-language parser (`parser.rs`), and SQLite/FTS5 incremental store + stale memory invalidation (`store.rs`).
+- Added CLI subcommands (`index`, `status`, `search`) and JSON-RPC endpoints (`index.run`, `index.status`, `symbols.search`), achieving 11/11 Rust tests (`91.15%` line coverage via `cargo llvm-cov`) and 0 clippy warnings.
+- Updated `.gitignore`, `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.
