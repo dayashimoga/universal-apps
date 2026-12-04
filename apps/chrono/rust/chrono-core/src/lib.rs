@@ -3,6 +3,8 @@ pub mod calendars;
 pub mod ics;
 pub mod patterns;
 pub mod rrule;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod store;
 pub mod types;
 pub mod tz;
 pub mod workdays;
@@ -159,6 +161,37 @@ fn execute_op(op: &str, p: &Value) -> Result<Value, String> {
             Ok(json!({ "ics": serialize_ics(&evs) }))
         }
         "milestones" => Ok(json!({ "milestones": verified_historical_milestones() })),
+        #[cfg(not(target_arch = "wasm32"))]
+        "store_upsert" => {
+            let db_path = p.get("db_path").and_then(|v| v.as_str()).unwrap_or("");
+            let rec: store::ChronoRecord = serde_json::from_value(
+                p.get("record").cloned().unwrap_or_else(|| json!({})),
+            )
+            .map_err(|e| e.to_string())?;
+            let st = if db_path.is_empty() {
+                store::ChronoStore::open_in_memory()
+            } else {
+                store::ChronoStore::open(db_path)
+            }
+            .map_err(|e| e.to_string())?;
+            st.upsert_record(&rec).map_err(|e| e.to_string())?;
+            Ok(json!({ "saved": rec.id }))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        "store_list" => {
+            let db_path = p.get("db_path").and_then(|v| v.as_str()).ok_or("Missing db_path")?;
+            let st = store::ChronoStore::open(db_path).map_err(|e| e.to_string())?;
+            let items = st.list_records().map_err(|e| e.to_string())?;
+            Ok(json!({ "records": items }))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        "store_delete" => {
+            let db_path = p.get("db_path").and_then(|v| v.as_str()).ok_or("Missing db_path")?;
+            let id = p.get("id").and_then(|v| v.as_str()).ok_or("Missing id")?;
+            let st = store::ChronoStore::open(db_path).map_err(|e| e.to_string())?;
+            let deleted = st.delete_record(id).map_err(|e| e.to_string())?;
+            Ok(json!({ "deleted": deleted }))
+        }
         _ => Err(format!("Unknown op: {op}")),
     }
 }

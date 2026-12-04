@@ -13,6 +13,7 @@ use chrono_core::patterns::{
     verified_historical_milestones, weekday_distribution,
 };
 use chrono_core::rrule::expand_rrule;
+use chrono_core::store::{ChronoRecord, ChronoStore};
 use chrono_core::types::{
     CalendarDelta, CivilDate, DstFoldPolicy, DstGapPolicy, ExactDuration, Feb29Policy,
     MonthEndPolicy,
@@ -422,4 +423,49 @@ fn reference_rrule_all_frequencies_workday_edges_and_dispatcher_ops() {
     assert!(expand_rrule(CivilDate::new(2026, 1, 1), "INTERVAL=1", &[], &[], 5).is_err());
     assert!(expand_rrule(CivilDate::new(2026, 1, 1), "FREQ=DAILY;COUNT=abc", &[], &[], 5).is_err());
     assert!(expand_rrule(CivilDate::new(2026, 1, 1), "FREQ=DAILY;UNTIL=bad", &[], &[], 5).is_err());
+}
+
+#[test]
+fn reference_sqlite_store_crud_and_ics_roundtrip() {
+    let store = ChronoStore::open_in_memory().unwrap();
+    let rec = ChronoRecord {
+        id: "evt-1".into(),
+        title: "Board Review".into(),
+        kind: "event".into(),
+        start_date: CivilDate::new(2026, 12, 4),
+        end_date: Some(CivilDate::new(2026, 12, 5)),
+        tzid: Some("UTC".into()),
+        rrule: Some("FREQ=MONTHLY;COUNT=2".into()),
+        exdates: vec![CivilDate::new(2027, 1, 4)],
+        completed: false,
+        notes: "Audit notes".into(),
+    };
+    store.upsert_record(&rec).unwrap();
+    let list = store.list_records().unwrap();
+    assert_eq!(list, vec![rec.clone()]);
+
+    let exported = store.export_store_to_ics().unwrap();
+    assert!(exported.contains("BEGIN:VCALENDAR") && exported.contains("Board Review"));
+
+    assert!(store.delete_record("evt-1").unwrap());
+    assert!(store.list_records().unwrap().is_empty());
+
+    let imported = store.import_ics_into_store(&exported).unwrap();
+    assert_eq!(imported, 1);
+    assert_eq!(store.list_records().unwrap().len(), 1);
+
+    // Exercise file-backed ChronoStore & JSON dispatcher store_* ops
+    let temp_dir = std::env::temp_dir().join("chrono_ref_store_test");
+    let db_path = temp_dir.join("chrono.db");
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let db_str = db_path.to_string_lossy().replace('\\', "\\\\");
+    let up = dispatch_json_command(&format!(
+        r#"{{"op":"store_upsert","params":{{"db_path":"{db_str}","record":{{"id":"f1","title":"Launch","kind":"milestone","start_date":{{"year":2026,"month":12,"day":4}},"end_date":null,"tzid":null,"rrule":null,"exdates":[],"completed":false,"notes":""}}}}}}"#
+    ));
+    assert!(up.contains(r#""ok":true"#), "{up}");
+    let ls = dispatch_json_command(&format!(r#"{{"op":"store_list","params":{{"db_path":"{db_str}"}}}}"#));
+    assert!(ls.contains("Launch"), "{ls}");
+    let del = dispatch_json_command(&format!(r#"{{"op":"store_delete","params":{{"db_path":"{db_str}","id":"f1"}}}}"#));
+    assert!(del.contains(r#""deleted":true"#), "{del}");
+    let _ = std::fs::remove_dir_all(&temp_dir);
 }

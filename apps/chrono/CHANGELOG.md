@@ -9,3 +9,9 @@ Append-only history for `apps/chrono`.
 - Initialized multi-platform Flutter shell (`windows`, `linux`, `macos`, `web`, `android`, `ios`) and Rust workspace (`rust/chrono-core`, `rust/chrono-cli`).
 - Implemented strict `CalendarDelta` vs. `ExactDuration` engines, Proleptic Gregorian / ISO-8601 / Julian 1582 reform / Tabular Hijri / Hebrew / Moon phase conversions, IANA `chrono-tz` DST gap/fold handling, custom business-day/holiday engine, Friday-13th/matching-year pattern discovery, RFC 5545 `RRULE`/`EXDATE`/`RDATE` & `ICS` codec, and C-ABI FFI bridge.
 - Verified independent reference test vectors (`>90%` Rust line coverage via `cargo llvm-cov`), `clippy`, `flutter analyze`, and `flutter test`.
+
+### 2026-12-04 — Stage 7 / Phase 7.2 / Subphase 7.2.1 (Chrono Complete)
+- Added `rusqlite` SQLite event/task/ICS persistence (`rust/chrono-core/src/store.rs`, `91.30%` cov) + JSON/FFI handlers (`store_upsert`, `store_list`, `store_delete`).
+- Built pure-Dart parity engine (`lib/core/date_math.dart`), conditional C-ABI FFI bridge (`lib/core/chrono_ffi*.dart`), reactive productivity repository (`lib/data/chrono_repository.dart`), and 8 WCAG-AA curated themes + typography scaling (`lib/theme/chrono_themes.dart`).
+- Built interactive Flutter UI covering all 9 calendar views (`calendar_views.dart`), calculators & pattern insights (`intelligence_views.dart`), multi-TZ planner, ICS/JSON/CSV import/export & Theme Studio (`planner_and_studio.dart`, `main.dart`).
+- Verified `7/7` Rust tests (**90.88%** line coverage via `cargo llvm-cov`), `0` clippy warnings, `flutter analyze` clean, `3/3` Flutter tests (**91.13%** Dart LCOV coverage), and `flutter build web --release`.
