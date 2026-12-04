@@ -1,0 +1,22 @@
+name: Feature Request
+description: Propose a new capability or enhancement mapped to product requirements.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: Target Product
+      options:
+        - road-rush
+        - chrono
+        - tokenpilot
+        - platform / ci
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem Statement & Acceptance Criteria
+    validations:
+      required: true

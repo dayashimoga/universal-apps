@@ -1,0 +1,36 @@
+name: Bug Report
+description: Report a reproducible defect in Road Rush, Chrono, TokenPilot, or Platform tooling.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: Affected Product
+      options:
+        - road-rush
+        - chrono
+        - tokenpilot
+        - platform / ci
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit SHA
+      placeholder: "e.g., 0.1.0 / a6f7e6e"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS / Platform
+      placeholder: "e.g., Windows 11, Ubuntu 24.04, Android 14, Web"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce & Expected vs. Actual Behavior
+    validations:
+      required: true

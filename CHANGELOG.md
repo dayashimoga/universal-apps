@@ -36,3 +36,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented [`platform/build-orchestrator/build_orchestrator.py`](platform/build-orchestrator/build_orchestrator.py), [`platform/test-orchestrator/test_orchestrator.py`](platform/test-orchestrator/test_orchestrator.py), [`platform/repository-publisher/publisher.py`](platform/repository-publisher/publisher.py), and [`tooling/secret_scan.py`](tooling/secret_scan.py).
 - Added unit and real bare-git subtree integration tests in [`platform/tests/test_orchestrators_and_publisher.py`](platform/tests/test_orchestrators_and_publisher.py).
 - Updated `TODO.md`, `docs/REQUIREMENT_TRACEABILITY.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 0 / Phase 0.4 / Subphase 0.4.1
+- Added GitHub issue templates (`bug_report.yml`, `feature_request.yml`, `config.yml`), [`pull_request_template.md`](.github/pull_request_template.md), and [`docs/BUILD_AND_RELEASE.md`](docs/BUILD_AND_RELEASE.md).
+- Created public GitHub repositories under `dayashimoga`: `universal-apps`, `road-rush`, `chrono`, and `tokenpilot`.
+- Configured `origin` remote and pushed `main` to `universal-apps`; updated `TODO.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.
