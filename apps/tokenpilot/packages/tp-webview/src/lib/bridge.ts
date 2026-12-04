@@ -71,4 +71,8 @@ export class WebviewBridge {
   openFile(relPath: string, line?: number): void {
     this.api?.postMessage({ type: "openFile", relPath, line });
   }
+
+  copyToClipboard(text: string): void {
+    this.api?.postMessage({ type: "copyToClipboard", text });
+  }
 }

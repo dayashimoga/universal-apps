@@ -30,3 +30,9 @@ Append-only history for `apps/tokenpilot`.
 - Implemented `tiktoken-rs` BPE tokenizer counting (`tokenizer.rs`) and structured prompt extraction, 3-mode compression (`conservative`/`balanced`/`aggressive`), mandatory retention verification with safe fallback, and SQLite `prompt_audit` persistence (`prompt.rs`).
 - Wired `prompt.extract`, `prompt.optimize`, `prompt.audit.list`, `prompt.audit.approve` into JSON-RPC, `optimize`/`prompt-audit` into `tp-cli`, and `tp_optimize_prompt` into `tp-mcp`.
 - Verified 19/19 Rust tests (`90.85%` line coverage via `cargo llvm-cov`), `clippy`, and retention benchmark suite.
+
+### 2026-12-04 — Stage 2 / Phase 2.2 / Subphase 2.2.1 (Stage 2 Complete)
+- Implemented SQLite `usage_events` & `privacy_settings` analytics/budget/privacy engine + secret redactor (`analytics.rs`: measured provider vs. estimated local separation, upload gate, `ghp_`/`sk-`/`AKIA`/PEM redaction).
+- Added documented IDE selection & clipboard prompt capture (`tokenpilot.captureSelection`, `tokenpilot.captureClipboard`) and `copyToClipboard` routing in `tp-extension`.
+- Built Svelte 5 `PromptWorkbench.svelte` (side-by-side editable diff, retention checklist, approval + audit history) and `AnalyticsPanel.svelte` (measured vs. estimated KPIs, budget cap, local-only toggle, redactor preview) bundled in `tokenpilot.vsix` (`42.23 KB`).
+- Verified 21/21 Rust tests (`90.65%` line coverage via `cargo llvm-cov`), 7/7 Vitest tests, TypeScript lint, and `clippy`.

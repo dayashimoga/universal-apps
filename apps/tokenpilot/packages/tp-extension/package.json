@@ -29,6 +29,14 @@
       {
         "command": "tokenpilot.healthCheck",
         "title": "TokenPilot: Run Local Core Health Check"
+      },
+      {
+        "command": "tokenpilot.captureSelection",
+        "title": "TokenPilot: Capture Editor Selection into Prompt Workbench"
+      },
+      {
+        "command": "tokenpilot.captureClipboard",
+        "title": "TokenPilot: Capture Clipboard into Prompt Workbench"
       }
     ],
     "viewsContainers": {

@@ -81,3 +81,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented TokenPilot `tiktoken-rs` tokenizer engine (`tokenizer.rs`), structured prompt extractor, 3 compression modes with retention verification & safe fallback, and SQLite `prompt_audit` history (`prompt.rs`).
 - Wired `optimize` & `prompt-audit` into `tp-cli`, `prompt.*` RPC methods, `webviewHost.ts`, and `tp_optimize_prompt` in `tp-mcp`, achieving 19/19 Rust tests (`90.85%` line coverage via `cargo llvm-cov`) and `0` clippy warnings.
 - Updated `TODO.md`, `docs/PROJECT_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 2 / Phase 2.2 / Subphase 2.2.1 (Stage 2 Complete)
+- Implemented `crates/tp-core/src/analytics.rs` (`usage_events`, `privacy_settings`, measured-vs-estimated accounting, budget cap enforcement, upload gate, and secret redactor) + `analytics` & `redact` CLI commands.
+- Added documented VS Code/Antigravity capture commands (`tokenpilot.captureSelection`, `tokenpilot.captureClipboard`) and Svelte 5 `PromptWorkbench.svelte` & `AnalyticsPanel.svelte`, packaged in `tokenpilot.vsix` (`42.23 KB`).
+- Verified 21/21 Rust tests (`90.65%` line coverage via `cargo llvm-cov`), 7/7 Vitest tests, TypeScript lint, and marked `TP-02`, `TP-03`, `TP-08`, `TP-09` `VERIFIED`.

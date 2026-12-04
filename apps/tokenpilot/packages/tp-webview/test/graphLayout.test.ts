@@ -30,6 +30,8 @@ describe("graphLayout & WebviewBridge", () => {
     const connected = new WebviewBridge({ postMessage: (m) => posted.push(m) });
     expect(connected.isConnectedToHost).toBe(true);
     connected.openFile("src/main.rs", 5);
+    connected.copyToClipboard("hello");
     expect(posted[0]).toEqual({ type: "openFile", relPath: "src/main.rs", line: 5 });
+    expect(posted[1]).toEqual({ type: "copyToClipboard", text: "hello" });
   });
 });

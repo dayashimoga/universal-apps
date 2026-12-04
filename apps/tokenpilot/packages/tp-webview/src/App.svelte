@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import AnalyticsPanel from "./components/AnalyticsPanel.svelte";
+  import PromptWorkbench from "./components/PromptWorkbench.svelte";
   import { WebviewBridge } from "./lib/bridge";
   import {
     colorForEdge,
     computeGraphLayout,
-    type PositionedNode,
     type RawGraphEdge,
     type RawGraphNode,
   } from "./lib/graphLayout";
@@ -34,12 +35,14 @@
 
   const bridge = new WebviewBridge();
 
-  let activeTab = $state<"graph" | "memory" | "context">("graph");
+  let activeTab = $state<"graph" | "prompt" | "memory" | "context" | "analytics">("graph");
   let drawerOpen = $state(true);
   let loading = $state(false);
   let errorMsg = $state<string | null>(null);
   let coreStatus = $state("Initializing");
   let localOnly = $state(true);
+  let capturedPromptText = $state("");
+  let capturedSourceLabel = $state("Manual");
 
   let rawNodes = $state<RawGraphNode[]>([]);
   let rawEdges = $state<RawGraphEdge[]>([]);
@@ -208,6 +211,15 @@
 
   onMount(() => {
     void refreshAll();
+    const onMsg = (ev: MessageEvent<{ type?: string; source?: string; text?: string }>) => {
+      if (ev.data?.type === "capturedPrompt" && typeof ev.data.text === "string") {
+        capturedPromptText = ev.data.text;
+        capturedSourceLabel = ev.data.source ?? "IDE";
+        activeTab = "prompt";
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
   });
 </script>
 
@@ -238,7 +250,7 @@
     </div>
 
     <nav class="tp-tabs" aria-label="Workbench Views">
-      {#each ["graph", "memory", "context"] as tab}
+      {#each ["graph", "prompt", "memory", "context", "analytics"] as tab}
         <button
           type="button"
           class:active={activeTab === tab}
@@ -367,6 +379,19 @@
         {/if}
       </section>
     </div>
+  {:else if activeTab === "prompt"}
+    <PromptWorkbench
+      {bridge}
+      capturedPrompt={capturedPromptText}
+      captureSource={capturedSourceLabel}
+      onError={(m) => (errorMsg = m)}
+    />
+  {:else if activeTab === "analytics"}
+    <AnalyticsPanel
+      {bridge}
+      onError={(m) => (errorMsg = m)}
+      onPrivacyChanged={(v) => (localOnly = v)}
+    />
   {:else if activeTab === "memory"}
     <section class="tp-panel">
       <div class="tp-panel-hdr">

@@ -132,6 +132,26 @@ impl IndexStore {
                 opt_prompt TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS usage_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT NOT NULL,
+                model TEXT NOT NULL,
+                measurement_type TEXT NOT NULL,
+                orig_tokens INTEGER NOT NULL DEFAULT 0,
+                opt_tokens INTEGER NOT NULL DEFAULT 0,
+                saved_tokens INTEGER NOT NULL DEFAULT 0,
+                avoided_context_tokens INTEGER NOT NULL DEFAULT 0,
+                provider_input_tokens INTEGER NOT NULL DEFAULT 0,
+                provider_output_tokens INTEGER NOT NULL DEFAULT 0,
+                cost_usd REAL NOT NULL DEFAULT 0.0,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS privacy_settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                local_only INTEGER NOT NULL DEFAULT 1,
+                daily_token_budget INTEGER NOT NULL DEFAULT 100000,
+                allow_external_upload INTEGER NOT NULL DEFAULT 0
+            );
             ",
         )?;
         Ok(Self { conn, db_path })

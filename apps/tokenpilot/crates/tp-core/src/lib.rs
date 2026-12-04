@@ -1,5 +1,6 @@
 //! Core engine, Tree-sitter AST indexer, SQLite/FTS5 store, and JSON-RPC contract for TokenPilot.
 
+pub mod analytics;
 pub mod graph;
 pub mod memory;
 pub mod parser;
@@ -9,6 +10,7 @@ pub mod store;
 pub mod tokenizer;
 pub mod walker;
 
+use analytics::{redact_secrets, PrivacySettings, RecordUsageRequest};
 use memory::PutMemoryRequest;
 use prompt::{extract_prompt_spec, optimize_prompt, CompressionMode};
 use retrieval::ContextRequest;
@@ -141,7 +143,8 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                     "index.run", "index.status", "symbols.search",
                     "graph.export", "graph.neighbors", "graph.trace", "context.pack",
                     "memory.put", "memory.list", "memory.get", "memory.delete",
-                    "prompt.extract", "prompt.optimize", "prompt.audit.list", "prompt.audit.approve"
+                    "prompt.extract", "prompt.optimize", "prompt.audit.list", "prompt.audit.approve",
+                    "analytics.record", "analytics.summary", "privacy.get", "privacy.set", "privacy.redact", "privacy.upload_gate"
                 ]
             }),
         ),
@@ -334,6 +337,58 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
             {
                 Ok(approved) => RpcResponse::ok(req_id, serde_json::json!({ "approved": approved })),
                 Err(e) => RpcResponse::err(req_id, -32000, format!("audit approve error: {e}")),
+            }
+        }
+        "analytics.record" => {
+            let rec: RecordUsageRequest = match serde_json::from_value(req.params) {
+                Ok(r) => r,
+                Err(e) => {
+                    return RpcResponse::err(req_id, -32602, format!("invalid usage params: {e}"));
+                }
+            };
+            match IndexStore::open(config.db_path()).and_then(|s| s.record_usage_event(&rec)) {
+                Ok(id) => RpcResponse::ok(req_id, serde_json::json!({ "event_id": id })),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("analytics record error: {e}")),
+            }
+        }
+        "analytics.summary" => {
+            let limit = req.params.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+            match IndexStore::open(config.db_path()).and_then(|s| s.analytics_summary(limit)) {
+                Ok(sum) => RpcResponse::ok(req_id, serde_json::to_value(sum).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("analytics error: {e}")),
+            }
+        }
+        "privacy.get" => match IndexStore::open(config.db_path()).and_then(|s| s.get_privacy_settings()) {
+            Ok(p) => RpcResponse::ok(req_id, serde_json::to_value(p).unwrap_or(Value::Null)),
+            Err(e) => RpcResponse::err(req_id, -32000, format!("privacy get error: {e}")),
+        },
+        "privacy.set" => {
+            let settings: PrivacySettings = match serde_json::from_value(req.params) {
+                Ok(s) => s,
+                Err(e) => {
+                    return RpcResponse::err(req_id, -32602, format!("invalid privacy params: {e}"));
+                }
+            };
+            match IndexStore::open(config.db_path())
+                .and_then(|s| s.update_privacy_settings(&settings))
+            {
+                Ok(p) => RpcResponse::ok(req_id, serde_json::to_value(p).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("privacy set error: {e}")),
+            }
+        }
+        "privacy.redact" => {
+            let text = req.params.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            RpcResponse::ok(req_id, serde_json::to_value(redact_secrets(text)).unwrap_or(Value::Null))
+        }
+        "privacy.upload_gate" => {
+            let planned = req
+                .params
+                .get("planned_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as usize;
+            match IndexStore::open(config.db_path()).and_then(|s| s.check_upload_allowed(planned)) {
+                Ok(g) => RpcResponse::ok(req_id, serde_json::to_value(g).unwrap_or(Value::Null)),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("upload gate error: {e}")),
             }
         }
         other => RpcResponse::err(req_id, -32601, format!("method not found: {other}")),

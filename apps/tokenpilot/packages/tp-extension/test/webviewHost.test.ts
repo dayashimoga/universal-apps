@@ -2,26 +2,30 @@ import { describe, expect, it } from "vitest";
 import { WebviewMessageRouter } from "../src/webviewHost.js";
 
 describe("WebviewMessageRouter", () => {
-  it("forwards allowed RPC calls and openFile requests", async () => {
+  it("forwards allowed RPC calls, openFile, and copyToClipboard requests", async () => {
     const opened: Array<{ relPath: string; line?: number }> = [];
+    const copied: string[] = [];
     const router = new WebviewMessageRouter(
       async (method, params) => ({ method, params, ok: true }),
       async (relPath, line) => {
         opened.push({ relPath, line });
+      },
+      async (text) => {
+        copied.push(text);
       },
     );
 
     const res = await router.handle({
       type: "rpc",
       requestId: "42",
-      method: "graph.export",
-      params: { include_calls: true },
+      method: "analytics.summary",
+      params: { limit: 10 },
     });
     expect(res).toEqual({
       type: "rpcResult",
       requestId: "42",
       ok: true,
-      data: { method: "graph.export", params: { include_calls: true }, ok: true },
+      data: { method: "analytics.summary", params: { limit: 10 }, ok: true },
     });
 
     const openRes = await router.handle({
@@ -31,6 +35,13 @@ describe("WebviewMessageRouter", () => {
     });
     expect(openRes).toBeNull();
     expect(opened).toEqual([{ relPath: "src/lib.rs", line: 12 }]);
+
+    const copyRes = await router.handle({
+      type: "copyToClipboard",
+      text: "Optimized prompt",
+    });
+    expect(copyRes).toBeNull();
+    expect(copied).toEqual(["Optimized prompt"]);
   });
 
   it("rejects unsupported methods and surfaces RPC failures", async () => {

@@ -48,6 +48,7 @@ function buildWebviewHtml(panel: vscode.WebviewPanel, extensionPath: string): st
 }
 
 let activeClient: StdioRpcClient | undefined;
+let activePanel: vscode.WebviewPanel | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const cfg = vscode.workspace.getConfiguration("tokenpilot");
@@ -73,7 +74,38 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const pos = new vscode.Position(lineIdx, 0);
       await vscode.window.showTextDocument(doc, { selection: new vscode.Range(pos, pos) });
     },
+    async (text) => {
+      await vscode.env.clipboard.writeText(text);
+    },
   );
+
+  const ensureDashboardPanel = (): vscode.WebviewPanel => {
+    if (activePanel) {
+      activePanel.reveal(vscode.ViewColumn.One);
+      return activePanel;
+    }
+    const mediaRoot = vscode.Uri.file(path.join(context.extensionPath, "media", "webview"));
+    const panel = vscode.window.createWebviewPanel(
+      "tokenpilotDashboard",
+      "TokenPilot Knowledge Workbench",
+      vscode.ViewColumn.One,
+      { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [mediaRoot] },
+    );
+    panel.webview.html = buildWebviewHtml(panel, context.extensionPath);
+    panel.webview.onDidReceiveMessage(async (msg: WebviewInboundMessage) => {
+      const resp = await router.handle(msg);
+      if (resp) {
+        await panel.webview.postMessage(resp);
+      }
+    });
+    panel.onDidDispose(() => {
+      if (activePanel === panel) {
+        activePanel = undefined;
+      }
+    });
+    activePanel = panel;
+    return panel;
+  };
 
   const runHealth = async (): Promise<void> => {
     try {
@@ -96,20 +128,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.registerTreeDataProvider("tokenpilot.statusView", statusProvider),
     vscode.commands.registerCommand("tokenpilot.healthCheck", runHealth),
     vscode.commands.registerCommand("tokenpilot.openDashboard", () => {
-      const mediaRoot = vscode.Uri.file(path.join(context.extensionPath, "media", "webview"));
-      const panel = vscode.window.createWebviewPanel(
-        "tokenpilotDashboard",
-        "TokenPilot Knowledge Workbench",
-        vscode.ViewColumn.One,
-        { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [mediaRoot] },
-      );
-      panel.webview.html = buildWebviewHtml(panel, context.extensionPath);
-      panel.webview.onDidReceiveMessage(async (msg: WebviewInboundMessage) => {
-        const resp = await router.handle(msg);
-        if (resp) {
-          await panel.webview.postMessage(resp);
-        }
-      });
+      ensureDashboardPanel();
+    }),
+    vscode.commands.registerCommand("tokenpilot.captureSelection", async () => {
+      const editor = vscode.window.activeTextEditor;
+      const text = editor ? editor.document.getText(editor.selection) : "";
+      if (!text.trim()) {
+        vscode.window.showInformationMessage("TokenPilot: Select prompt text in the editor first.");
+        return;
+      }
+      const panel = ensureDashboardPanel();
+      await panel.webview.postMessage({ type: "capturedPrompt", source: "selection", text });
+    }),
+    vscode.commands.registerCommand("tokenpilot.captureClipboard", async () => {
+      const text = await vscode.env.clipboard.readText();
+      if (!text.trim()) {
+        vscode.window.showInformationMessage("TokenPilot: Clipboard is empty.");
+        return;
+      }
+      const panel = ensureDashboardPanel();
+      await panel.webview.postMessage({ type: "capturedPrompt", source: "clipboard", text });
     }),
     { dispose: () => client.stop() },
   );

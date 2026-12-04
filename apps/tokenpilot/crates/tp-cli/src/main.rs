@@ -3,6 +3,7 @@
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
+use tp_core::analytics::redact_secrets;
 use tp_core::prompt::{optimize_prompt, CompressionMode};
 use tp_core::retrieval::ContextRequest;
 use tp_core::store::IndexStore;
@@ -19,6 +20,8 @@ enum Command {
     Context { query: String, budget: usize },
     Optimize { prompt: String, mode: String, model: String },
     PromptAudit(usize),
+    Analytics(usize),
+    Redact(String),
     StdioRpc,
     Help,
 }
@@ -43,6 +46,14 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
             "status" => cmd = Command::Status,
             "graph" => cmd = Command::Graph(None),
             "prompt-audit" => cmd = Command::PromptAudit(20),
+            "analytics" => cmd = Command::Analytics(20),
+            "redact" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("redact requires a text argument".to_string());
+                }
+                cmd = Command::Redact(args[i].clone());
+            }
             "optimize" => {
                 i += 1;
                 if i >= args.len() {
@@ -239,6 +250,15 @@ fn main() {
                 IndexStore::open(cfg.db_path()).and_then(|s| s.list_prompt_audits(limit)),
                 "prompt-audit",
             );
+        }
+        Command::Analytics(limit) => {
+            print_json_or_exit(
+                IndexStore::open(cfg.db_path()).and_then(|s| s.analytics_summary(limit)),
+                "analytics",
+            );
+        }
+        Command::Redact(text) => {
+            println!("{}", serde_json::to_string_pretty(&redact_secrets(&text)).unwrap_or_default());
         }
         Command::StdioRpc => {
             let stdin = io::stdin();

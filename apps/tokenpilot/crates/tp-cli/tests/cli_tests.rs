@@ -92,6 +92,21 @@ fn cli_binary_executes_version_help_health_index_status_and_search() {
     assert!(audit.status.success());
     assert!(String::from_utf8_lossy(&audit.stdout).contains("balanced"));
 
+    let analytics = Command::new(bin)
+        .args(["analytics", "--workspace", &ws])
+        .output()
+        .expect("analytics");
+    assert!(analytics.status.success());
+    assert!(String::from_utf8_lossy(&analytics.stdout).contains("daily_token_budget"));
+
+    let fake_tok = format!("{}1234567890abcdefghij", "ghp_");
+    let redact = Command::new(bin)
+        .args(["redact", &fake_tok])
+        .output()
+        .expect("redact");
+    assert!(redact.status.success());
+    assert!(String::from_utf8_lossy(&redact.stdout).contains("[REDACTED_GITHUB_TOKEN]"));
+
     let bad = Command::new(bin).arg("--bogus").output().expect("bad");
     assert!(!bad.status.success());
 }
