@@ -1,0 +1,193 @@
+name: Road Rush CI & Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/road-rush/**"]
+    tags: ["road-rush-v*"]
+  pull_request:
+    paths: ["apps/road-rush/**"]
+  workflow_call:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: string
+        default: development
+      version:
+        type: string
+        default: ""
+      validation:
+        type: string
+        default: standard
+  workflow_dispatch:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: choice
+        default: development
+        options: [development, release]
+      version:
+        type: string
+        default: ""
+      validation:
+        type: choice
+        default: standard
+        options: [standard, full]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-road-rush-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: "4.3"
+
+jobs:
+  check-ready:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.probe.outputs.ready }}
+      version: ${{ steps.probe.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: probe
+        shell: bash
+        run: |
+          if [ -f apps/road-rush/project.godot ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::apps/road-rush/project.godot not yet initialized (pre-Stage 4); skipping Godot build."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          VER="${{ inputs.version }}"
+          if [ -z "$VER" ] && [ -f apps/road-rush/VERSION ]; then VER=$(tr -d '[:space:]' < apps/road-rush/VERSION); fi
+          echo "version=${VER:-0.1.0}" >> "$GITHUB_OUTPUT"
+
+  test-and-security:
+    needs: check-ready
+    if: needs.check-ready.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Secret scan
+        run: uv run --no-project tooling/secret_scan.py --path apps/road-rush
+      - name: Setup Godot 4 headless & run GUT suite
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+      - name: Run headless tests
+        run: |
+          mkdir -p reports/road-rush
+          godot --headless --path apps/road-rush -s addons/gut/gut_cmdln.gd -gexit | tee reports/road-rush/test-report.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-rush-test-report
+          path: reports/road-rush/
+          retention-days: 14
+
+  build-targets:
+    needs: [check-ready, test-and-security]
+    if: needs.check-ready.outputs.ready == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+            preset: "Linux"
+            out_file: "road-rush.x86_64"
+          - platform: windows
+            os: windows-latest
+            preset: "Windows Desktop"
+            out_file: "road-rush.exe"
+          - platform: macos
+            os: macos-latest
+            preset: "macOS"
+            out_file: "road-rush.app.zip"
+          - platform: android
+            os: ubuntu-latest
+            preset: "Android"
+            out_file: "road-rush.apk"
+          - platform: ios
+            os: macos-latest
+            preset: "iOS"
+            out_file: "road-rush-ios-xcode.zip"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Filter requested platform
+        id: filter
+        shell: bash
+        run: |
+          REQ="${{ inputs.platforms || 'all' }}"
+          if [ "$REQ" = "all" ] || echo ",$REQ," | grep -q ",${{ matrix.platform }},"; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Godot 4 with export templates
+        if: steps.filter.outputs.enabled == 'true'
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: true
+      - name: Export ${{ matrix.platform }}
+        if: steps.filter.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          ART_DIR="dist/road-rush-${{ matrix.platform }}"
+          mkdir -p "$ART_DIR"
+          FLAG="--export-debug"
+          SIGN_STATUS="debug-signed"
+          if [ "${{ inputs.mode }}" = "release" ]; then
+            FLAG="--export-release"
+            SIGN_STATUS="unsigned"
+          fi
+          if [ "${{ matrix.platform }}" = "ios" ]; then SIGN_STATUS="unsigned"; fi
+          echo "SIGN_STATUS=$SIGN_STATUS" >> "$GITHUB_ENV"
+          godot --headless --path apps/road-rush "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/${{ matrix.out_file }}" 2>&1 | tee "$ART_DIR/build.log"
+      - name: Emit manifest and SHA256 checksums
+        if: steps.filter.outputs.enabled == 'true'
+        uses: ./.github/actions/emit-artifact-metadata
+        with:
+          artifact_dir: dist/road-rush-${{ matrix.platform }}
+          app_id: road-rush
+          version: ${{ needs.check-ready.outputs.version }}
+          platform: ${{ matrix.platform }}
+          commit_sha: ${{ github.sha }}
+          build_mode: ${{ inputs.mode || 'development' }}
+          signing_status: ${{ env.SIGN_STATUS }}
+      - uses: actions/upload-artifact@v4
+        if: steps.filter.outputs.enabled == 'true'
+        with:
+          name: road-rush-${{ matrix.platform }}-${{ inputs.mode || 'development' }}
+          path: dist/road-rush-${{ matrix.platform }}/
+          retention-days: 30
+
+  release:
+    needs: [check-ready, build-targets]
+    if: startsWith(github.ref, 'refs/tags/road-rush-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: road-rush-*
+          path: release-artifacts
+          merge-multiple: false
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/**/*
+          generate_release_notes: true

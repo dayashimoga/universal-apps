@@ -147,7 +147,15 @@ def detect_affected_apps(data: dict[str, Any], changed_files: list[str]) -> list
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     repo_root = Path(__file__).resolve().parents[2]
-    registry_path = Path(args[0]) if args else repo_root / "platform" / "app-registry" / "registry.json"
+    if "--detect" in args:
+        idx = args.index("--detect")
+        changed = args[idx + 1 :]
+        reg_path = repo_root / "platform" / "app-registry" / "registry.json"
+        data = load_registry(reg_path)
+        affected = detect_affected_apps(data, changed)
+        print(json.dumps({"affected": affected, "has_changes": len(affected) > 0}))
+        return 0
+    registry_path = Path(args[0]) if args and not args[0].startswith("--") else repo_root / "platform" / "app-registry" / "registry.json"
     data = load_registry(registry_path)
     enabled = validate_registry(data, repo_root=repo_root, check_dirs="--check-dirs" in args)
     print(json.dumps({"valid": True, "enabled_apps": enabled, "count": len(enabled)}))

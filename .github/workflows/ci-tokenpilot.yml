@@ -1,0 +1,210 @@
+name: TokenPilot CI & Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/tokenpilot/**"]
+    tags: ["tokenpilot-v*"]
+  pull_request:
+    paths: ["apps/tokenpilot/**"]
+  workflow_call:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: string
+        default: development
+      version:
+        type: string
+        default: ""
+      validation:
+        type: string
+        default: standard
+  workflow_dispatch:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: choice
+        default: development
+        options: [development, release]
+      version:
+        type: string
+        default: ""
+      validation:
+        type: choice
+        default: standard
+        options: [standard, full]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-tokenpilot-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check-ready:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.probe.outputs.ready }}
+      version: ${{ steps.probe.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: probe
+        shell: bash
+        run: |
+          if [ -f apps/tokenpilot/package.json ] && [ -f apps/tokenpilot/crates/Cargo.toml ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::apps/tokenpilot not yet initialized (pre-Stage 1); skipping TokenPilot build."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          VER="${{ inputs.version }}"
+          if [ -z "$VER" ] && [ -f apps/tokenpilot/VERSION ]; then VER=$(tr -d '[:space:]' < apps/tokenpilot/VERSION); fi
+          echo "version=${VER:-0.1.0}" >> "$GITHUB_OUTPUT"
+
+  test-and-security:
+    needs: check-ready
+    if: needs.check-ready.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/tokenpilot/crates
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: apps/tokenpilot/pnpm-lock.yaml
+      - name: Secret scan
+        run: uv run --no-project tooling/secret_scan.py --path apps/tokenpilot
+      - name: Rust tests & clippy
+        working-directory: apps/tokenpilot/crates
+        run: |
+          cargo test --all-targets
+          cargo clippy -- -D warnings
+      - name: TypeScript & Svelte tests
+        working-directory: apps/tokenpilot
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm lint
+
+  build-extension:
+    needs: [check-ready, test-and-security]
+    if: needs.check-ready.outputs.ready == 'true' && (inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'vscode-extension'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: apps/tokenpilot/pnpm-lock.yaml
+      - name: Package VSIX
+        working-directory: apps/tokenpilot
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension"
+          pnpm install --frozen-lockfile
+          pnpm run package -- --out "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension/tokenpilot.vsix" 2>&1 | tee "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension/build.log"
+      - uses: ./.github/actions/emit-artifact-metadata
+        with:
+          artifact_dir: dist/tokenpilot-vscode-extension
+          app_id: tokenpilot
+          version: ${{ needs.check-ready.outputs.version }}
+          platform: vscode-extension
+          commit_sha: ${{ github.sha }}
+          build_mode: ${{ inputs.mode || 'development' }}
+          signing_status: unsigned
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tokenpilot-vscode-extension-${{ inputs.mode || 'development' }}
+          path: dist/tokenpilot-vscode-extension/
+          retention-days: 30
+
+  build-cli:
+    needs: [check-ready, test-and-security]
+    if: needs.check-ready.outputs.ready == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+            bin: tokenpilot
+          - platform: windows
+            os: windows-latest
+            bin: tokenpilot.exe
+          - platform: macos
+            os: macos-latest
+            bin: tokenpilot
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - id: filter
+        shell: bash
+        run: |
+          REQ="${{ inputs.platforms || 'all' }}"
+          if [ "$REQ" = "all" ] || echo ",$REQ," | grep -q ",${{ matrix.platform }},"; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.filter.outputs.enabled == 'true'
+      - name: Build CLI binary
+        if: steps.filter.outputs.enabled == 'true'
+        working-directory: apps/tokenpilot/crates
+        shell: bash
+        run: |
+          ART_DIR="$GITHUB_WORKSPACE/dist/tokenpilot-${{ matrix.platform }}"
+          mkdir -p "$ART_DIR"
+          cargo build --release --bin tokenpilot 2>&1 | tee "$ART_DIR/build.log"
+          cp target/release/${{ matrix.bin }} "$ART_DIR/"
+      - uses: ./.github/actions/emit-artifact-metadata
+        if: steps.filter.outputs.enabled == 'true'
+        with:
+          artifact_dir: dist/tokenpilot-${{ matrix.platform }}
+          app_id: tokenpilot
+          version: ${{ needs.check-ready.outputs.version }}
+          platform: ${{ matrix.platform }}
+          commit_sha: ${{ github.sha }}
+          build_mode: ${{ inputs.mode || 'development' }}
+          signing_status: unsigned
+      - uses: actions/upload-artifact@v4
+        if: steps.filter.outputs.enabled == 'true'
+        with:
+          name: tokenpilot-${{ matrix.platform }}-${{ inputs.mode || 'development' }}
+          path: dist/tokenpilot-${{ matrix.platform }}/
+          retention-days: 30
+
+  release:
+    needs: [check-ready, build-extension, build-cli]
+    if: startsWith(github.ref, 'refs/tags/tokenpilot-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tokenpilot-*
+          path: release-artifacts
+          merge-multiple: false
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/**/*
+          generate_release_notes: true

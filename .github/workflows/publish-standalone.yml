@@ -1,0 +1,51 @@
+name: Publish Standalone Repositories
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/**"]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Standalone app to publish
+        required: true
+        type: choice
+        default: all
+        options: [all, road-rush, chrono, tokenpilot]
+      dry_run:
+        description: Dry-run only (do not push)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-standalone-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - name: Run secret scan before standalone publish
+        run: uv run --no-project tooling/secret_scan.py --path apps
+      - name: Publish changed subtrees safely
+        env:
+          GH_PUBLISH_TOKEN: ${{ secrets.STANDALONE_PUBLISH_TOKEN }}
+        shell: bash
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ] || [ -z "$GH_PUBLISH_TOKEN" ]; then
+            if [ -z "$GH_PUBLISH_TOKEN" ]; then
+              echo "::warning::STANDALONE_PUBLISH_TOKEN secret is not configured; running publisher in dry-run mode."
+            fi
+            uv run --project platform platform/repository-publisher/publisher.py --app "${{ inputs.app || 'all' }}" --owner "${{ github.repository_owner }}"
+          else
+            git config --global url."https://x-access-token:${GH_PUBLISH_TOKEN}@github.com/".insteadOf "https://github.com/"
+            uv run --project platform platform/repository-publisher/publisher.py --app "${{ inputs.app || 'all' }}" --owner "${{ github.repository_owner }}" --execute
+          fi

@@ -1,0 +1,45 @@
+name: CI Platform & Governance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "platform/**"
+      - "tooling/**"
+      - "engineering/**"
+      - ".github/**"
+      - ".agents/**"
+  pull_request:
+    paths:
+      - "platform/**"
+      - "tooling/**"
+      - "engineering/**"
+      - ".github/**"
+      - ".agents/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-platform-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate-platform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+      - name: Validate app registry
+        run: uv run --project platform platform/app-registry/validator.py --check-dirs
+      - name: Run platform tests with >90% coverage gate
+        run: |
+          uv sync --project platform --group dev
+          uv run --project platform coverage run -m pytest platform/tests/ -v
+          uv run --project platform coverage report --fail-under=90 --include="platform/app-registry/*,platform/app-scaffolder/*,platform/build-orchestrator/*,platform/test-orchestrator/*,platform/repository-publisher/*,tooling/secret_scan.py"
+      - name: Run secret scanner
+        run: uv run --no-project tooling/secret_scan.py --path .
+      - name: Run Antigravity safety gate tests
+        run: uv run --no-project .agents/plugins/appsuite-eng/scripts/test_safety_gate.py

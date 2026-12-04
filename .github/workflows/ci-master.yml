@@ -1,0 +1,121 @@
+name: Master All-App CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "platform/**"
+      - ".github/workflows/ci-master.yml"
+  pull_request:
+    paths:
+      - "apps/**"
+      - "platform/**"
+      - ".github/workflows/ci-master.yml"
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Application to build/test
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - road-rush
+          - chrono
+          - tokenpilot
+      platforms:
+        description: Target platforms (all or comma-separated e.g. linux,windows,web)
+        required: true
+        type: string
+        default: all
+      mode:
+        description: Build mode
+        required: true
+        type: choice
+        default: development
+        options:
+          - development
+          - release
+      version:
+        description: Optional explicit SemVer override (e.g. 0.1.0)
+        required: false
+        type: string
+        default: ""
+      validation:
+        description: Validation depth
+        required: true
+        type: choice
+        default: standard
+        options:
+          - standard
+          - full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-master-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run_road_rush: ${{ steps.detect.outputs.run_road_rush }}
+      run_chrono: ${{ steps.detect.outputs.run_chrono }}
+      run_tokenpilot: ${{ steps.detect.outputs.run_tokenpilot }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@v5
+      - id: detect
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            APP="${{ inputs.app }}"
+            echo "run_road_rush=$([ "$APP" = 'all' ] || [ "$APP" = 'road-rush' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "run_chrono=$([ "$APP" = 'all' ] || [ "$APP" = 'chrono' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "run_tokenpilot=$([ "$APP" = 'all' ] || [ "$APP" = 'tokenpilot' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          else
+            CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git ls-files)
+            JSON=$(uv run --project platform platform/app-registry/validator.py --detect $CHANGED)
+            echo "Detected: $JSON"
+            echo "run_road_rush=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'road-rush' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
+            echo "run_chrono=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'chrono' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
+            echo "run_tokenpilot=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'tokenpilot' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
+          fi
+
+  road-rush:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_road_rush == 'true'
+    uses: ./.github/workflows/ci-road-rush.yml
+    secrets: inherit
+    with:
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+
+  chrono:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_chrono == 'true'
+    uses: ./.github/workflows/ci-chrono.yml
+    secrets: inherit
+    with:
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+
+  tokenpilot:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_tokenpilot == 'true'
+    uses: ./.github/workflows/ci-tokenpilot.yml
+    secrets: inherit
+    with:
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}

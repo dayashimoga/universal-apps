@@ -1,0 +1,195 @@
+name: Chrono CI & Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/chrono/**"]
+    tags: ["chrono-v*"]
+  pull_request:
+    paths: ["apps/chrono/**"]
+  workflow_call:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: string
+        default: development
+      version:
+        type: string
+        default: ""
+      validation:
+        type: string
+        default: standard
+  workflow_dispatch:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: choice
+        default: development
+        options: [development, release]
+      version:
+        type: string
+        default: ""
+      validation:
+        type: choice
+        default: standard
+        options: [standard, full]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-chrono-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check-ready:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.probe.outputs.ready }}
+      version: ${{ steps.probe.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: probe
+        shell: bash
+        run: |
+          if [ -f apps/chrono/pubspec.yaml ] && [ -f apps/chrono/rust/Cargo.toml ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::apps/chrono not yet initialized (pre-Stage 7); skipping Chrono build."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          VER="${{ inputs.version }}"
+          if [ -z "$VER" ] && [ -f apps/chrono/VERSION ]; then VER=$(tr -d '[:space:]' < apps/chrono/VERSION); fi
+          echo "version=${VER:-0.1.0}" >> "$GITHUB_OUTPUT"
+
+  test-and-security:
+    needs: check-ready
+    if: needs.check-ready.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/chrono/rust
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.4"
+          channel: stable
+          cache: true
+      - name: Secret scan
+        run: uv run --no-project tooling/secret_scan.py --path apps/chrono
+      - name: Rust tests & clippy
+        working-directory: apps/chrono/rust
+        run: |
+          cargo test --all-targets
+          cargo clippy -- -D warnings
+      - name: Flutter analyze & tests
+        working-directory: apps/chrono
+        run: |
+          flutter analyze
+          flutter test --coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrono-test-report
+          path: apps/chrono/coverage/
+          retention-days: 14
+
+  build-targets:
+    needs: [check-ready, test-and-security]
+    if: needs.check-ready.outputs.ready == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: web
+            os: ubuntu-latest
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+          - platform: macos
+            os: macos-latest
+          - platform: android
+            os: ubuntu-latest
+          - platform: ios
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - id: filter
+        shell: bash
+        run: |
+          REQ="${{ inputs.platforms || 'all' }}"
+          if [ "$REQ" = "all" ] || echo ",$REQ," | grep -q ",${{ matrix.platform }},"; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.filter.outputs.enabled == 'true'
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: subosito/flutter-action@v2
+        if: steps.filter.outputs.enabled == 'true'
+        with:
+          flutter-version: "3.38.4"
+          channel: stable
+          cache: true
+      - name: Build Chrono (${{ matrix.platform }})
+        if: steps.filter.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          ART_DIR="$GITHUB_WORKSPACE/dist/chrono-${{ matrix.platform }}"
+          mkdir -p "$ART_DIR"
+          cd apps/chrono
+          SIGN="unsigned"
+          case "${{ matrix.platform }}" in
+            web) flutter build web --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/web "$ART_DIR/web";;
+            linux) flutter build linux --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/linux/x64/release/bundle "$ART_DIR/bundle";;
+            windows) flutter build windows --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/windows/x64/runner/Release "$ART_DIR/bundle";;
+            macos) flutter build macos --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/macos/Build/Products/Release/*.app "$ART_DIR/"; SIGN="ad-hoc";;
+            android) flutter build apk --release 2>&1 | tee "$ART_DIR/build.log"; flutter build appbundle --release 2>&1 | tee -a "$ART_DIR/build.log"; cp build/app/outputs/flutter-apk/*.apk build/app/outputs/bundle/release/*.aab "$ART_DIR/";;
+            ios) flutter build ios --no-codesign 2>&1 | tee "$ART_DIR/build.log"; SIGN="unsigned";;
+          esac
+          echo "SIGN_STATUS=$SIGN" >> "$GITHUB_ENV"
+      - name: Emit manifest and SHA256 checksums
+        if: steps.filter.outputs.enabled == 'true'
+        uses: ./.github/actions/emit-artifact-metadata
+        with:
+          artifact_dir: dist/chrono-${{ matrix.platform }}
+          app_id: chrono
+          version: ${{ needs.check-ready.outputs.version }}
+          platform: ${{ matrix.platform }}
+          commit_sha: ${{ github.sha }}
+          build_mode: ${{ inputs.mode || 'development' }}
+          signing_status: ${{ env.SIGN_STATUS }}
+      - uses: actions/upload-artifact@v4
+        if: steps.filter.outputs.enabled == 'true'
+        with:
+          name: chrono-${{ matrix.platform }}-${{ inputs.mode || 'development' }}
+          path: dist/chrono-${{ matrix.platform }}/
+          retention-days: 30
+
+  release:
+    needs: [check-ready, build-targets]
+    if: startsWith(github.ref, 'refs/tags/chrono-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chrono-*
+          path: release-artifacts
+          merge-multiple: false
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/**/*
+          generate_release_notes: true

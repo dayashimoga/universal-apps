@@ -1,0 +1,46 @@
+name: Emit Per-App Artifact Metadata
+description: Generates manifest.json and SHA256SUMS.txt for an isolated app/platform artifact directory.
+inputs:
+  artifact_dir:
+    required: true
+    description: Target artifact directory
+  app_id:
+    required: true
+    description: App ID from registry.json
+  version:
+    required: true
+    description: Semantic version
+  platform:
+    required: true
+    description: Target platform name
+  commit_sha:
+    required: true
+    description: Git commit SHA
+  build_mode:
+    required: true
+    description: development or release
+  signing_status:
+    required: false
+    default: unsigned
+    description: Honest signing label (signed-release, debug-signed, ad-hoc, unsigned)
+runs:
+  using: composite
+  steps:
+    - name: Write manifest.json and SHA256SUMS.txt
+      shell: bash
+      run: |
+        uv run --no-project python -c "
+        import importlib.util
+        from pathlib import Path
+        spec = importlib.util.spec_from_file_location('bo', 'platform/build-orchestrator/build_orchestrator.py')
+        bo = importlib.util.module_from_spec(spec); spec.loader.exec_module(bo)
+        bo.write_artifact_metadata(
+          Path('${{ inputs.artifact_dir }}'),
+          '${{ inputs.app_id }}',
+          '${{ inputs.version }}',
+          '${{ inputs.platform }}',
+          '${{ inputs.commit_sha }}',
+          '${{ inputs.build_mode }}',
+          '${{ inputs.signing_status }}'
+        )
+        "

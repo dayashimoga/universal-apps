@@ -1,13 +1,13 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 0 → Phase 0.4 → Subphase 0.4.1` (Completed)
-**Next Action:** `Stage 0 → Phase 0.4 → Subphase 0.4.2` (Master, per-app, reusable, release, and subtree-publish GitHub Actions workflows)
+**Current Position:** `Stage 0 → Phase 0.4 → Subphase 0.4.2` (Completed — Phase 0.4 Complete)
+**Next Action:** `Stage 0 → Phase 0.5 → Subphase 0.5.1` (Stage 0 end-to-end validation: dummy future-app scaffold/CI/cleanup, live GitHub Actions check, standalone publish check — **awaiting Phase 0.5 approval**)
 
 ## Stage Progress Overview
 
 | Stage | Name | Status |
 |---|---|---|
-| Stage 0 | Engineering Foundation | `IN PROGRESS` (7 / 9 subphases complete) |
+| Stage 0 | Engineering Foundation | `IN PROGRESS` (8 / 9 subphases complete; Phase 0.4 complete) |
 | Stage 1–3 | TokenPilot | `PENDING` |
 | Stage 4–6 | Road Rush | `PENDING` |
 | Stage 7–9 | Chrono | `PENDING` |
@@ -23,7 +23,8 @@
 | `S0-P0.2-SP0.2.2` | `appsuite-eng` Antigravity plugin, `PreToolUse` safety hook & tests | S | 4,000 | ~3,100 est. (provider exact telemetry unavailable) | `DONE` | `40209b8` |
 | `S0-P0.3-SP0.3.1` | `app-registry`, `app-scaffolder`, pytest (93% cov) & hook `decision` fix | M | 8,000 | ~7,600 est. (provider exact telemetry unavailable) | `DONE` | `7f596c6` |
 | `S0-P0.3-SP0.3.2` | `build-orchestrator`, `test-orchestrator`, `repository-publisher`, `secret_scan` | L | 14,000 | ~9,800 est. (provider exact telemetry unavailable) | `DONE` | `a6f7e6e` |
-| `S0-P0.4-SP0.4.1` | GitHub templates, `BUILD_AND_RELEASE.md`, 4 public repos & `origin` push | S | 4,000 | ~3,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S0-P0.4-SP0.4.1` | GitHub templates, `BUILD_AND_RELEASE.md`, 4 public repos & `origin` push | S | 4,000 | ~3,400 est. (provider exact telemetry unavailable) | `DONE` | `5b29606` |
+| `S0-P0.4-SP0.4.2` | Master, per-app, release & subtree-publish workflows + YAML tests | L | 14,000 | ~10,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Gaps (non-blocking for Stage 0):** Godot 4.3+ CLI not installed locally; Flutter Android `cmdline-tools` and VS Desktop C++ workload missing locally; Podman Hyper-V requires Hyper-V Admin privileges.
