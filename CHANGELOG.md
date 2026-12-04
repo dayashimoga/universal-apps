@@ -53,3 +53,7 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Verified all 6 live GitHub Actions workflows green at `a5cede2` (`ci-platform`, `ci-master`, `ci-road-rush`, `ci-chrono`, `ci-tokenpilot`, `publish-standalone`).
 - Executed live `dummy-probe` future-app scaffold/registry/CI-detect/build-plan/removal roundtrip and `repository-publisher` dry-run against `dayashimoga/*`.
 - Marked `PLT-01`, `PLT-03`, `PLT-04` `VERIFIED` in `docs/REQUIREMENT_TRACEABILITY.md`, completed Stage 0 in `docs/PROJECT_STATUS.md`, and logged `S0-P0.5-SP0.5.1` in `tooling/token_ledger.jsonl`.
+
+### 2026-12-04 — Stage 1 / Phase 1.1 / Subphase 1.1.1
+- Authored standalone TokenPilot documentation under `apps/tokenpilot/`: `README.md`, `CHANGELOG.md`, `docs/PRODUCT_REQUIREMENTS.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SECURITY.md`, and `docs/UI_SPEC.md`.
+- Updated `docs/REQUIREMENT_TRACEABILITY.md` (`TP-01..09` -> `IN_PROGRESS`), `TODO.md`, `docs/PROJECT_STATUS.md`, and `tooling/token_ledger.jsonl`.

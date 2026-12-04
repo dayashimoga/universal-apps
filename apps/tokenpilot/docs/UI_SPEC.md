@@ -1,0 +1,29 @@
+# TokenPilot — UI/UX & Design System Specification
+
+Visual direction inspired by the supplied GitNexus knowledge graph reference: high-contrast dark obsidian workbench with luminous semantic node accents, crisp monospace metrics, and zero clutter.
+
+## 1. Design Tokens
+- **Surfaces:** Canvas `#07090F`, Panel `#0E131F`, Elevated `#151C2C`, Hairline Border `#232D42`.
+- **Semantic Accents:** Graph/Primary Cyan `#22D3EE`, Edge/Semantic Violet `#A855F7`, Verified/Fresh Emerald `#10B981`, Warning Amber `#F59E0B`, Stale/Error Rose `#F43F5E`.
+- **Typography:** UI `Inter / system-ui`, Code & Token Counters `JetBrains Mono / Consolas` with `tabular-nums`. Contrast >= `4.5:1` (WCAG AA).
+
+## 2. Screen Inventory & Navigation Map
+1. **Activity Sidebar (VS Code / Antigravity Native Tree Views):**
+   - `Index Status & Freshness` (indexed files, stale count, one-click Re-index)
+   - `Project Memory` (Architecture, Decisions, Verified Fixes, Limitations)
+   - `Quick Actions` (Open Graph, Open Prompt Workbench, Open Analytics)
+2. **Knowledge Graph Explorer (Webview Tab):**
+   - **Left Collapsible Drawer:** File tree + Node/Edge type filters (`File`, `Symbol`, `Test`, `Requirement`, `Calls`, `Imports`).
+   - **Top Command Bar:** Node/symbol search (`Ctrl+K`), `Semantic Ready / Indexing / Stale` status pill, live `Nodes / Edges` counter, Zoom/Fit/Reset controls.
+   - **Center Interactive Canvas:** Force-directed / clustered graph with hover highlight, neighbor dimming, click-to-inspect side sheet, and click-to-open-file at exact line.
+3. **Prompt Optimization Workbench (Webview Tab):**
+   - Input box + capture source selector (`Manual`, `Editor Selection`, `Clipboard`, `Template`).
+   - Mode selector (`Conservative`, `Balanced`, `Aggressive`) + model tokenizer picker.
+   - Side-by-side **Original vs. Optimized** editable diff with token counts, `% saved`, extracted `Requirements / Constraints / Exclusions` retention checklist, warnings banner, and `Approve & Copy / Route` actions + audit history drawer.
+4. **Development Intelligence & Analytics Panel (Webview Tab):**
+   - Change-Impact Blast Radius viewer, Focused Test selector, Traceability matrix view, and Analytics charts (Original vs. Optimized tokens, Repeated Context Avoided, Measured vs. Estimated badge, Budget Cap slider, Privacy Local-Only toggle).
+
+## 3. Responsive Breakpoints, Accessibility & States
+- **Breakpoints:** Compact sidebar (`< 480px` single-column accordion), Split workbench (`480px–1024px`), Full multi-pane workbench (`> 1024px`).
+- **Accessibility:** Full keyboard navigation (`Tab`, `Arrow` keys, `Enter` inspect, `Escape` close drawer), `aria-label` on graph controls and status pills, reduced-motion respect (`prefers-reduced-motion`).
+- **Mandatory Explicit States:** Every view implements distinct **Loading** (progress/skeleton), **Empty** (first-run "Index Workspace" CTA), **Offline/Local-Only** (explicit privacy badge), **Error** (actionable retry + log link), and **Success** states.
