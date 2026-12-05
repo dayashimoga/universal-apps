@@ -40,7 +40,8 @@
   let drawerOpen = $state(true);
   let loading = $state(false);
   let errorMsg = $state<string | null>(null);
-  let coreStatus = $state("Initializing");
+  let coreStatus = $state("Connecting...");
+  let hostModeLabel = $state("Probing");
   let localOnly = $state(true);
   let capturedPromptText = $state("");
   let capturedSourceLabel = $state("Manual");
@@ -101,6 +102,15 @@
   );
 
   async function refreshAll(): Promise<void> {
+    const mode = await bridge.connect();
+    hostModeLabel =
+      mode === "vscode"
+        ? "IDE Host"
+        : mode === "websocket"
+          ? "WS Live"
+          : mode === "http"
+            ? "HTTP Live"
+            : "Standalone";
     if (!bridge.isConnectedToHost) {
       coreStatus = "Standalone";
       return;
@@ -110,10 +120,17 @@
     try {
       const health = await bridge.call<{ local_only: boolean }>("health.ping");
       localOnly = health.local_only;
-      const graph = await bridge.call<{ nodes: RawGraphNode[]; edges: RawGraphEdge[] }>(
+      let graph = await bridge.call<{ nodes: RawGraphNode[]; edges: RawGraphEdge[] }>(
         "graph.export",
         { include_calls: true },
       );
+      if ((graph.nodes?.length ?? 0) === 0 && (mode === "websocket" || mode === "http")) {
+        await bridge.call("index.run");
+        graph = await bridge.call<{ nodes: RawGraphNode[]; edges: RawGraphEdge[] }>(
+          "graph.export",
+          { include_calls: true },
+        );
+      }
       rawNodes = graph.nodes ?? [];
       rawEdges = graph.edges ?? [];
       const memRes = await bridge.call<{ entries: MemoryItem[] }>("memory.list", {
@@ -231,6 +248,7 @@
     <div class="tp-brand">
       <span class="tp-dot" aria-hidden="true"></span>
       <strong>TokenPilot</strong>
+      <span class="tp-pill">{hostModeLabel}</span>
       <span class="tp-pill">{localOnly ? "Local-Only" : "Remote Opt-In"}</span>
       <span class="tp-pill tp-status" class:err={coreStatus === "Error"}>{coreStatus}</span>
       <span class="tp-metrics">{filteredNodes.length} nodes · {filteredEdges.length} edges</span>
@@ -304,14 +322,16 @@
       <section class="tp-canvas-area">
         {#if positionedNodes.length === 0}
           <div class="tp-empty">
-            <h2>{bridge.isConnectedToHost ? "Workspace Not Indexed Yet" : "Standalone Webview Preview"}</h2>
+            <h2>{bridge.isConnectedToHost ? "Workspace Not Indexed Yet" : "Daemon Not Detected"}</h2>
             <p>
               {bridge.isConnectedToHost
                 ? "Click Index Workspace to extract Tree-sitter symbols, dependency edges, and traceability links."
-                : "Launch TokenPilot inside Antigravity or VS Code to connect to the local Rust SQLite/FTS5 core."}
+                : "Start local daemon via `tokenpilot serve --workspace <path> --port 4173` or launch TokenPilot inside Antigravity / VS Code."}
             </p>
             {#if bridge.isConnectedToHost}
               <button type="button" class="tp-btn-primary" onclick={runIndex}>Index Workspace</button>
+            {:else}
+              <button type="button" class="tp-btn-primary" onclick={refreshAll}>Retry Connection</button>
             {/if}
           </div>
         {:else}
@@ -485,6 +505,7 @@
 </main>
 
 <style>
+  :global(*, *::before, *::after) { box-sizing: border-box; }
   :global(body) {
     margin: 0;
     background: #07090f;

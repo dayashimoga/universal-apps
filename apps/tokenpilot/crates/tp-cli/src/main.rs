@@ -1,5 +1,8 @@
-//! TokenPilot CLI and stdio JSON-RPC server binary.
+//! TokenPilot CLI, HTTP/WebSocket daemon, and stdio JSON-RPC server binary.
 
+mod server;
+
+use server::{run_serve, ServeOptions};
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
@@ -26,6 +29,7 @@ enum Command {
     Impact(Vec<String>),
     Review,
     SelectTests(Vec<String>),
+    Serve(ServeOptions),
     StdioRpc,
     Help,
 }
@@ -38,6 +42,10 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
     let mut budget: usize = 2000;
     let mut mode = "balanced".to_string();
     let mut model = "gpt-4o".to_string();
+    let mut host = "127.0.0.1".to_string();
+    let mut port: u16 = 4173;
+    let mut static_dir: Option<PathBuf> = None;
+    let mut auto_index = true;
 
     let mut i = 0;
     while i < args.len() {
@@ -46,6 +54,38 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
             "--help" | "-h" => cmd = Command::Help,
             "--stdio-rpc" => cmd = Command::StdioRpc,
             "health" => cmd = Command::Health,
+            "serve" => {
+                cmd = Command::Serve(ServeOptions {
+                    host: host.clone(),
+                    port,
+                    static_dir: static_dir.clone(),
+                    auto_index,
+                });
+            }
+            "--host" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--host requires an address".to_string());
+                }
+                host = args[i].clone();
+            }
+            "--port" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--port requires a TCP port".to_string());
+                }
+                port = args[i]
+                    .parse::<u16>()
+                    .map_err(|_| "--port must be between 0 and 65535".to_string())?;
+            }
+            "--static-dir" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--static-dir requires a directory path".to_string());
+                }
+                static_dir = Some(PathBuf::from(&args[i]));
+            }
+            "--no-auto-index" => auto_index = false,
             "index" => cmd = Command::Index,
             "status" => cmd = Command::Status,
             "graph" => cmd = Command::Graph(None),
@@ -166,6 +206,13 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
         cmd = Command::Context { query, budget };
     } else if let Command::Optimize { prompt, .. } = cmd {
         cmd = Command::Optimize { prompt, mode, model };
+    } else if let Command::Serve(_) = cmd {
+        cmd = Command::Serve(ServeOptions {
+            host,
+            port,
+            static_dir,
+            auto_index,
+        });
     }
 
     let cfg = CoreConfig::new(workspace, local_only).map_err(|e| e.to_string())?;
@@ -212,7 +259,7 @@ fn main() {
     match cmd {
         Command::Version => println!("tokenpilot {CORE_VERSION}"),
         Command::Help => {
-            println!("Usage: tokenpilot [health | index | status | search <q> | graph | trace <REQ> | context <q> | --stdio-rpc | --version] [--workspace <path>]");
+            println!("Usage: tokenpilot [health | index | status | search <q> | graph | trace <REQ> | context <q> | serve --port 4173 | --stdio-rpc | --version] [--workspace <path>]");
         }
         Command::Health => {
             let resp = handle_rpc_line(r#"{"jsonrpc":"2.0","id":1,"method":"health.ping"}"#, &cfg);
@@ -312,6 +359,12 @@ fn main() {
                 "select-tests",
             );
         }
+        Command::Serve(opts) => {
+            if let Err(err) = run_serve(cfg, opts) {
+                eprintln!("serve error: {err}");
+                std::process::exit(1);
+            }
+        }
         Command::StdioRpc => {
             let stdin = io::stdin();
             let stdout = io::stdout();
@@ -345,6 +398,45 @@ mod tests {
         let (ccmd, _) = parse_args(&["context".into(), "auth".into(), "--budget".into(), "1500".into()]).expect("ctx ok");
         assert!(matches!(ccmd, Command::Context { query, budget } if query == "auth" && budget == 1500));
         assert!(parse_args(&["trace".into()]).is_err());
+
+        let (scmd, scfg) = parse_args(&[
+            "serve".into(),
+            "--host".into(),
+            "127.0.0.1".into(),
+            "--port".into(),
+            "4173".into(),
+            "--static-dir".into(),
+            "dist".into(),
+            "--allow-remote".into(),
+            "--no-auto-index".into(),
+        ])
+        .expect("serve ok");
+        assert!(matches!(scmd, Command::Serve(o) if o.port == 4173 && !o.auto_index && o.static_dir == Some(PathBuf::from("dist"))));
+        assert!(!scfg.local_only);
+
+        for bad in [
+            vec!["explain"],
+            vec!["impact"],
+            vec!["select-tests"],
+            vec!["redact"],
+            vec!["optimize"],
+            vec!["--mode"],
+            vec!["--model"],
+            vec!["search"],
+            vec!["context"],
+            vec!["--filter"],
+            vec!["--budget"],
+            vec!["--budget", "abc"],
+            vec!["--workspace"],
+            vec!["--host"],
+            vec!["--port"],
+            vec!["--port", "bad"],
+            vec!["--static-dir"],
+            vec!["--unknown-flag"],
+        ] {
+            let v: Vec<String> = bad.into_iter().map(String::from).collect();
+            assert!(parse_args(&v).is_err(), "expected err for {:?}", v);
+        }
     }
 
     #[test]

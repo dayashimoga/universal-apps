@@ -8,7 +8,7 @@
 ## 2. Database & Workspace Isolation
 - Index storage lives inside `.tokenpilot/index.db` (ignored by Git via `.gitignore`) or user-configured app storage.
 - Path traversal outside the active workspace root is rejected by `tp-core`'s canonical path sanitizer.
-- MCP server and extension bridge execute strictly over local `stdio`—no unauthenticated localhost HTTP ports exposed by default.
+- MCP server and extension bridge execute strictly over local `stdio`. When the user explicitly invokes `tokenpilot serve`, the local HTTP/WebSocket daemon binds exclusively to loopback (`127.0.0.1`, refusing non-loopback addresses when `local_only=true` unless `--allow-remote` is explicitly passed) and enforces canonical path sanitization on static assets.
 
 ## 3. Dependency & Binary Integrity
 - Rust crates audited via `cargo audit`; Node/TypeScript dependencies audited via `pnpm audit --prod`.

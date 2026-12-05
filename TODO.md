@@ -54,7 +54,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S11-P11.1-SP11.1.3` Add standalone app CI workflow templates & sync `PROJECT_STATUS.md` commit SHAs (2026-12-05)
 
 ## Stage 12 — TokenPilot v2: Live Server, GitNexus Graph & End-to-End Token Saver
-- [ ] `S12-P12.1-SP12.1.1` Implement local HTTP/WebSocket daemon (`tp-cli serve`) + auto-switching `bridge.ts`
+- [x] `S12-P12.1-SP12.1.1` Implement local HTTP/WebSocket daemon (`tp-cli serve`) + auto-switching `bridge.ts` (2026-12-05)
 - [ ] `S12-P12.1-SP12.1.2` Add IDE `FileSystemWatcher` auto-indexing & `tokenpilot hooks install` Git hooks
 - [ ] `S12-P12.1-SP12.1.3` Implement local semantic n-gram TF-IDF vector index & >=45% token-reduction benchmark
 - [ ] `S12-P12.2-SP12.2.1` Build GitNexus-grade 60 FPS Force-Directed Canvas Knowledge Graph & fix Explorer clipping

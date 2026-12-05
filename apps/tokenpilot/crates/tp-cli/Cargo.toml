@@ -9,9 +9,13 @@ name = "tokenpilot"
 path = "src/main.rs"
 
 [dependencies]
+axum = { version = "0.8", features = ["ws"] }
 serde = "1.0"
 serde_json = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync"] }
 tp-core = { path = "../tp-core" }
 
 [dev-dependencies]
+futures-util = "0.3"
 tempfile = "3.15"
+tokio-tungstenite = "0.28"

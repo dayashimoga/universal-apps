@@ -21,14 +21,46 @@ describe("graphLayout & WebviewBridge", () => {
     expect(computeGraphLayout([], [])).toEqual([]);
   });
 
-  it("reports standalone error when outside VS Code host", async () => {
+  it("reports standalone error when outside host and supports HTTP RPC fallback", async () => {
     const bridge = new WebviewBridge(null);
     expect(bridge.isConnectedToHost).toBe(false);
+    expect(bridge.connectionMode).toBe("standalone");
     await expect(bridge.call("health.ping")).rejects.toThrow("Standalone preview");
+
+    const origFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+        if (String(url).endsWith("/api/health")) {
+          return new Response(JSON.stringify({ status: "ok", mode: "daemon" }), { status: 200 });
+        }
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        return new Response(
+          JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { pong: body.method } }),
+          { status: 200 },
+        );
+      }) as typeof fetch;
+
+      let opened = "";
+      const httpBridge = new WebviewBridge(null, {
+        rpcUrl: "http://127.0.0.1:4173/rpc",
+        onOpenFile: (p, l) => {
+          opened = `${p}:${l ?? 0}`;
+        },
+      });
+      expect(await httpBridge.connect()).toBe("http");
+      expect(httpBridge.isConnectedToHost).toBe(true);
+      const reply = await httpBridge.call<{ pong: string }>("health.ping");
+      expect(reply.pong).toBe("health.ping");
+      httpBridge.openFile("crates/tp-core/src/lib.rs", 12);
+      expect(opened).toBe("crates/tp-core/src/lib.rs:12");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
 
     const posted: unknown[] = [];
     const connected = new WebviewBridge({ postMessage: (m) => posted.push(m) });
     expect(connected.isConnectedToHost).toBe(true);
+    expect(connected.connectionMode).toBe("vscode");
     connected.openFile("src/main.rs", 5);
     connected.copyToClipboard("hello");
     expect(posted[0]).toEqual({ type: "openFile", relPath: "src/main.rs", line: 5 });

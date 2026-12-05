@@ -52,3 +52,8 @@ Append-only history for `apps/tokenpilot`.
 
 ### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.3
 - Added self-contained standalone `.github/workflows/ci.yml` (`cargo audit`, `cargo llvm-cov >= 90%`, `clippy`, `pnpm audit --prod`, `pnpm test`, `pnpm lint`, `.vsix` packaging).
+
+### 2026-12-05 — Stage 12 / Phase 12.1 / Subphase 12.1.1
+- Added `tokenpilot serve` HTTP + WebSocket JSON-RPC daemon (`crates/tp-cli/src/server.rs`) with automatic startup indexing, loopback security guard, and static asset serving.
+- Upgraded `packages/tp-webview/src/lib/bridge.ts` & `App.svelte` to auto-connect over WebSocket/HTTP `/rpc` when opened in a browser and via `acquireVsCodeApi()` in IDE hosts, eliminating the dead standalone preview state.
+- Verified `26/26` Rust tests (**91.15%** `cargo llvm-cov`), `cargo audit` clean (`135` deps), `7/7` Vitest tests, `tsc --noEmit`, `pnpm audit --prod`, `tokenpilot.vsix` (`45.72 KB`), and live daemon serving `393` nodes / `3,642` edges on `http://127.0.0.1:4173`.
