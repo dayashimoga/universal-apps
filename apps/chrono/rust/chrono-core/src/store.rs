@@ -3,7 +3,12 @@ use crate::rrule::parse_compact_date;
 use crate::types::{ChronoError, CivilDate};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
+
+fn default_hour() -> u8 {
+    9
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChronoRecord {
@@ -13,8 +18,13 @@ pub struct ChronoRecord {
     pub start_date: CivilDate,
     pub end_date: Option<CivilDate>,
     pub tzid: Option<String>,
+    #[serde(default = "default_hour")]
+    pub hour: u8,
     pub rrule: Option<String>,
+    #[serde(default)]
     pub exdates: Vec<CivilDate>,
+    #[serde(default)]
+    pub rdates: Vec<CivilDate>,
     pub completed: bool,
     pub notes: String,
 }
@@ -53,13 +63,27 @@ impl ChronoStore {
                     start_date TEXT NOT NULL,
                     end_date TEXT,
                     tzid TEXT,
+                    hour INTEGER NOT NULL DEFAULT 9,
                     rrule TEXT,
                     exdates_json TEXT NOT NULL,
+                    rdates_json TEXT NOT NULL DEFAULT '[]',
                     completed INTEGER NOT NULL DEFAULT 0,
                     notes TEXT NOT NULL DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS preferences (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
                 );",
             )
-            .map_err(|e| ChronoError(e.to_string()))
+            .map_err(|e| ChronoError(e.to_string()))?;
+        // Idempotent column migration for databases created before V2.
+        for ddl in [
+            "ALTER TABLE records ADD COLUMN hour INTEGER NOT NULL DEFAULT 9",
+            "ALTER TABLE records ADD COLUMN rdates_json TEXT NOT NULL DEFAULT '[]'",
+        ] {
+            let _ = self.conn.execute(ddl, []);
+        }
+        Ok(())
     }
 
     pub fn upsert_record(&self, rec: &ChronoRecord) -> Result<(), ChronoError> {
@@ -68,14 +92,16 @@ impl ChronoStore {
             .end_date
             .map(|d| format!("{:04}-{:02}-{:02}", d.year, d.month, d.day));
         let ex_json = serde_json::to_string(&rec.exdates).map_err(|e| ChronoError(e.to_string()))?;
+        let r_json = serde_json::to_string(&rec.rdates).map_err(|e| ChronoError(e.to_string()))?;
         self.conn
             .execute(
-                "INSERT INTO records (id, title, kind, start_date, end_date, tzid, rrule, exdates_json, completed, notes)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                "INSERT INTO records (id, title, kind, start_date, end_date, tzid, hour, rrule, exdates_json, rdates_json, completed, notes)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                  ON CONFLICT(id) DO UPDATE SET
                    title=excluded.title, kind=excluded.kind, start_date=excluded.start_date,
-                   end_date=excluded.end_date, tzid=excluded.tzid, rrule=excluded.rrule,
-                   exdates_json=excluded.exdates_json, completed=excluded.completed, notes=excluded.notes",
+                   end_date=excluded.end_date, tzid=excluded.tzid, hour=excluded.hour,
+                   rrule=excluded.rrule, exdates_json=excluded.exdates_json,
+                   rdates_json=excluded.rdates_json, completed=excluded.completed, notes=excluded.notes",
                 params![
                     rec.id,
                     rec.title,
@@ -83,8 +109,10 @@ impl ChronoStore {
                     start_s,
                     end_s,
                     rec.tzid,
+                    rec.hour as i64,
                     rec.rrule,
                     ex_json,
+                    r_json,
                     if rec.completed { 1 } else { 0 },
                     rec.notes,
                 ],
@@ -97,7 +125,7 @@ impl ChronoStore {
         let mut stmt = self
             .conn
             .prepare(
-                "SELECT id, title, kind, start_date, end_date, tzid, rrule, exdates_json, completed, notes
+                "SELECT id, title, kind, start_date, end_date, tzid, hour, rrule, exdates_json, rdates_json, completed, notes
                  FROM records ORDER BY start_date ASC, id ASC",
             )
             .map_err(|e| ChronoError(e.to_string()))?;
@@ -105,8 +133,10 @@ impl ChronoStore {
             .query_map([], |row| {
                 let start_s: String = row.get(3)?;
                 let end_s: Option<String> = row.get(4)?;
-                let ex_json: String = row.get(7)?;
-                let comp_i: i64 = row.get(8)?;
+                let hour_i: i64 = row.get(6)?;
+                let ex_json: String = row.get(8)?;
+                let r_json: String = row.get(9)?;
+                let comp_i: i64 = row.get(10)?;
                 Ok(ChronoRecord {
                     id: row.get(0)?,
                     title: row.get(1)?,
@@ -114,16 +144,71 @@ impl ChronoStore {
                     start_date: parse_compact_date(&start_s).unwrap_or(CivilDate::new(2026, 1, 1)),
                     end_date: end_s.and_then(|s| parse_compact_date(&s).ok()),
                     tzid: row.get(5)?,
-                    rrule: row.get(6)?,
+                    hour: hour_i.clamp(0, 23) as u8,
+                    rrule: row.get(7)?,
                     exdates: serde_json::from_str(&ex_json).unwrap_or_default(),
+                    rdates: serde_json::from_str(&r_json).unwrap_or_default(),
                     completed: comp_i != 0,
-                    notes: row.get(9)?,
+                    notes: row.get(11)?,
                 })
             })
             .map_err(|e| ChronoError(e.to_string()))?;
         let mut out = Vec::new();
         for r in rows {
             out.push(r.map_err(|e| ChronoError(e.to_string()))?);
+        }
+        Ok(out)
+    }
+
+    pub fn replace_records(&self, records: &[ChronoRecord]) -> Result<(), ChronoError> {
+        self.conn
+            .execute("DELETE FROM records", [])
+            .map_err(|e| ChronoError(e.to_string()))?;
+        for rec in records {
+            self.upsert_record(rec)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_pref(&self, key: &str, value: &str) -> Result<(), ChronoError> {
+        self.conn
+            .execute(
+                "INSERT INTO preferences (key, value) VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                params![key, value],
+            )
+            .map_err(|e| ChronoError(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn get_pref(&self, key: &str) -> Result<Option<String>, ChronoError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT value FROM preferences WHERE key = ?1")
+            .map_err(|e| ChronoError(e.to_string()))?;
+        let mut rows = stmt
+            .query(params![key])
+            .map_err(|e| ChronoError(e.to_string()))?;
+        if let Some(row) = rows.next().map_err(|e| ChronoError(e.to_string()))? {
+            let val: String = row.get(0).map_err(|e| ChronoError(e.to_string()))?;
+            Ok(Some(val))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn list_prefs(&self) -> Result<BTreeMap<String, String>, ChronoError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT key, value FROM preferences ORDER BY key ASC")
+            .map_err(|e| ChronoError(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+            .map_err(|e| ChronoError(e.to_string()))?;
+        let mut out = BTreeMap::new();
+        for row in rows {
+            let (k, v) = row.map_err(|e| ChronoError(e.to_string()))?;
+            out.insert(k, v);
         }
         Ok(out)
     }
@@ -147,8 +232,10 @@ impl ChronoStore {
                 start_date: ev.dtstart,
                 end_date: ev.dtend,
                 tzid: ev.tzid,
+                hour: 9,
                 rrule: ev.rrule,
                 exdates: ev.exdates,
+                rdates: vec![],
                 completed: false,
                 notes: ev.description.unwrap_or_default(),
             })?;

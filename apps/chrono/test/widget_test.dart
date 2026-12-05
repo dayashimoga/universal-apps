@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'package:chrono/core/date_math.dart';
+import 'package:chrono/data/chrono_repository.dart';
+import 'package:chrono/data/chrono_storage.dart';
 import 'package:chrono/features/views/calendar_views.dart';
 import 'package:chrono/main.dart';
 import 'package:flutter/material.dart';
@@ -93,5 +97,58 @@ void main() {
     await tester.tap(find.text('Feb29: strictError').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Policy Error'), findsOneWidget);
+  });
+
+  testWidgets('ChronoApp persists recurring events, theme & planner preferences across restarts',
+      (WidgetTester tester) async {
+    final tempDir = Directory.systemTemp.createTempSync('chrono_widget_persist_');
+    try {
+      final dbPath = '${tempDir.path}${Platform.pathSeparator}widget_chrono.db';
+      final repo1 = ChronoRepository(storage: createDefaultChronoStorage(dbPath: dbPath));
+
+      await tester.pumpWidget(ChronoApp(repository: repo1));
+      await tester.pumpAndSettle();
+
+      // Add a recurring Monthly item from modal dialog
+      await tester.tap(find.text('New Event'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Monthly Audit');
+      await tester.tap(find.text('Repeat: One-time'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Repeat: Monthly (12x)').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('4 items'), findsOneWidget);
+
+      // Change theme and alt calendar / first day
+      await tester.tap(find.textContaining('Cal: '));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cal: hebrew').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Planner & Studio'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Neon'));
+      await tester.pumpAndSettle();
+      final startSun = find.text('Start: Sunday');
+      await tester.ensureVisible(startSun);
+      await tester.pumpAndSettle();
+      await tester.tap(startSun);
+      await tester.pumpAndSettle();
+
+      // Simulate cold restart with fresh ChronoRepository backed by same SQLite DB
+      final repo2 = ChronoRepository(storage: createDefaultChronoStorage(dbPath: dbPath));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(ChronoApp(repository: repo2));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Chrono · Neon'), findsOneWidget);
+      expect(find.text('4 items'), findsOneWidget);
+      expect(repo2.entriesForDate(const CivilDate(2027, 2, 4)).any((e) => e.title == 'Monthly Audit'), isTrue);
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
   });
 }

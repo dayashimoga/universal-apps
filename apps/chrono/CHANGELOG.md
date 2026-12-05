@@ -26,3 +26,9 @@ Append-only history for `apps/chrono`.
 
 ### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.3
 - Added self-contained standalone `.github/workflows/ci.yml` (`cargo audit`, `cargo llvm-cov >= 90%`, `clippy`, `flutter analyze`, Dart `lcov >= 90%`, Web release build).
+
+### 2026-12-05 — Stage 14 / Phase 14.1 / Subphase 14.1.1
+- Completed live UTF-8 `package:ffi` marshaling (`lib/core/chrono_ffi_native.dart`), extended Rust `ChronoStore` (`store.rs`/`lib.rs`) with `preferences`, `hour`, `rdates`, and `store_replace`/`pref_*` ops, and wired `exdates`/`rdates`/`max_instances` into `rrule_expand`.
+- Replaced in-memory `ChronoRepository` storage with cross-platform persistence (`chrono_storage_io.dart` SQLite FFI / atomic JSON fallback + `chrono_storage_web.dart` `window.localStorage`) persisting events, tasks, theme, font scale, and calendar settings across restarts.
+- Implemented full RFC 5545 `RRULE` + `EXDATE` + `RDATE` expansion (`lib/core/rrule_engine.dart`) across calendar views and New Event recurrence picker.
+- Verified `cargo audit` (0/40 CVEs), `cargo clippy`, `cargo llvm-cov` (**91.62%**), `flutter analyze`, `flutter test --coverage` (`5/5`, **93.22%** Dart LCOV), and `flutter build web --release`.

@@ -440,7 +440,12 @@ class CalendarWorkspaceView extends StatelessWidget {
             onChanged: (_) => onToggleComplete(e.id),
           ),
           title: Text(e.title),
-          subtitle: Text('${e.date.toIso()} · ${e.kind.name}${e.rrule != null ? ' · ${e.rrule}' : ''}'),
+          subtitle: Text(
+            '${e.date.toIso()} · ${e.kind.name}'
+            '${e.rrule != null ? ' · ${e.rrule}' : ''}'
+            '${e.exdates.isNotEmpty ? ' · -${e.exdates.length} exdate' : ''}'
+            '${e.rdates.isNotEmpty ? ' · +${e.rdates.length} rdate' : ''}',
+          ),
           onTap: () => onSelectDate(e.date),
         );
       },

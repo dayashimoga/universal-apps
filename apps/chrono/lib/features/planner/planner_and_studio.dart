@@ -97,7 +97,15 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('8 Curated Themes & Layout Studio', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('8 Curated Themes & Layout Studio', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Chip(label: Text('Storage: ${widget.repository.storage.backendLabel}')),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,

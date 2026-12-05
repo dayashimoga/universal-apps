@@ -1,5 +1,10 @@
+import 'dart:io';
+import 'package:chrono/core/chrono_ffi.dart';
 import 'package:chrono/core/date_math.dart';
+import 'package:chrono/core/rrule_engine.dart';
 import 'package:chrono/data/chrono_repository.dart';
+import 'package:chrono/data/chrono_storage.dart';
+import 'package:chrono/data/chrono_storage_io.dart' show IoChronoStorage;
 import 'package:chrono/theme/chrono_themes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,5 +97,169 @@ void main() {
     expect(ChronoMath.zoneOffsetMinutesForDate(lonSlot, const CivilDate(2026, 12, 1)), 0);
     final revDiff = ChronoMath.diffDates(const CivilDate(2026, 3, 10), const CivilDate(2026, 1, 5));
     expect(revDiff.exactDays, lessThan(0));
+  });
+
+  test('Live UTF-8 FFI marshaling, SQLite/JSON persistence across restarts & RFC 5545 RRULE/EXDATE/RDATE parity', () {
+    final liveBridge = ChronoNativeBridge();
+    final tempDir = Directory.systemTemp.createTempSync('chrono_v2_persist_test_');
+    try {
+      // 1. Live FFI UTF-8 marshaling check when compiled library is present
+      if (liveBridge.isNativeLoaded) {
+        expect(liveBridge.loadedPath, isNotNull);
+        final leapRes = liveBridge.dispatchOp('leap_check', {'year': 2024});
+        expect(leapRes?['is_leap'], isTrue);
+        expect(liveBridge.dispatchOp('unknown_op', {}), isNull);
+        expect(liveBridge.evalJsonIfAvailable('not-json'), contains('"ok":false'));
+      }
+
+      // Unloaded / fallback bridge behavior
+      final unbundledBridge = ChronoNativeBridge(libraryPath: 'nonexistent_chrono_lib.dll');
+      expect(unbundledBridge.isNativeLoaded, isFalse);
+      expect(unbundledBridge.loadedPath, isNull);
+      expect(unbundledBridge.evalJsonIfAvailable('{"op":"milestones"}'), isNull);
+      expect(unbundledBridge.dispatchOp('milestones', {}), isNull);
+
+      // 2. Full RFC 5545 RRULE + EXDATE + RDATE parity across Native FFI and Pure Dart
+      for (final b in <ChronoNativeBridge?>[if (liveBridge.isNativeLoaded) liveBridge, null]) {
+        final daily = ChronoRRuleEngine.expandOccurrences(
+          dtstart: const CivilDate(2026, 12, 1),
+          rrule: 'RRULE:FREQ=DAILY;INTERVAL=2;COUNT=4',
+          exdates: const [CivilDate(2026, 12, 3)],
+          rdates: const [CivilDate(2026, 12, 10)],
+          bridge: b,
+        );
+        expect(daily, const [
+          CivilDate(2026, 12, 1),
+          CivilDate(2026, 12, 5),
+          CivilDate(2026, 12, 7),
+          CivilDate(2026, 12, 10),
+        ]);
+
+        final weekly = ChronoRRuleEngine.expandOccurrences(
+          dtstart: const CivilDate(2026, 12, 1), // Tuesday
+          rrule: 'FREQ=WEEKLY;BYDAY=TU,TH;BYMONTH=12;UNTIL=20261210',
+          exdates: const [CivilDate(2026, 12, 8)],
+          bridge: b,
+        );
+        expect(weekly, const [
+          CivilDate(2026, 12, 1),
+          CivilDate(2026, 12, 3),
+          CivilDate(2026, 12, 10),
+        ]);
+
+        final monthly = ChronoRRuleEngine.expandOccurrences(
+          dtstart: const CivilDate(2026, 1, 31),
+          rrule: 'FREQ=MONTHLY;BYMONTHDAY=31;COUNT=3',
+          bridge: b,
+        );
+        expect(monthly, const [
+          CivilDate(2026, 1, 31),
+          CivilDate(2026, 3, 31),
+          CivilDate(2026, 5, 31),
+        ]);
+
+        final yearly = ChronoRRuleEngine.expandOccurrences(
+          dtstart: const CivilDate(2024, 2, 29),
+          rrule: 'FREQ=YEARLY;INTERVAL=1;UNTIL=20260301',
+          bridge: b,
+        );
+        expect(yearly, const [
+          CivilDate(2024, 2, 29),
+          CivilDate(2025, 2, 28),
+          CivilDate(2026, 2, 28),
+        ]);
+      }
+
+      expect(ChronoRRuleEngine.parseRRule('INVALID'), isNull);
+      expect(ChronoRRuleEngine.parseRRule('FREQ=HOURLY'), isNull);
+      expect(ChronoRRuleEngine.parseRRule('FREQ=DAILY;INTERVAL=bad'), isNull);
+      expect(ChronoRRuleEngine.parseRRule('FREQ=DAILY;COUNT=bad'), isNull);
+      expect(ChronoRRuleEngine.parseRRule('FREQ=DAILY;UNTIL=bad'), isNull);
+      expect(
+        ChronoRRuleEngine.expandOccurrences(
+          dtstart: const CivilDate(2026, 12, 5),
+          exdates: const [CivilDate(2026, 12, 5)],
+          rdates: const [CivilDate(2026, 12, 9)],
+        ),
+        const [CivilDate(2026, 12, 9)],
+      );
+
+      // 3. Real persistent storage roundtrip across repository restarts (SQLite via FFI when DLL built)
+      final dbPath = '${tempDir.path}${Platform.pathSeparator}chrono_v2.db';
+      final storage1 = createDefaultChronoStorage(bridge: liveBridge, dbPath: dbPath);
+      expect(storage1.isPersistent, isTrue);
+
+      final repo1 = ChronoRepository(storage: storage1, bridge: liveBridge);
+      final added = repo1.addEntry(
+        title: 'Persisted Monthly Board',
+        date: const CivilDate(2026, 1, 15),
+        kind: EntryKind.event,
+        hour: 11,
+        rrule: 'FREQ=MONTHLY;COUNT=4',
+        exdates: const [CivilDate(2026, 2, 15)],
+        rdates: const [CivilDate(2026, 2, 20)],
+        notes: 'SQLite roundtrip',
+      );
+      repo1.savePreferredTheme(ChronoThemeId.neon);
+      repo1.savePreferredFontScale(1.15);
+      repo1.savePreferredWeekendDays({5, 6});
+      repo1.savePreferredFirstDay(7);
+      repo1.savePreferredAltCalendar(AltCalendarKind.hebrew);
+
+      final impIcs = repo1.importFromIcs(
+        'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:ICS ExRdate\nDTSTART:20260601\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE:20260602\nRDATE:20260610\nEND:VEVENT\nEND:VCALENDAR',
+      );
+      expect(impIcs, 1);
+      expect(repo1.exportAsIcs(), contains('EXDATE;VALUE=DATE:20260602'));
+      expect(repo1.exportAsIcs(), contains('RDATE;VALUE=DATE:20260610'));
+
+      // Re-instantiate completely fresh storage + repository reading same DB on disk
+      final storage2 = createDefaultChronoStorage(bridge: liveBridge, dbPath: dbPath);
+      final repo2 = ChronoRepository(storage: storage2, bridge: liveBridge);
+      expect(repo2.allEntries.any((e) => e.id == added.id && e.title == 'Persisted Monthly Board'), isTrue);
+      expect(repo2.entriesForDate(const CivilDate(2026, 2, 15)).where((e) => e.title == 'Persisted Monthly Board'), isEmpty);
+      expect(repo2.entriesForDate(const CivilDate(2026, 2, 20)).single.title, 'Persisted Monthly Board');
+      expect(repo2.entriesForDate(const CivilDate(2026, 3, 15)).single.title, 'Persisted Monthly Board');
+      expect(repo2.entriesForDate(const CivilDate(2026, 6, 3)).single.title, 'ICS ExRdate');
+      expect(repo2.loadPreferredTheme(), ChronoThemeId.neon);
+      expect(repo2.loadPreferredFontScale(), closeTo(1.15, 0.01));
+      expect(repo2.loadPreferredWeekendDays(), {5, 6});
+      expect(repo2.loadPreferredFirstDay(), 7);
+      expect(repo2.loadPreferredAltCalendar(), AltCalendarKind.hebrew);
+
+      repo2.toggleTaskCompleted(added.id);
+      repo2.deleteEntry(added.id);
+      final repo3 = ChronoRepository(
+        storage: createDefaultChronoStorage(bridge: liveBridge, dbPath: dbPath),
+        bridge: liveBridge,
+      );
+      expect(repo3.allEntries.any((e) => e.id == added.id), isFalse);
+
+      // 4. Exercise JSON-file fallback adapter directly (cross-platform non-FFI safety)
+      final jsonDbPath = '${tempDir.path}${Platform.pathSeparator}fallback_only.db';
+      final jsonStore1 = IoChronoStorage(dbPath: jsonDbPath, bridge: unbundledBridge);
+      // Force fallback coverage explicitly even if unbundledBridge fell back on system path
+      jsonStore1.upsertRecord(added.toJson());
+      jsonStore1.setPref('themeId', 'glass');
+      expect(jsonStore1.loadRecords().any((r) => r['id'] == added.id), isTrue);
+      expect(jsonStore1.loadPrefs()['themeId'], 'glass');
+      jsonStore1.replaceRecords([added.toJson()]);
+      jsonStore1.deleteRecord(added.id);
+      expect(jsonStore1.loadRecords(), isEmpty);
+
+      // 5. InMemoryChronoStorage direct contract coverage
+      final mem = InMemoryChronoStorage();
+      expect(mem.isPersistent, isFalse);
+      expect(mem.backendLabel, 'memory');
+      mem.upsertRecord({'id': 'm1'});
+      mem.setPref('k', 'v');
+      expect(mem.loadPrefs()['k'], 'v');
+      mem.replaceRecords([{'id': 'm2'}]);
+      expect(mem.loadRecords().single['id'], 'm2');
+      mem.deleteRecord('m2');
+      expect(mem.loadRecords(), isEmpty);
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
   });
 }

@@ -70,7 +70,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S13-P13.2-SP13.2.3` Build custom neon arcade HUD, 3D turntable Garage, RPM synth audio & GPU visual verification (2026-12-05)
 
 ## Stage 14 — Chrono v2: Luxury 8-Theme UI, 3-Pane Calendar, Real Persistence & Live FFI
-- [ ] `S14-P14.1-SP14.1.1` Complete live UTF-8 `dart:ffi`, persistent SQLite/web `ChronoRepository` & full `RRULE`/`EXDATE` expansion
+- [x] `S14-P14.1-SP14.1.1` Complete live UTF-8 `dart:ffi`, persistent SQLite/web `ChronoRepository` & full `RRULE`/`EXDATE` expansion (2026-12-05)
 - [ ] `S14-P14.1-SP14.1.2` Add natural-language quick-add, rich Event/Task Editor & Regional Holiday Packs (US/IN/UK/EU/JP/ISO)
 - [ ] `S14-P14.1-SP14.1.3` Wire local reminder banner queue, file `.ics`/`.json`/`.csv` I/O & opt-in CalDAV sync adapter
 - [ ] `S14-P14.2-SP14.2.1` Upgrade 8-theme visual system (Aurora..Classic gradients, glassmorphism, typography & WCAG AA checks)

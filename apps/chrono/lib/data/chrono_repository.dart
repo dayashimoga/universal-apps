@@ -1,6 +1,9 @@
 import 'dart:convert';
 import '../core/chrono_ffi.dart';
 import '../core/date_math.dart';
+import '../core/rrule_engine.dart';
+import '../theme/chrono_themes.dart';
+import 'chrono_storage.dart';
 
 enum EntryKind { event, task, deadline, milestone }
 
@@ -12,6 +15,8 @@ class ChronoEntry {
     required this.kind,
     this.hour = 9,
     this.rrule,
+    this.exdates = const [],
+    this.rdates = const [],
     this.completed = false,
     this.notes = '',
   });
@@ -22,10 +27,19 @@ class ChronoEntry {
   final EntryKind kind;
   final int hour;
   final String? rrule;
+  final List<CivilDate> exdates;
+  final List<CivilDate> rdates;
   final bool completed;
   final String notes;
 
-  ChronoEntry copyWith({bool? completed, String? title, CivilDate? date, String? rrule}) {
+  ChronoEntry copyWith({
+    bool? completed,
+    String? title,
+    CivilDate? date,
+    String? rrule,
+    List<CivilDate>? exdates,
+    List<CivilDate>? rdates,
+  }) {
     return ChronoEntry(
       id: id,
       title: title ?? this.title,
@@ -33,6 +47,8 @@ class ChronoEntry {
       kind: kind,
       hour: hour,
       rrule: rrule ?? this.rrule,
+      exdates: exdates ?? this.exdates,
+      rdates: rdates ?? this.rdates,
       completed: completed ?? this.completed,
       notes: notes,
     );
@@ -45,9 +61,21 @@ class ChronoEntry {
         'kind': kind.name,
         'hour': hour,
         'rrule': rrule,
+        'exdates': [for (final d in exdates) d.toIso()],
+        'rdates': [for (final d in rdates) d.toIso()],
         'completed': completed,
         'notes': notes,
       };
+
+  static List<CivilDate> _parseDateList(dynamic raw) {
+    if (raw is! List) return const [];
+    final out = <CivilDate>[];
+    for (final item in raw) {
+      final parsed = CivilDate.tryParseIso(item?.toString() ?? '');
+      if (parsed != null) out.add(parsed);
+    }
+    return out;
+  }
 
   static ChronoEntry? fromJson(Map<String, dynamic> j) {
     final parsedDate = CivilDate.tryParseIso(j['date']?.toString() ?? '');
@@ -64,6 +92,8 @@ class ChronoEntry {
       kind: kind,
       hour: (j['hour'] as num?)?.toInt() ?? 9,
       rrule: j['rrule']?.toString(),
+      exdates: _parseDateList(j['exdates']),
+      rdates: _parseDateList(j['rdates']),
       completed: j['completed'] == true,
       notes: j['notes']?.toString() ?? '',
     );
@@ -71,15 +101,45 @@ class ChronoEntry {
 }
 
 class ChronoRepository {
-  ChronoRepository() {
-    _seedInitialMilestones();
+  ChronoRepository({
+    ChronoStorageBackend? storage,
+    ChronoNativeBridge? bridge,
+    bool seedDefaultsIfEmpty = true,
+  })  : nativeBridge = bridge ?? ChronoNativeBridge(),
+        _storage = storage ?? createDefaultChronoStorage(bridge: bridge) {
+    _loadInitialState(seedDefaultsIfEmpty: seedDefaultsIfEmpty);
   }
 
-  final ChronoNativeBridge nativeBridge = ChronoNativeBridge();
+  final ChronoNativeBridge nativeBridge;
+  final ChronoStorageBackend _storage;
   final List<ChronoEntry> _entries = [];
+  final Map<String, String> _prefs = {};
   int _nextSeq = 1;
 
+  ChronoStorageBackend get storage => _storage;
   List<ChronoEntry> get allEntries => List.unmodifiable(_entries);
+
+  void _loadInitialState({required bool seedDefaultsIfEmpty}) {
+    _prefs
+      ..clear()
+      ..addAll(_storage.loadPrefs());
+    final saved = _storage.loadRecords();
+    var maxSeq = 0;
+    for (final raw in saved) {
+      final entry = ChronoEntry.fromJson(raw);
+      if (entry != null) {
+        _entries.add(entry);
+        if (entry.id.startsWith('ch-')) {
+          final parsed = int.tryParse(entry.id.substring(3));
+          if (parsed != null && parsed > maxSeq) maxSeq = parsed;
+        }
+      }
+    }
+    _nextSeq = maxSeq + 1;
+    if (_entries.isEmpty && seedDefaultsIfEmpty) {
+      _seedInitialMilestones();
+    }
+  }
 
   void _seedInitialMilestones() {
     addEntry(
@@ -104,12 +164,82 @@ class ChronoRepository {
     );
   }
 
+  ChronoThemeId loadPreferredTheme() {
+    final raw = _prefs['themeId'];
+    return ChronoThemeId.values.firstWhere(
+      (t) => t.name == raw,
+      orElse: () => ChronoThemeId.aurora,
+    );
+  }
+
+  void savePreferredTheme(ChronoThemeId id) {
+    _prefs['themeId'] = id.name;
+    _storage.setPref('themeId', id.name);
+  }
+
+  double loadPreferredFontScale() {
+    final raw = double.tryParse(_prefs['fontScale'] ?? '');
+    if (raw == null) return 1.0;
+    return raw.clamp(0.85, 1.45);
+  }
+
+  void savePreferredFontScale(double scale) {
+    final s = scale.clamp(0.85, 1.45).toStringAsFixed(2);
+    _prefs['fontScale'] = s;
+    _storage.setPref('fontScale', s);
+  }
+
+  Set<int> loadPreferredWeekendDays() {
+    final raw = _prefs['weekendDays'];
+    if (raw == null || raw.isEmpty) return {6, 7};
+    final out = <int>{};
+    for (final tok in raw.split(',')) {
+      final d = int.tryParse(tok.trim());
+      if (d != null && d >= 1 && d <= 7) out.add(d);
+    }
+    return out.isEmpty ? {6, 7} : out;
+  }
+
+  void savePreferredWeekendDays(Set<int> days) {
+    final sorted = days.toList()..sort();
+    final encoded = sorted.join(',');
+    _prefs['weekendDays'] = encoded;
+    _storage.setPref('weekendDays', encoded);
+  }
+
+  int loadPreferredFirstDay() {
+    final parsed = int.tryParse(_prefs['firstDayOfWeek'] ?? '');
+    if (parsed == null || parsed < 1 || parsed > 7) return 1;
+    return parsed;
+  }
+
+  void savePreferredFirstDay(int day) {
+    final clamped = day.clamp(1, 7).toString();
+    _prefs['firstDayOfWeek'] = clamped;
+    _storage.setPref('firstDayOfWeek', clamped);
+  }
+
+  AltCalendarKind loadPreferredAltCalendar() {
+    final raw = _prefs['altCalendar'];
+    return AltCalendarKind.values.firstWhere(
+      (c) => c.name == raw,
+      orElse: () => AltCalendarKind.iso8601,
+    );
+  }
+
+  void savePreferredAltCalendar(AltCalendarKind kind) {
+    _prefs['altCalendar'] = kind.name;
+    _storage.setPref('altCalendar', kind.name);
+  }
+
   ChronoEntry addEntry({
     required String title,
     required CivilDate date,
     required EntryKind kind,
     int hour = 9,
     String? rrule,
+    List<CivilDate> exdates = const [],
+    List<CivilDate> rdates = const [],
     String notes = '',
   }) {
     final entry = ChronoEntry(
@@ -119,31 +249,49 @@ class ChronoRepository {
       kind: kind,
       hour: hour.clamp(0, 23),
       rrule: rrule,
+      exdates: List.unmodifiable(exdates),
+      rdates: List.unmodifiable(rdates),
       notes: notes,
     );
     _entries.add(entry);
+    _storage.upsertRecord(entry.toJson());
     return entry;
   }
 
   void toggleTaskCompleted(String id) {
     final idx = _entries.indexWhere((e) => e.id == id);
     if (idx >= 0) {
-      _entries[idx] = _entries[idx].copyWith(completed: !_entries[idx].completed);
+      final updated = _entries[idx].copyWith(completed: !_entries[idx].completed);
+      _entries[idx] = updated;
+      _storage.upsertRecord(updated.toJson());
     }
   }
 
-  void deleteEntry(String id) => _entries.removeWhere((e) => e.id == id);
+  void deleteEntry(String id) {
+    _entries.removeWhere((e) => e.id == id);
+    _storage.deleteRecord(id);
+  }
+
+  List<CivilDate> expandEntryOccurrences(ChronoEntry e, {int maxInstances = 250}) {
+    if (e.rrule == null && e.exdates.isEmpty && e.rdates.isEmpty) {
+      return [e.date];
+    }
+    return ChronoRRuleEngine.expandOccurrences(
+      dtstart: e.date,
+      rrule: e.rrule,
+      exdates: e.exdates,
+      rdates: e.rdates,
+      maxInstances: maxInstances,
+      bridge: nativeBridge,
+    );
+  }
 
   List<ChronoEntry> entriesForDate(CivilDate date) {
     final results = <ChronoEntry>[];
     for (final e in _entries) {
-      if (e.date == date) {
-        results.add(e);
-      } else if (e.rrule != null && e.rrule!.contains('FREQ=WEEKLY')) {
-        final diff = ChronoMath.toJdn(date) - ChronoMath.toJdn(e.date);
-        if (diff > 0 && diff % 7 == 0 && diff <= 28) {
-          results.add(e.copyWith(date: date));
-        }
+      final occurrences = expandEntryOccurrences(e);
+      if (occurrences.contains(date)) {
+        results.add(e.date == date ? e : e.copyWith(date: date));
       }
     }
     return results;
@@ -160,21 +308,31 @@ class ChronoRepository {
         .toList();
   }
 
+  static String _formatCompactDate(CivilDate d) {
+    final y = d.year.abs().toString().padLeft(4, '0');
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '$y$m$day';
+  }
+
   String exportAsIcs() {
     final buf = StringBuffer()
       ..writeln('BEGIN:VCALENDAR')
       ..writeln('VERSION:2.0')
       ..writeln('PRODID:-//universal-apps//Chrono//EN');
     for (final e in _entries) {
-      final y = e.date.year.abs().toString().padLeft(4, '0');
-      final m = e.date.month.toString().padLeft(2, '0');
-      final d = e.date.day.toString().padLeft(2, '0');
       buf
         ..writeln('BEGIN:VEVENT')
         ..writeln('UID:${e.id}')
         ..writeln('SUMMARY:${e.title.replaceAll(',', '\\,')}')
-        ..writeln('DTSTART;VALUE=DATE:$y$m$d');
+        ..writeln('DTSTART;VALUE=DATE:${_formatCompactDate(e.date)}');
       if (e.rrule != null) buf.writeln('RRULE:${e.rrule}');
+      if (e.exdates.isNotEmpty) {
+        buf.writeln('EXDATE;VALUE=DATE:${e.exdates.map(_formatCompactDate).join(',')}');
+      }
+      if (e.rdates.isNotEmpty) {
+        buf.writeln('RDATE;VALUE=DATE:${e.rdates.map(_formatCompactDate).join(',')}');
+      }
       buf.writeln('END:VEVENT');
     }
     buf.writeln('END:VCALENDAR');
@@ -197,6 +355,8 @@ class ChronoRepository {
     String? summary;
     CivilDate? dtstart;
     String? rrule;
+    var exdates = <CivilDate>[];
+    var rdates = <CivilDate>[];
     var inEvent = false;
     var imported = 0;
 
@@ -206,6 +366,8 @@ class ChronoRepository {
         summary = null;
         dtstart = null;
         rrule = null;
+        exdates = <CivilDate>[];
+        rdates = <CivilDate>[];
       } else if (line.trim() == 'END:VEVENT') {
         if (inEvent && dtstart != null) {
           addEntry(
@@ -213,6 +375,8 @@ class ChronoRepository {
             date: dtstart,
             kind: EntryKind.event,
             rrule: rrule,
+            exdates: exdates,
+            rdates: rdates,
           );
           imported += 1;
         }
@@ -220,20 +384,24 @@ class ChronoRepository {
       } else if (inEvent) {
         final idx = line.indexOf(':');
         if (idx <= 0) continue;
-        final key = line.substring(0, idx).split(';').first;
+        final key = line.substring(0, idx).split(';').first.trim().toUpperCase();
         final val = line.substring(idx + 1).trim();
         if (key == 'SUMMARY') summary = val.replaceAll('\\,', ',');
         if (key == 'RRULE') rrule = val;
         if (key == 'DTSTART') {
-          final clean = val.split('T').first.replaceAll('-', '');
-          if (clean.length >= 8) {
-            final y = int.tryParse(clean.substring(0, 4));
-            final m = int.tryParse(clean.substring(4, 6));
-            final d = int.tryParse(clean.substring(6, 8));
-            if (y != null && m != null && d != null) {
-              final cd = CivilDate(y, m, d);
-              if (ChronoMath.isValidGregorian(cd)) dtstart = cd;
-            }
+          final cd = ChronoRRuleEngine.parseCompactDate(val);
+          if (cd != null) dtstart = cd;
+        }
+        if (key == 'EXDATE') {
+          for (final tok in val.split(',')) {
+            final cd = ChronoRRuleEngine.parseCompactDate(tok);
+            if (cd != null) exdates.add(cd);
+          }
+        }
+        if (key == 'RDATE') {
+          for (final tok in val.split(',')) {
+            final cd = ChronoRRuleEngine.parseCompactDate(tok);
+            if (cd != null) rdates.add(cd);
           }
         }
       }
@@ -254,6 +422,7 @@ class ChronoRepository {
     _entries
       ..clear()
       ..addAll(restored);
+    _storage.replaceRecords([for (final e in restored) e.toJson()]);
     return restored.length;
   }
 }

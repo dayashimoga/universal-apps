@@ -11,17 +11,27 @@ void main() {
 }
 
 class ChronoApp extends StatefulWidget {
-  const ChronoApp({super.key});
+  const ChronoApp({super.key, this.repository});
+
+  final ChronoRepository? repository;
 
   @override
   State<ChronoApp> createState() => _ChronoAppState();
 }
 
 class _ChronoAppState extends State<ChronoApp> {
-  final ChronoRepository _repo = ChronoRepository();
+  late final ChronoRepository _repo;
 
-  ChronoThemeId _themeId = ChronoThemeId.aurora;
-  double _fontScale = 1.0;
+  late ChronoThemeId _themeId;
+  late double _fontScale;
+
+  @override
+  void initState() {
+    super.initState();
+    _repo = widget.repository ?? ChronoRepository();
+    _themeId = _repo.loadPreferredTheme();
+    _fontScale = _repo.loadPreferredFontScale();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,8 +44,14 @@ class _ChronoAppState extends State<ChronoApp> {
         repo: _repo,
         themeSpec: spec,
         fontScale: _fontScale,
-        onChangeTheme: (id) => setState(() => _themeId = id),
-        onChangeFontScale: (s) => setState(() => _fontScale = s),
+        onChangeTheme: (id) {
+          _repo.savePreferredTheme(id);
+          setState(() => _themeId = id);
+        },
+        onChangeFontScale: (s) {
+          _repo.savePreferredFontScale(s);
+          setState(() => _fontScale = s);
+        },
       ),
     );
   }
@@ -64,10 +80,18 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
   int _navIndex = 0;
   CivilDate _selectedDate = const CivilDate(2026, 12, 4);
   CalendarViewMode _viewMode = CalendarViewMode.month;
-  AltCalendarKind _altCal = AltCalendarKind.iso8601;
-  Set<int> _weekendDays = {6, 7};
-  int _firstDay = 1;
+  late AltCalendarKind _altCal;
+  late Set<int> _weekendDays;
+  late int _firstDay;
   String _searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _altCal = widget.repo.loadPreferredAltCalendar();
+    _weekendDays = widget.repo.loadPreferredWeekendDays();
+    _firstDay = widget.repo.loadPreferredFirstDay();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +134,10 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
           repository: widget.repo,
           onSelectDate: (d) => setState(() => _selectedDate = d),
           onChangeViewMode: (m) => setState(() => _viewMode = m),
-          onChangeAltCalendar: (c) => setState(() => _altCal = c),
+          onChangeAltCalendar: (c) {
+            widget.repo.savePreferredAltCalendar(c);
+            setState(() => _altCal = c);
+          },
           onSearchChanged: (q) => setState(() => _searchQuery = q),
           onToggleComplete: (id) => setState(() => widget.repo.toggleTaskCompleted(id)),
           onAddQuickEntry: () => _openQuickAdd(context),
@@ -127,8 +154,14 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
           repository: widget.repo,
           onChangeTheme: widget.onChangeTheme,
           onChangeFontScale: widget.onChangeFontScale,
-          onChangeWeekendDays: (w) => setState(() => _weekendDays = w),
-          onChangeFirstDay: (d) => setState(() => _firstDay = d),
+          onChangeWeekendDays: (w) {
+            widget.repo.savePreferredWeekendDays(w);
+            setState(() => _weekendDays = w);
+          },
+          onChangeFirstDay: (d) {
+            widget.repo.savePreferredFirstDay(d);
+            setState(() => _firstDay = d);
+          },
           onRepositoryUpdated: () => setState(() {}),
         );
     }
@@ -137,6 +170,14 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
   Future<void> _openQuickAdd(BuildContext shellContext) async {
     final titleCtrl = TextEditingController();
     var kind = EntryKind.event;
+    String? rrule;
+    const rulePresets = <String?, String>{
+      null: 'One-time',
+      'FREQ=DAILY;COUNT=10': 'Daily (10x)',
+      'FREQ=WEEKLY;COUNT=12': 'Weekly (12x)',
+      'FREQ=MONTHLY;COUNT=12': 'Monthly (12x)',
+      'FREQ=YEARLY;COUNT=5': 'Yearly (5x)',
+    };
     await showDialog<void>(
       context: shellContext,
       builder: (ctx) => StatefulBuilder(
@@ -153,6 +194,13 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
                     .map((k) => DropdownMenuItem(value: k, child: Text(k.name)))
                     .toList(),
               ),
+              DropdownButton<String?>(
+                value: rrule,
+                onChanged: (v) => setDlg(() => rrule = v),
+                items: rulePresets.entries
+                    .map((e) => DropdownMenuItem<String?>(value: e.key, child: Text('Repeat: ${e.value}')))
+                    .toList(),
+              ),
             ],
           ),
           actions: [
@@ -160,7 +208,12 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
             FilledButton(
               onPressed: () {
                 setState(() {
-                  widget.repo.addEntry(title: titleCtrl.text, date: _selectedDate, kind: kind);
+                  widget.repo.addEntry(
+                    title: titleCtrl.text,
+                    date: _selectedDate,
+                    kind: kind,
+                    rrule: rrule,
+                  );
                 });
                 Navigator.pop(ctx);
               },

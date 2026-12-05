@@ -525,14 +525,21 @@ fn reference_sqlite_store_crud_and_ics_roundtrip() {
         start_date: CivilDate::new(2026, 12, 4),
         end_date: Some(CivilDate::new(2026, 12, 5)),
         tzid: Some("UTC".into()),
+        hour: 11,
         rrule: Some("FREQ=MONTHLY;COUNT=2".into()),
         exdates: vec![CivilDate::new(2027, 1, 4)],
+        rdates: vec![CivilDate::new(2026, 12, 18)],
         completed: false,
         notes: "Audit notes".into(),
     };
     store.upsert_record(&rec).unwrap();
     let list = store.list_records().unwrap();
     assert_eq!(list, vec![rec.clone()]);
+
+    store.set_pref("themeId", "neon").unwrap();
+    assert_eq!(store.get_pref("themeId").unwrap().as_deref(), Some("neon"));
+    assert_eq!(store.get_pref("missing").unwrap(), None);
+    assert_eq!(store.list_prefs().unwrap().get("themeId").map(String::as_str), Some("neon"));
 
     let exported = store.export_store_to_ics().unwrap();
     assert!(exported.contains("BEGIN:VCALENDAR") && exported.contains("Board Review"));
@@ -557,5 +564,25 @@ fn reference_sqlite_store_crud_and_ics_roundtrip() {
     assert!(ls.contains("Launch"), "{ls}");
     let del = dispatch_json_command(&format!(r#"{{"op":"store_delete","params":{{"db_path":"{db_str}","id":"f1"}}}}"#));
     assert!(del.contains(r#""deleted":true"#), "{del}");
+    let rep = dispatch_json_command(&format!(
+        r#"{{"op":"store_replace","params":{{"db_path":"{db_str}","records":[{{"id":"r1","title":"Replaced","kind":"task","start_date":{{"year":2026,"month":12,"day":10}},"end_date":null,"tzid":null,"hour":15,"rrule":"FREQ=DAILY;COUNT=2","exdates":[],"rdates":[],"completed":false,"notes":""}}]}}}}"#
+    ));
+    assert!(rep.contains(r#""count":1"#), "{rep}");
+    let pset = dispatch_json_command(&format!(
+        r#"{{"op":"pref_set","params":{{"db_path":"{db_str}","key":"themeId","value":"glass"}}}}"#
+    ));
+    assert!(pset.contains(r#""saved":"themeId""#), "{pset}");
+    let pget = dispatch_json_command(&format!(
+        r#"{{"op":"pref_get","params":{{"db_path":"{db_str}","key":"themeId"}}}}"#
+    ));
+    assert!(pget.contains(r#""value":"glass""#), "{pget}");
+    let plist = dispatch_json_command(&format!(
+        r#"{{"op":"pref_list","params":{{"db_path":"{db_str}"}}}}"#
+    ));
+    assert!(plist.contains(r#""themeId":"glass""#), "{plist}");
+    let rexp = dispatch_json_command(
+        r#"{"op":"rrule_expand","params":{"dtstart":"2026-12-01","rrule":"FREQ=DAILY;COUNT=3","exdates":["2026-12-02"],"rdates":["2026-12-10"],"max_instances":10}}"#,
+    );
+    assert!(rexp.contains(r#""day":1"#) && !rexp.contains(r#""day":2"#) && rexp.contains(r#""day":10"#), "{rexp}");
     let _ = std::fs::remove_dir_all(&temp_dir);
 }

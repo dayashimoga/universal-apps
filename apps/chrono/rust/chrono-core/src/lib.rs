@@ -39,19 +39,39 @@ pub struct EngineResponse {
     pub error: Option<String>,
 }
 
-fn parse_civil(v: &Value, key: &str) -> Result<CivilDate, String> {
-    let s = v
-        .get(key)
-        .and_then(|x| x.as_str())
-        .ok_or_else(|| format!("Missing date field: {key}"))?;
+fn parse_civil_str(s: &str) -> Result<CivilDate, String> {
     let parts: Vec<&str> = s.split('-').collect();
     if parts.len() != 3 {
-        return Err(format!("Expected YYYY-MM-DD for {key}, got {s}"));
+        return Err(format!("Expected YYYY-MM-DD, got {s}"));
     }
     let y: i32 = parts[0].parse().map_err(|_| "Bad year".to_string())?;
     let m: u8 = parts[1].parse().map_err(|_| "Bad month".to_string())?;
     let d: u8 = parts[2].parse().map_err(|_| "Bad day".to_string())?;
     Ok(CivilDate::new(y, m, d))
+}
+
+fn parse_civil(v: &Value, key: &str) -> Result<CivilDate, String> {
+    let s = v
+        .get(key)
+        .and_then(|x| x.as_str())
+        .ok_or_else(|| format!("Missing date field: {key}"))?;
+    parse_civil_str(s)
+}
+
+fn parse_civil_list(v: &Value, key: &str) -> Result<Vec<CivilDate>, String> {
+    let Some(arr) = v.get(key).and_then(|x| x.as_array()) else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        if let Some(s) = item.as_str() {
+            out.push(parse_civil_str(s)?);
+        } else {
+            let d: CivilDate = serde_json::from_value(item.clone()).map_err(|e| e.to_string())?;
+            out.push(d);
+        }
+    }
+    Ok(out)
 }
 
 pub fn dispatch_json_command(req_json: &str) -> String {
@@ -145,7 +165,15 @@ fn execute_op(op: &str, p: &Value) -> Result<Value, String> {
         "rrule_expand" => {
             let start = parse_civil(p, "dtstart")?;
             let rule = p.get("rrule").and_then(|v| v.as_str()).unwrap_or("FREQ=DAILY;COUNT=3");
-            let list = expand_rrule(start, rule, &[], &[], 50).map_err(|e| e.to_string())?;
+            let exdates = parse_civil_list(p, "exdates")?;
+            let rdates = parse_civil_list(p, "rdates")?;
+            let max_instances = p
+                .get("max_instances")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(100)
+                .clamp(1, 1000) as usize;
+            let list = expand_rrule(start, rule, &exdates, &rdates, max_instances)
+                .map_err(|e| e.to_string())?;
             Ok(json!({ "occurrences": list }))
         }
         "ics_parse" => {
@@ -191,6 +219,41 @@ fn execute_op(op: &str, p: &Value) -> Result<Value, String> {
             let st = store::ChronoStore::open(db_path).map_err(|e| e.to_string())?;
             let deleted = st.delete_record(id).map_err(|e| e.to_string())?;
             Ok(json!({ "deleted": deleted }))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        "store_replace" => {
+            let db_path = p.get("db_path").and_then(|v| v.as_str()).ok_or("Missing db_path")?;
+            let recs: Vec<store::ChronoRecord> = serde_json::from_value(
+                p.get("records").cloned().unwrap_or_else(|| json!([])),
+            )
+            .map_err(|e| e.to_string())?;
+            let st = store::ChronoStore::open(db_path).map_err(|e| e.to_string())?;
+            st.replace_records(&recs).map_err(|e| e.to_string())?;
+            Ok(json!({ "count": recs.len() }))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        "pref_set" => {
+            let db_path = p.get("db_path").and_then(|v| v.as_str()).ok_or("Missing db_path")?;
+            let key = p.get("key").and_then(|v| v.as_str()).ok_or("Missing key")?;
+            let value = p.get("value").and_then(|v| v.as_str()).ok_or("Missing value")?;
+            let st = store::ChronoStore::open(db_path).map_err(|e| e.to_string())?;
+            st.set_pref(key, value).map_err(|e| e.to_string())?;
+            Ok(json!({ "saved": key }))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        "pref_get" => {
+            let db_path = p.get("db_path").and_then(|v| v.as_str()).ok_or("Missing db_path")?;
+            let key = p.get("key").and_then(|v| v.as_str()).ok_or("Missing key")?;
+            let st = store::ChronoStore::open(db_path).map_err(|e| e.to_string())?;
+            let value = st.get_pref(key).map_err(|e| e.to_string())?;
+            Ok(json!({ "value": value }))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        "pref_list" => {
+            let db_path = p.get("db_path").and_then(|v| v.as_str()).ok_or("Missing db_path")?;
+            let st = store::ChronoStore::open(db_path).map_err(|e| e.to_string())?;
+            let prefs = st.list_prefs().map_err(|e| e.to_string())?;
+            Ok(json!({ "prefs": prefs }))
         }
         _ => Err(format!("Unknown op: {op}")),
     }
