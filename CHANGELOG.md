@@ -206,6 +206,11 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Added spring-damped hero body roll & pitch and subtle horizon camera tilt in `renderer_bridge_3d.gd` (`reduced_shake`-gated), `trigger_event`/`reset_fx` in `renderer_bridge.gd`, and `0.35x` near-miss slow-mo punch in `main.gd`.
 - Verified `gdlint` clean, `8/8` GUT suites (`25/25` tests, `266` assertions via `test_renderer_3d.gd`), clean GTX 1650 Ti GPU capture (`GPU_EXIT=0`), and `secret_scan.py` clean.
 
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.2
+- Implemented 5-sector `Levels` campaign (`LEVEL_SECTORS`), playable `Mission 1: Dual Control` (mirrored escort wingman with neon quantum tether), `Neon Slalom` illuminated combo gates (`+250 * combo` + combo multiplier), and persistent first-run Onboarding Tutorial (`src/sim/{modes,simulation}.gd`, `src/ui/hud_controller.gd`, `src/main.gd`).
+- Upgraded `renderer_bridge_3d.gd` with 3D Dual Control escort & tether beam, Neon Slalom pylons/gates flipping cyan to emerald when cleared, and Boss Escape rotating laser lock reticle + crimson plasma strike beams + HUD caution alert.
+- Verified `gdlint` clean, `8/8` GUT suites (`27/27` tests, `276` assertions), GTX 1650 Ti GPU captures (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
 ### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.1
 - Built Godot 4 `Node3D` PBR & HDR Bloom renderer (`apps/road-rush/src/render/renderer_bridge_3d.gd`, `src/render/shaders/wet_asphalt.gdshader`) behind `RRRendererBridge` (`renderer_bridge.gd`) and `Main.tscn` (`Node`), leaving deterministic simulation (`src/sim/`) 100% untouched.
 - Added `WorldEnvironment` (`TONE_MAPPER_ACES`, `glow_enabled`, `ProceduralSkyMaterial`, exponential fog), dynamic FOV `ChaseCamera3D`, procedural wet-asphalt PBR puddle/grain/neon-lane spatial shader, raised concrete curbs, metallic guardrails with neon trims, `OmniLight3D` streetlamp pools, and horizon sun.
@@ -225,3 +230,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Authored `apps/road-rush/src/render/fx_director_3d.gd` (`RRFxDirector3D`) with `ImmediateMesh` curved glowing 3D neon tire/boost ribbons, peripheral speed lines (`>132 km/h`), directional near-miss gold spark bursts, shield shatter crystal bursts, crash debris bursts, pickup shimmer bursts, and `_exit_tree()` GPU resource release.
 - Added spring-damped hero body roll & pitch and subtle horizon camera tilt in `renderer_bridge_3d.gd` (`reduced_shake`-gated), `trigger_event`/`reset_fx` in `renderer_bridge.gd`, and `0.35x` near-miss slow-mo punch in `main.gd`.
 - Verified `gdlint` clean, `8/8` GUT suites (`25/25` tests, `266` assertions via `test_renderer_3d.gd`), clean GTX 1650 Ti GPU capture (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.2
+- Implemented 5-sector `Levels` campaign (`LEVEL_SECTORS`), playable `Mission 1: Dual Control` (mirrored escort wingman with neon quantum tether), `Neon Slalom` illuminated combo gates (`+250 * combo` + combo multiplier), and persistent first-run Onboarding Tutorial (`src/sim/{modes,simulation}.gd`, `src/ui/hud_controller.gd`, `src/main.gd`).
+- Upgraded `renderer_bridge_3d.gd` with 3D Dual Control escort & tether beam, Neon Slalom pylons/gates flipping cyan to emerald when cleared, and Boss Escape rotating laser lock reticle + crimson plasma strike beams + HUD caution alert.
+- Verified `gdlint` clean, `8/8` GUT suites (`27/27` tests, `276` assertions), GTX 1650 Ti GPU captures (`GPU_EXIT=0`), and `secret_scan.py` clean.

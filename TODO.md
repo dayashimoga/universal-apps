@@ -66,7 +66,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S13-P13.1-SP13.1.2` Build sculpted multi-part 3D cars, spinning wheels, headlight cones, brake lights & Boss Juggernaut (2026-12-05)
 - [x] `S13-P13.1-SP13.1.3` Add 3 dynamic roadside biomes (Canyon, Cyber Metropolis, Storm Overpass) & `GPUParticles3D` weather (2026-12-05)
 - [x] `S13-P13.2-SP13.2.1` Add spring body roll/pitch, curved 3D light ribbons, sparks, near-miss slow-mo & shield shatter (2026-12-05)
-- [ ] `S13-P13.2-SP13.2.2` Implement 5-sector Levels, Dual Control mission, Boss Escape lock-on, Neon Slalom & onboarding tutorial
+- [x] `S13-P13.2-SP13.2.2` Implement 5-sector Levels, Dual Control mission, Boss Escape lock-on, Neon Slalom & onboarding tutorial (2026-12-05)
 - [ ] `S13-P13.2-SP13.2.3` Build custom neon arcade HUD, 3D turntable Garage, RPM synth audio & GPU visual verification
 
 ## Stage 14 — Chrono v2: Luxury 8-Theme UI, 3-Pane Calendar, Real Persistence & Live FFI

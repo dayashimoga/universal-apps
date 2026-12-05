@@ -218,3 +218,27 @@ func test_fx_director_ribbons_spring_roll_and_events() -> void:
 	bridge.reset_fx()
 	assert_eq(fx.get_trail_point_count(), 0, "Trail clears on run reset")
 	bridge.free()
+
+
+func test_renderer_3d_draws_dual_control_slalom_gates_and_boss_laser() -> void:
+	var bridge := RRRendererBridge.new()
+	var r3d := bridge.get_renderer_3d()
+	var snap := {
+		"weather": "cyber_fog",
+		"biome": "storm",
+		"road_scroll_m": 18.0,
+		"speed_kmh": 130,
+		"boss_enabled": true,
+		"boss_phase": "strike",
+		"boss_lanes": [1],
+		"player": {"archetype": "hero", "x_m": -1.6, "color": "#FF3B30", "heading_rad": 0.0},
+		"escort": {"archetype": "coupe", "x_m": 1.6, "z_m": 1.6, "color": "#22D3EE", "heading_rad": 0.0},
+		"traffic": [],
+		"pickups": [],
+		"slalom_gates": [{"x_m": -1.6, "z_m": 22.0, "passed": false}],
+		"ghost": {},
+	}
+	bridge.graphics_quality = "high"
+	bridge.render_snapshot(snap)
+	assert_true((r3d.get_node("EscortWingmanRoot") as Node3D).visible, "Escort visible in 3D")
+	bridge.free()

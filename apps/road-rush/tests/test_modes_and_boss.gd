@@ -35,3 +35,32 @@ func test_boss_escape_warns_before_striking_and_leaves_safe_lanes() -> void:
 	sim.step(RRConfig.FIXED_DT * 2.0, {"steer": 0.0, "boost": false, "brake": false})
 	assert_eq(sim.boss_phase, "warn", "Boss telegraphs warn phase before strike")
 	assert_lt(float(sim.boss_lanes.size()), float(RRConfig.LANE_COUNT - 1))
+
+
+func test_five_sector_levels_dual_control_and_neon_slalom_modes() -> void:
+	assert_eq(RRModes.get_sector_count(), 5, "Levels campaign defines 5 sectors")
+	var s5 := RRModes.get_sector_spec(5)
+	assert_eq(str(s5["biome"]), "storm")
+	assert_true(bool(s5["boss_enabled"]), "Sector 5 activates Storm Boss")
+
+	var sim := RRSimulation.new(505)
+	sim.start_run(505, RRModes.MODE_MISSIONS, {}, true, "dual_control")
+	assert_true(sim.dual_control_active, "Dual Control spawns escort drone")
+	assert_true(sim.escort != null, "Escort vehicle initialized")
+	var px0 := sim.player.x_m
+	var ex0 := sim.escort.x_m
+	sim.step(RRConfig.FIXED_DT * 6.0, {"steer": 0.9, "boost": false, "brake": false})
+	assert_gt(sim.player.x_m, px0, "Hero steers right")
+	assert_lt(sim.escort.x_m, ex0, "Escort mirrors steering left cleanly")
+
+	sim.start_run(606, RRModes.MODE_MISSIONS, {}, true, "neon_slalom")
+	assert_true(sim.slalom_enabled, "Neon Slalom mode enables combo gates")
+	sim.slalom_gates.append({
+		"x_m": sim.player.x_m,
+		"z_m": 0.5,
+		"width_m": 3.4,
+		"passed": false,
+	})
+	var combo_before := sim.combo
+	sim.step(RRConfig.FIXED_DT * 3.0, {"steer": 0.0, "boost": false, "brake": false})
+	assert_gt(sim.combo, combo_before, "Passing Slalom gate increases combo")

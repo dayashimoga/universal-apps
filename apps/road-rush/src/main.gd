@@ -108,7 +108,8 @@ func _on_start_requested(mode_id: String, ghost_enabled: bool) -> void:
 
 	_slowmo_timer = 0.0
 	_renderer.reset_fx()
-	sim.start_run(run_seed, mode_id, garage.compute_effective_stats(), true)
+	var variant_arg: Variant = _hud.get_selected_variant()
+	sim.start_run(run_seed, mode_id, garage.compute_effective_stats(), true, variant_arg)
 	var snap := sim.to_snapshot()
 	_renderer.render_snapshot(snap)
 	_hud.update_from_snapshot(snap, garage.credits)

@@ -18,8 +18,11 @@ var _overlay: PanelContainer
 var _overlay_title: Label
 var _overlay_body: Label
 var _mode_btn: Button
+var _variant_btn: Button
 var _ghost_toggle: CheckButton
 var _start_btn: Button
+var _tutorial_panel: PanelContainer
+var _caution_lbl: Label
 
 var _garage_panel: PanelContainer
 var _garage_credits_lbl: Label
@@ -37,6 +40,8 @@ var _haptics_toggle: CheckButton
 var _left_held: bool = false
 var _right_held: bool = false
 var _mode_idx: int = 0
+var _sector_idx: int = 1
+var _mission_idx: int = 0
 var _quality_idx: int = 0
 var _palette_idx: int = 0
 var _settings: Dictionary = {
@@ -46,6 +51,7 @@ var _settings: Dictionary = {
 	"reduced_flash": false,
 	"audio_muted": false,
 	"haptics_enabled": true,
+	"onboarding_done": false,
 }
 
 
@@ -75,8 +81,13 @@ func _build_hud() -> void:
 	var stack := VBoxContainer.new()
 	center.add_child(stack)
 	_build_main_overlay(stack)
+	_build_tutorial_panel(stack)
 	_build_garage_panel(stack)
 	_build_settings_panel(stack)
+	_caution_lbl = Label.new()
+	_caution_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caution_lbl.visible = false
+	root_vbox.add_child(_caution_lbl)
 	_build_touch_row(root_vbox)
 
 
@@ -138,6 +149,10 @@ func _build_main_overlay(parent: VBoxContainer) -> void:
 	_mode_btn = Button.new()
 	_mode_btn.pressed.connect(_cycle_mode)
 	box.add_child(_mode_btn)
+
+	_variant_btn = Button.new()
+	_variant_btn.pressed.connect(_cycle_variant)
+	box.add_child(_variant_btn)
 	_refresh_mode_label()
 
 	_ghost_toggle = CheckButton.new()
@@ -158,6 +173,11 @@ func _build_main_overlay(parent: VBoxContainer) -> void:
 	cfg_btn.text = "Settings & A11y"
 	cfg_btn.pressed.connect(func() -> void: _show_subpanel("settings"))
 	nav_row.add_child(cfg_btn)
+
+	var tut_btn := Button.new()
+	tut_btn.text = "Tutorial"
+	tut_btn.pressed.connect(func() -> void: _show_subpanel("tutorial"))
+	nav_row.add_child(tut_btn)
 
 	_start_btn = Button.new()
 	_start_btn.text = "START RUN"
@@ -245,6 +265,40 @@ func _build_settings_panel(parent: VBoxContainer) -> void:
 	apply_settings_ui(_settings)
 
 
+func _build_tutorial_panel(parent: VBoxContainer) -> void:
+	_tutorial_panel = PanelContainer.new()
+	_tutorial_panel.visible = false
+	_tutorial_panel.custom_minimum_size = Vector2(480, 260)
+	parent.add_child(_tutorial_panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_tutorial_panel.add_child(box)
+
+	var title := Label.new()
+	title.text = "HOW TO PLAY ROAD RUSH"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+
+	var guide := Label.new()
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guide.text = (
+		"1. STEER: A / D, Arrow Keys, or Left/Right touch pads.\n"
+		+ "2. BOOST & BRAKE: W / Space for hyper-boost; S / Down to brake.\n"
+		+ "3. NEAR-MISS COMBO: Skim traffic closely for x10 score + sparks.\n"
+		+ "4. MODES: Beat 5 Sectors, Boss Escape lasers, Dual Control, & Slalom!"
+	)
+	box.add_child(guide)
+
+	var ok_btn := Button.new()
+	ok_btn.text = "GOT IT — READY TO RACE"
+	ok_btn.pressed.connect(func() -> void:
+		_set_cfg("onboarding_done", true)
+		_show_subpanel("main")
+	)
+	box.add_child(ok_btn)
+
+
 func _build_touch_row(parent: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
@@ -269,8 +323,20 @@ func _build_touch_row(parent: VBoxContainer) -> void:
 
 func _show_subpanel(which: String) -> void:
 	_overlay.visible = (which == "main")
+	_tutorial_panel.visible = (which == "tutorial")
 	_garage_panel.visible = (which == "garage")
 	_settings_panel.visible = (which == "settings")
+
+
+func get_selected_variant() -> Variant:
+	var ids := RRModes.list_ids()
+	var m_id: String = ids[_mode_idx]
+	if m_id == RRModes.MODE_LEVELS:
+		return _sector_idx
+	if m_id == RRModes.MODE_MISSIONS:
+		var m_ids := RRModes.list_mission_ids()
+		return m_ids[_mission_idx % m_ids.size()]
+	return null
 
 
 func _cycle_mode() -> void:
@@ -279,12 +345,41 @@ func _cycle_mode() -> void:
 	_refresh_mode_label()
 
 
+func _cycle_variant() -> void:
+	var ids := RRModes.list_ids()
+	var m_id: String = ids[_mode_idx]
+	if m_id == RRModes.MODE_LEVELS:
+		_sector_idx = (_sector_idx % RRModes.get_sector_count()) + 1
+	elif m_id == RRModes.MODE_MISSIONS:
+		var m_ids := RRModes.list_mission_ids()
+		_mission_idx = (_mission_idx + 1) % m_ids.size()
+	_refresh_mode_label()
+
+
 func _refresh_mode_label() -> void:
 	var ids := RRModes.list_ids()
-	var spec := RRModes.get_spec(ids[_mode_idx])
+	var m_id: String = ids[_mode_idx]
+	var spec := RRModes.get_spec(m_id)
 	_mode_btn.text = "Mode: %s (Tap to Switch)" % str(spec["title"])
-	if _overlay_title.text == "ROAD RUSH":
-		_overlay_body.text = str(spec["description"])
+	if m_id == RRModes.MODE_LEVELS:
+		var sec := RRModes.get_sector_spec(_sector_idx)
+		_variant_btn.visible = true
+		_variant_btn.text = "Sector: %s (Tap to Change)" % str(sec["title"])
+		if _overlay_title.text == "ROAD RUSH":
+			_overlay_body.text = "%s · Biome: %s · Weather: %s" % [
+				str(sec["title"]), str(sec["biome"]).capitalize(), str(sec["weather"])
+			]
+	elif m_id == RRModes.MODE_MISSIONS:
+		var m_ids := RRModes.list_mission_ids()
+		var mspec := RRModes.get_mission_spec(m_ids[_mission_idx % m_ids.size()])
+		_variant_btn.visible = true
+		_variant_btn.text = "%s (Tap to Switch Mission)" % str(mspec["title"])
+		if _overlay_title.text == "ROAD RUSH":
+			_overlay_body.text = str(mspec["description"])
+	else:
+		_variant_btn.visible = false
+		if _overlay_title.text == "ROAD RUSH":
+			_overlay_body.text = str(spec["description"])
 
 
 func _cycle_quality() -> void:
@@ -367,13 +462,20 @@ func update_from_snapshot(snap: Dictionary, total_credits: int) -> void:
 	_boost_bar.value = float(snap.get("boost_meter", 1.0)) * 100.0
 
 	var st: int = int(snap.get("state", RRSimulation.PlayState.READY))
+	var boss_phase := str(snap.get("boss_phase", "idle"))
+	_caution_lbl.visible = st == RRSimulation.PlayState.PLAYING and boss_phase != "idle"
+	if _caution_lbl.visible:
+		_caution_lbl.text = (
+			"! LASER LOCK — CHANGE LANES !" if boss_phase == "warn" else "!! PLASMA BEAM STRIKE !!"
+		)
 	var active := st == RRSimulation.PlayState.PLAYING
 	if active:
 		_overlay.visible = false
+		_tutorial_panel.visible = false
 		_garage_panel.visible = false
 		_settings_panel.visible = false
 		return
-	if not _garage_panel.visible and not _settings_panel.visible:
+	if not _garage_panel.visible and not _settings_panel.visible and not _tutorial_panel.visible:
 		_overlay.visible = true
 
 	if st == RRSimulation.PlayState.READY:

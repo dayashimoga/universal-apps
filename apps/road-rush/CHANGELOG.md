@@ -42,3 +42,8 @@ Append-only history for `apps/road-rush`.
 - Created `src/render/fx_director_3d.gd` (`RRFxDirector3D`) with `ImmediateMesh` curved 3D glowing neon tire/boost ribbons, peripheral speed lines (`>132 km/h`), directional near-miss gold spark bursts, shield hex-shatter bursts, crash debris bursts, pickup shimmer bursts, and safe OpenGL `_exit_tree()` cleanup.
 - Added spring-damped hero body roll & pitch and subtle horizon camera tilt (`reduced_shake`-gated) in `renderer_bridge_3d.gd`, `trigger_event`/`reset_fx` in `renderer_bridge.gd`, and `0.35x` near-miss slow-motion punch (`main.gd`).
 - Verified `gdlint` clean, `8/8` GUT suites (`25/25` tests, `266` assertions), and clean GTX 1650 Ti GPU capture (`GPU_EXIT=0`).
+
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.2
+- Expanded `src/sim/modes.gd` and `src/sim/simulation.gd` with a 5-sector `Levels` campaign (`LEVEL_SECTORS`), playable `Mission 1: Dual Control` (mirrored escort coupe connected via quantum tether collecting pickups symmetrically), `Neon Slalom` illuminated combo gates (`+250 * combo` score + combo increment), and interactive variant/sector selection + Onboarding Tutorial (`src/ui/hud_controller.gd`, `main.gd`).
+- Rendered 3D Dual Control wingman & tether beam, Neon Slalom gates flipping cyan->emerald when cleared, and Boss Escape crimson laser lock-on reticle & plasma strike beams + HUD caution alert (`renderer_bridge_3d.gd`, `hud_controller.gd`).
+- Verified `gdlint` clean, `8/8` GUT suites (`27/27` tests, `276` assertions), and GTX 1650 Ti GPU captures (`GPU_EXIT=0`).

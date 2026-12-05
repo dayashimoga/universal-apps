@@ -19,6 +19,11 @@ var _sun_light: DirectionalLight3D
 var _road_mat: ShaderMaterial
 var _horizon_sun: MeshInstance3D
 var _hazard_lanes: Array[MeshInstance3D] = []
+var _boss_beams: Array[MeshInstance3D] = []
+var _boss_lock_reticle: Node3D
+var _slalom_pool: Array[Dictionary] = []
+var _escort_rig: Dictionary = {}
+var _tether_beam: MeshInstance3D
 var _env_director: RREnvironmentDirector3D
 var _fx_director: RRFxDirector3D
 var _hero_roll: float = 0.0
@@ -68,6 +73,7 @@ func render_snapshot(snapshot: Dictionary) -> void:
 	_update_camera(snapshot)
 	_update_streetlamps(snapshot, pal)
 	_update_boss_and_hazards(snapshot, pal)
+	_update_slalom_gates(snapshot)
 	_update_pickups(snapshot)
 	_update_vehicles(snapshot, pal)
 
@@ -301,6 +307,26 @@ func _setup_highway_geometry() -> void:
 		add_child(hl)
 		_hazard_lanes.append(hl)
 
+		var beam_mesh := CylinderMesh.new()
+		beam_mesh.top_radius = 0.28
+		beam_mesh.bottom_radius = 0.72
+		beam_mesh.height = ROAD_LEN_M
+		var beam := _make_emissive_node(beam_mesh, Color("#FF2266"), 4.2)
+		beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		beam.position = Vector3(0.0, 1.4, -72.0)
+		beam.visible = false
+		add_child(beam)
+		_boss_beams.append(beam)
+
+	_boss_lock_reticle = Node3D.new()
+	_boss_lock_reticle.name = "BossLockReticle"
+	var ring := TorusMesh.new()
+	ring.inner_radius = 1.45
+	ring.outer_radius = 1.68
+	_boss_lock_reticle.add_child(_make_emissive_node(ring, Color("#FF3B30"), 3.6))
+	_boss_lock_reticle.visible = false
+	add_child(_boss_lock_reticle)
+
 
 func _setup_hero_and_pools() -> void:
 	_pickup_mesh = SphereMesh.new()
@@ -326,6 +352,18 @@ func _setup_hero_and_pools() -> void:
 	ghost_root.name = "GhostVehicleRoot"
 	ghost_root.visible = false
 	add_child(ghost_root)
+
+	_escort_rig = RRVehicleFactory3D.build_vehicle("coupe", Color("#22D3EE"))
+	var escort_root: Node3D = _escort_rig["root"]
+	escort_root.name = "EscortWingmanRoot"
+	escort_root.visible = false
+	add_child(escort_root)
+
+	var tether_mesh := BoxMesh.new()
+	tether_mesh.size = Vector3(1.0, 0.08, 0.14)
+	_tether_beam = _make_emissive_node(tether_mesh, Color("#22D3EE"), 2.6)
+	_tether_beam.visible = false
+	add_child(_tether_beam)
 
 
 func _make_emissive_node(mesh_res: Mesh, col: Color, strength: float) -> MeshInstance3D:
@@ -403,6 +441,9 @@ func _update_boss_and_hazards(snapshot: Dictionary, pal: Dictionary) -> void:
 	boss_root.visible = boss_on
 	for hl in _hazard_lanes:
 		hl.visible = false
+	for bm in _boss_beams:
+		bm.visible = false
+	_boss_lock_reticle.visible = false
 	if not boss_on:
 		return
 
@@ -415,15 +456,81 @@ func _update_boss_and_hazards(snapshot: Dictionary, pal: Dictionary) -> void:
 		return
 	var lanes: Array = snapshot.get("boss_lanes", [])
 	var haz_col: Color = pal["hazard"]
-	var alpha := 0.22 if (phase == "warn" or reduced_flash) else 0.58
+	var alpha := 0.22 if (phase == "warn" or reduced_flash) else 0.62
 	for idx in range(mini(lanes.size(), _hazard_lanes.size())):
 		var lane_idx := int(lanes[idx])
+		var lane_x := RRConfig.lane_center_m(lane_idx)
 		var hl := _hazard_lanes[idx]
 		hl.visible = true
-		hl.position = Vector3(RRConfig.lane_center_m(lane_idx), 0.04, -68.0)
+		hl.position = Vector3(lane_x, 0.04, -68.0)
 		var mat := hl.material_override as StandardMaterial3D
 		mat.albedo_color = Color(haz_col, alpha)
 		mat.emission = haz_col
+		if phase == "strike" and not reduced_flash:
+			var bm := _boss_beams[idx]
+			bm.visible = true
+			bm.position = Vector3(lane_x, 1.35, -68.0)
+			var bmat := bm.material_override as StandardMaterial3D
+			bmat.albedo_color = haz_col
+			bmat.emission = haz_col
+	if phase == "warn" and not lanes.is_empty():
+		var lock_x := RRConfig.lane_center_m(int(lanes[0]))
+		_boss_lock_reticle.visible = true
+		_boss_lock_reticle.position = Vector3(lock_x, 0.42, -8.0)
+		_boss_lock_reticle.rotation.y += 0.14
+
+
+func _acquire_slalom_gate() -> Dictionary:
+	for entry in _slalom_pool:
+		var root: Node3D = entry["root"]
+		if not root.visible:
+			return entry
+	var root := Node3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#22D3EE")
+	mat.emission_enabled = true
+	mat.emission = Color("#22D3EE")
+	mat.emission_energy_multiplier = 2.6
+	var pylon := CylinderMesh.new()
+	pylon.top_radius = 0.12
+	pylon.bottom_radius = 0.16
+	pylon.height = 3.2
+	for sx in [-1.7, 1.7]:
+		var pm := MeshInstance3D.new()
+		pm.mesh = pylon
+		pm.material_override = mat
+		pm.position = Vector3(float(sx), 1.6, 0.0)
+		root.add_child(pm)
+	var bar_mesh := BoxMesh.new()
+	bar_mesh.size = Vector3(3.6, 0.22, 0.22)
+	var bar := MeshInstance3D.new()
+	bar.mesh = bar_mesh
+	bar.material_override = mat
+	bar.position = Vector3(0.0, 3.2, 0.0)
+	root.add_child(bar)
+	add_child(root)
+	var gate := {"root": root, "mat": mat}
+	_slalom_pool.append(gate)
+	return gate
+
+
+func _update_slalom_gates(snapshot: Dictionary) -> void:
+	for g in _slalom_pool:
+		(g["root"] as Node3D).visible = false
+	var gates: Array = snapshot.get("slalom_gates", [])
+	for g_data in gates:
+		var z_m := float(g_data.get("z_m", 0.0))
+		if z_m < -10.0 or z_m > RRConfig.SPAWN_AHEAD_M:
+			continue
+		var rig := _acquire_slalom_gate()
+		var root: Node3D = rig["root"]
+		root.visible = true
+		root.position = Vector3(float(g_data.get("x_m", 0.0)), 0.0, -z_m)
+		var passed := bool(g_data.get("passed", false))
+		var col := RRConfig.COL_EMERALD if passed else RRConfig.COL_CYAN
+		var gmat: StandardMaterial3D = rig["mat"]
+		gmat.albedo_color = col
+		gmat.emission = col
 
 
 func _update_pickups(snapshot: Dictionary) -> void:
@@ -525,6 +632,18 @@ func _update_vehicles(snapshot: Dictionary, pal: Dictionary) -> void:
 	_shield_ring.visible = false
 	if not player.is_empty():
 		var px := float(player.get("x_m", 0.0))
+		var escort_data: Dictionary = snapshot.get("escort", {})
+		var escort_root: Node3D = _escort_rig["root"]
+		escort_root.visible = not escort_data.is_empty()
+		_tether_beam.visible = not escort_data.is_empty() and high_fx
+		if escort_root.visible:
+			var ex := float(escort_data.get("x_m", -px))
+			var ez := float(escort_data.get("z_m", 1.6))
+			escort_root.position = Vector3(ex, 0.0, -ez)
+			escort_root.rotation = Vector3(0.0, -float(escort_data.get("heading_rad", 0.0)), 0.0)
+			_apply_rig_fx(_escort_rig, scroll, 1.0, high_fx)
+			_tether_beam.position = Vector3((px + ex) * 0.5, 0.45, -ez * 0.5)
+			_tether_beam.scale = Vector3(maxf(0.4, absf(px - ex)), 1.0, 1.0)
 		var heading := float(player.get("heading_rad", 0.0))
 		var speed_kmh := float(snapshot.get("speed_kmh", 100.0))
 		var target_roll := clampf(-heading * 0.42, -0.14, 0.14)

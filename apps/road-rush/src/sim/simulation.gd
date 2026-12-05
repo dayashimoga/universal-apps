@@ -34,6 +34,15 @@ var boss_phase: String = "idle"
 var boss_timer_s: float = 4.0
 var boss_lanes: Array[int] = []
 
+var sector_index: int = 1
+var sector_title: String = "Endless Highway"
+var forced_biome: String = ""
+var mission_variant: String = "boss_escape"
+var dual_control_active: bool = false
+var slalom_enabled: bool = false
+var escort: RRVehicleState = null
+var slalom_gates: Array[Dictionary] = []
+
 var pending_events: Array[String] = []
 var replay_recorder: RRReplay = null
 var ghost_trace: Array[Dictionary] = []
@@ -43,6 +52,7 @@ var _stats: Dictionary = {}
 var _accumulator_s: float = 0.0
 var _combo_timer_s: float = 0.0
 var _pickup_dist_m: float = 28.0
+var _gate_dist_m: float = 42.0
 
 
 func _init(initial_seed: int = 1337) -> void:
@@ -52,7 +62,8 @@ func _init(initial_seed: int = 1337) -> void:
 func reset(
 	initial_seed: int = 1337,
 	selected_mode: String = "endless",
-	effective_stats: Dictionary = {}
+	effective_stats: Dictionary = {},
+	variant_param: Variant = null,
 ) -> void:
 	state = PlayState.READY
 	mode_id = selected_mode
@@ -61,6 +72,32 @@ func reset(
 	target_distance_m = float(spec.get("target_distance_m", 0.0))
 	time_remaining_s = float(spec.get("time_limit_s", 0.0))
 	boss_enabled = bool(spec.get("boss_enabled", false))
+	forced_biome = ""
+	sector_title = str(spec.get("title", "Endless Highway"))
+	dual_control_active = false
+	slalom_enabled = false
+
+	if mode_id == RRModes.MODE_LEVELS:
+		var req_sector := int(variant_param) if variant_param != null else sector_index
+		sector_index = clampi(req_sector, 1, RRModes.get_sector_count())
+		var sec := RRModes.get_sector_spec(sector_index)
+		sector_title = str(sec["title"])
+		forced_biome = str(sec["biome"])
+		weather = str(sec["weather"])
+		target_distance_m = float(sec["target_distance_m"])
+		boss_enabled = bool(sec["boss_enabled"])
+		slalom_enabled = bool(sec["slalom_enabled"])
+	elif mode_id == RRModes.MODE_MISSIONS:
+		var m_id := str(variant_param) if variant_param != null else mission_variant
+		mission_variant = m_id if RRModes.MISSION_CATALOG.has(m_id) else "boss_escape"
+		var mspec := RRModes.get_mission_spec(mission_variant)
+		sector_title = str(mspec["title"])
+		forced_biome = str(mspec["biome"])
+		weather = str(mspec["weather"])
+		target_distance_m = float(mspec["target_distance_m"])
+		boss_enabled = bool(mspec["boss_enabled"])
+		dual_control_active = bool(mspec["dual_control"])
+		slalom_enabled = bool(mspec["slalom_enabled"])
 
 	_stats = effective_stats if not effective_stats.is_empty() else {
 		"color": "#FF3B30",
@@ -76,8 +113,17 @@ func reset(
 	traffic_gen.reset(1)
 	player = RRVehicleState.create(0, "hero", 1, 0.0, RRConfig.BASE_CRUISE_SPEED_MPS)
 	player.color_hex = str(_stats.get("color", "#FF3B30"))
+	escort = (
+		RRVehicleState.create(99, "coupe", 2, 1.5, RRConfig.BASE_CRUISE_SPEED_MPS)
+		if dual_control_active
+		else null
+	)
+	if escort != null:
+		escort.x_m = -player.x_m
+		escort.color_hex = "#22D3EE"
 	traffic.clear()
 	pickups.clear()
+	slalom_gates.clear()
 	pending_events.clear()
 
 	distance_m = 0.0
@@ -100,15 +146,17 @@ func reset(
 	_accumulator_s = 0.0
 	_combo_timer_s = 0.0
 	_pickup_dist_m = 26.0
+	_gate_dist_m = 42.0
 
 
 func start_run(
 	run_seed: int = 1337,
 	selected_mode: String = "endless",
 	effective_stats: Dictionary = {},
-	record_replay: bool = true
+	record_replay: bool = true,
+	variant_param: Variant = null,
 ) -> void:
-	reset(run_seed, selected_mode, effective_stats)
+	reset(run_seed, selected_mode, effective_stats, variant_param)
 	state = PlayState.PLAYING
 	if record_replay:
 		replay_recorder = RRReplay.new()
@@ -169,6 +217,9 @@ func _step_fixed(dt: float, input_dict: Dictionary) -> void:
 	var prev_px := player.x_m
 	var prev_pz := player.z_m
 	player.step_lateral(steer, float(_stats.get("handling", 1.0)), dt)
+	if escort != null:
+		escort.step_lateral(-steer, float(_stats.get("handling", 1.0)), dt)
+		escort.z_m = 1.6
 
 	var dz := speed_mps * dt
 	distance_m += dz
@@ -180,6 +231,7 @@ func _step_fixed(dt: float, input_dict: Dictionary) -> void:
 	if not _step_traffic_and_hits(dt, prev_px, prev_pz):
 		return
 	_step_pickups(dt, dz)
+	_step_slalom_gates(dz)
 	_step_boss(dt)
 
 	for i in range(traffic.size() - 1, -1, -1):
@@ -252,14 +304,14 @@ func _step_pickups(dt: float, dz: float) -> void:
 			p["x_m"] = float(p["x_m"]) + (dx / dist) * 14.0 * dt
 			p["z_m"] = float(p["z_m"]) + (d_z / dist) * 14.0 * dt
 		if absf(player.x_m - float(p["x_m"])) < 1.35 and absf(player.z_m - float(p["z_m"])) < 2.2:
-			if str(p["kind"]) == "coin":
-				run_credits += 25
-				score += 50 * combo
-			else:
-				boost_meter = minf(1.0, boost_meter + 0.30)
-			if score > best_score:
-				best_score = score
-			pending_events.append("pickup")
+			_collect_pickup(p)
+			pickups.remove_at(i)
+		elif (
+			escort != null
+			and absf(escort.x_m - float(p["x_m"])) < 1.45
+			and absf(escort.z_m - float(p["z_m"])) < 2.4
+		):
+			_collect_pickup(p)
 			pickups.remove_at(i)
 		elif float(p["z_m"]) < RRConfig.DESPAWN_BEHIND_M:
 			pickups.remove_at(i)
@@ -277,6 +329,57 @@ func _step_pickups(dt: float, dz: float) -> void:
 			"kind": "coin" if rng.next_float() < 0.78 else "boost",
 			"x_m": RRConfig.lane_center_m(lane),
 			"z_m": RRConfig.SPAWN_AHEAD_M,
+		})
+
+
+func _collect_pickup(p: Dictionary) -> void:
+	if str(p["kind"]) == "coin":
+		run_credits += 25
+		score += 50 * combo
+	else:
+		boost_meter = minf(1.0, boost_meter + 0.30)
+	if score > best_score:
+		best_score = score
+	pending_events.append("pickup")
+
+
+func _step_slalom_gates(dz: float) -> void:
+	if not slalom_enabled:
+		return
+	for i in range(slalom_gates.size() - 1, -1, -1):
+		var g: Dictionary = slalom_gates[i]
+		g["z_m"] = float(g["z_m"]) - dz
+		if not bool(g["passed"]) and absf(float(g["z_m"]) - player.z_m) < 2.2:
+			if absf(player.x_m - float(g["x_m"])) <= float(g["width_m"]) * 0.52:
+				g["passed"] = true
+				combo = mini(10, combo + 1)
+				_combo_timer_s = 3.8
+				score += 250 * combo
+				run_credits += 15
+				if score > best_score:
+					best_score = score
+				pending_events.append("pickup")
+		if float(g["z_m"]) < RRConfig.DESPAWN_BEHIND_M:
+			slalom_gates.remove_at(i)
+
+	_gate_dist_m -= dz
+	if _gate_dist_m <= 0.0:
+		_gate_dist_m = 62.0
+		var open := RRFairTrafficGen.compute_passable_lanes(
+			traffic,
+			RRConfig.SPAWN_AHEAD_M - 10.0,
+			RRConfig.SPAWN_AHEAD_M + 10.0
+		)
+		var lane := (
+			open[rng.pick_index(open.size())]
+			if not open.is_empty()
+			else rng.pick_index(RRConfig.LANE_COUNT)
+		)
+		slalom_gates.append({
+			"x_m": RRConfig.lane_center_m(lane),
+			"z_m": RRConfig.SPAWN_AHEAD_M,
+			"width_m": 3.4,
+			"passed": false,
 		})
 
 
@@ -313,6 +416,8 @@ func _check_mode_goals(dt: float) -> void:
 	elif target_distance_m > 0.0 and distance_m >= target_distance_m:
 		state = PlayState.COMPLETED
 		run_credits += 250
+		if mode_id == RRModes.MODE_LEVELS and sector_index < RRModes.get_sector_count():
+			sector_index += 1
 		pending_events.append("victory")
 
 
@@ -332,6 +437,12 @@ func to_snapshot() -> Dictionary:
 		"state": state,
 		"mode_id": mode_id,
 		"weather": weather,
+		"biome": forced_biome,
+		"sector_index": sector_index,
+		"sector_title": sector_title,
+		"mission_variant": mission_variant,
+		"dual_control_active": dual_control_active,
+		"slalom_enabled": slalom_enabled,
 		"distance_m": distance_m,
 		"target_distance_m": target_distance_m,
 		"time_remaining_s": time_remaining_s,
@@ -351,7 +462,9 @@ func to_snapshot() -> Dictionary:
 		"boss_phase": boss_phase,
 		"boss_lanes": boss_lanes.duplicate(),
 		"player": player.to_dict(),
+		"escort": escort.to_dict() if escort != null else {},
 		"traffic": obs_list,
 		"pickups": pickups.duplicate(true),
+		"slalom_gates": slalom_gates.duplicate(true),
 		"ghost": ghost_data,
 	}
