@@ -18,22 +18,16 @@ var _camera: Camera3D
 var _sun_light: DirectionalLight3D
 var _road_mat: ShaderMaterial
 var _horizon_sun: MeshInstance3D
-var _boss_hull: MeshInstance3D
 var _hazard_lanes: Array[MeshInstance3D] = []
 
 var _lamps: Array[Dictionary] = []
-var _vehicle_pool: Array[MeshInstance3D] = []
+var _traffic_pools: Dictionary = {}
 var _pickup_pool: Array[MeshInstance3D] = []
-var _hero_root: Node3D
-var _hero_node: MeshInstance3D
-var _hero_cabin: MeshInstance3D
-var _hero_tail_l: MeshInstance3D
-var _hero_tail_r: MeshInstance3D
+var _hero_rig: Dictionary = {}
+var _boss_rig: Dictionary = {}
+var _ghost_rig: Dictionary = {}
 var _shield_ring: MeshInstance3D
-var _ghost_node: MeshInstance3D
 
-var _vehicle_box: BoxMesh
-var _cabin_box: BoxMesh
 var _pickup_mesh: SphereMesh
 var _shake_phase: float = 0.0
 
@@ -260,22 +254,13 @@ func _setup_highway_geometry() -> void:
 	_horizon_sun.position = Vector3(0.0, 11.0, -195.0)
 	add_child(_horizon_sun)
 
-	# Boss Juggernaut horizon hull + hazard lane ribbons.
-	var boss_mesh := BoxMesh.new()
-	boss_mesh.size = Vector3(11.5, 2.8, 5.2)
-	var boss_mat := StandardMaterial3D.new()
-	boss_mat.albedo_color = Color("#2E1065")
-	boss_mat.metallic = 0.75
-	boss_mat.roughness = 0.28
-	boss_mat.emission_enabled = true
-	boss_mat.emission = Color("#E11D8F")
-	boss_mat.emission_energy_multiplier = 1.4
-	_boss_hull = MeshInstance3D.new()
-	_boss_hull.mesh = boss_mesh
-	_boss_hull.material_override = boss_mat
-	_boss_hull.position = Vector3(0.0, 3.6, -(RRConfig.SPAWN_AHEAD_M * 0.96))
-	_boss_hull.visible = false
-	add_child(_boss_hull)
+	# Boss Juggernaut multi-part armored gunship + hazard lane ribbons.
+	_boss_rig = RRVehicleFactory3D.build_vehicle("boss", Color("#6B21A8"))
+	var boss_root: Node3D = _boss_rig["root"]
+	boss_root.name = "BossJuggernaut"
+	boss_root.position = Vector3(0.0, 3.85, -(RRConfig.SPAWN_AHEAD_M * 0.96))
+	boss_root.visible = false
+	add_child(boss_root)
 
 	var h_mesh := PlaneMesh.new()
 	h_mesh.size = Vector2(RRConfig.LANE_WIDTH_M * 0.78, ROAD_LEN_M)
@@ -296,37 +281,14 @@ func _setup_highway_geometry() -> void:
 
 
 func _setup_hero_and_pools() -> void:
-	_vehicle_box = BoxMesh.new()
-	_vehicle_box.size = Vector3(1.0, 1.0, 1.0)
-	_cabin_box = BoxMesh.new()
-	_cabin_box.size = Vector3(1.0, 1.0, 1.0)
 	_pickup_mesh = SphereMesh.new()
 	_pickup_mesh.radius = 0.55
 	_pickup_mesh.height = 1.1
 
-	_hero_root = Node3D.new()
-	_hero_root.name = "HeroVehicleRoot"
-	add_child(_hero_root)
-
-	_hero_node = _make_box_node(Color("#FF3B30"), 0.72, 0.18, 0.5)
-	_hero_node.position = Vector3(0.0, 0.44, 0.0)
-	_hero_root.add_child(_hero_node)
-
-	_hero_cabin = _make_box_node(Color("#0F172A"), 0.15, 0.08, 0.2)
-	_hero_cabin.position = Vector3(0.0, 0.92, -0.15)
-	_hero_cabin.scale = Vector3(1.26, 0.46, 1.95)
-	_hero_root.add_child(_hero_cabin)
-
-	var tail_mesh := BoxMesh.new()
-	tail_mesh.size = Vector3(0.42, 0.12, 0.08)
-	for idx in range(2):
-		var tm := _make_emissive_node(tail_mesh, Color("#FF2A4B"), 3.2)
-		tm.position = Vector3(-0.56 if idx == 0 else 0.56, 0.56, 2.06)
-		_hero_root.add_child(tm)
-		if idx == 0:
-			_hero_tail_l = tm
-		else:
-			_hero_tail_r = tm
+	_hero_rig = RRVehicleFactory3D.build_vehicle("hero", RRConfig.COL_HERO)
+	var hero_root: Node3D = _hero_rig["root"]
+	hero_root.name = "HeroVehicleRoot"
+	add_child(hero_root)
 
 	var torus := TorusMesh.new()
 	torus.inner_radius = 2.05
@@ -335,30 +297,13 @@ func _setup_hero_and_pools() -> void:
 	_shield_ring.visible = false
 	add_child(_shield_ring)
 
-	_ghost_node = _make_box_node(Color(0.13, 0.83, 0.93, 0.35), 0.2, 0.3, 1.1)
-	var ghost_mat := _ghost_node.material_override as StandardMaterial3D
-	ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ghost_node.visible = false
-	add_child(_ghost_node)
-
-
-func _make_box_node(
-	col: Color,
-	metallic: float,
-	roughness: float,
-	emission_strength: float,
-) -> MeshInstance3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.metallic = metallic
-	mat.roughness = roughness
-	mat.emission_enabled = emission_strength > 0.0
-	mat.emission = col
-	mat.emission_energy_multiplier = emission_strength
-	var mi := MeshInstance3D.new()
-	mi.mesh = _vehicle_box
-	mi.material_override = mat
-	return mi
+	_ghost_rig = RRVehicleFactory3D.build_vehicle("hero", Color(0.13, 0.83, 0.93, 0.35))
+	var ghost_paint: StandardMaterial3D = _ghost_rig["paint_mat"]
+	ghost_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var ghost_root: Node3D = _ghost_rig["root"]
+	ghost_root.name = "GhostVehicleRoot"
+	ghost_root.visible = false
+	add_child(ghost_root)
 
 
 func _make_emissive_node(mesh_res: Mesh, col: Color, strength: float) -> MeshInstance3D:
@@ -429,11 +374,16 @@ func _update_streetlamps(snapshot: Dictionary, pal: Dictionary) -> void:
 
 func _update_boss_and_hazards(snapshot: Dictionary, pal: Dictionary) -> void:
 	var boss_on := bool(snapshot.get("boss_enabled", false))
-	_boss_hull.visible = boss_on
+	var boss_root: Node3D = _boss_rig["root"]
+	boss_root.visible = boss_on
 	for hl in _hazard_lanes:
 		hl.visible = false
 	if not boss_on:
 		return
+
+	var rotors: Array[Node3D] = _boss_rig["rotors"]
+	for rot_node in rotors:
+		rot_node.rotation.y += 0.28
 
 	var phase := str(snapshot.get("boss_phase", "idle"))
 	if phase == "idle":
@@ -476,61 +426,90 @@ func _update_pickups(snapshot: Dictionary) -> void:
 		mat.emission = col
 
 
+func _acquire_traffic_rig(archetype: String, color: Color) -> Dictionary:
+	var key := archetype if archetype != "" else "sedan"
+	if not _traffic_pools.has(key):
+		_traffic_pools[key] = []
+	var bucket: Array = _traffic_pools[key]
+	for entry in bucket:
+		var root: Node3D = entry["root"]
+		if not root.visible:
+			var pmat: StandardMaterial3D = entry["paint_mat"]
+			pmat.albedo_color = color
+			return entry
+	var fresh := RRVehicleFactory3D.build_vehicle(key, color)
+	add_child(fresh["root"])
+	bucket.append(fresh)
+	return fresh
+
+
+func _apply_rig_fx(rig: Dictionary, scroll_m: float, wheel_scale: float, high_fx: bool) -> void:
+	var wheels: Array[Node3D] = rig["wheels"]
+	var spin := -(scroll_m * wheel_scale) / RRVehicleFactory3D.WHEEL_RADIUS_CAR
+	for w in wheels:
+		w.rotation.x = spin
+	var cones: Array[MeshInstance3D] = rig["head_cones"]
+	for c in cones:
+		c.visible = high_fx
+	var spot: SpotLight3D = rig.get("spotlight", null)
+	if spot != null:
+		spot.visible = graphics_quality == "high"
+	var uglow: MeshInstance3D = rig.get("underglow", null)
+	if uglow != null:
+		uglow.visible = high_fx
+
+
 func _update_vehicles(snapshot: Dictionary, pal: Dictionary) -> void:
-	for mi in _vehicle_pool:
-		mi.visible = false
+	for key in _traffic_pools.keys():
+		var bucket: Array = _traffic_pools[key]
+		for entry in bucket:
+			var node: Node3D = entry["root"]
+			node.visible = false
+
+	var scroll := float(snapshot.get("road_scroll_m", 0.0))
+	var high_fx := graphics_quality != "low"
 
 	var ghost: Dictionary = snapshot.get("ghost", {})
-	_ghost_node.visible = false
+	var ghost_root: Node3D = _ghost_rig["root"]
+	ghost_root.visible = false
 	if not ghost.is_empty():
 		var gz := float(ghost.get("z_m", 0.0))
 		if gz > -12.0 and gz < RRConfig.SPAWN_AHEAD_M:
-			_ghost_node.visible = true
-			_ghost_node.position = Vector3(float(ghost.get("x_m", 0.0)), 0.55, -gz)
-			_ghost_node.scale = Vector3(1.85, 0.85, 4.2)
-			_ghost_node.rotation = Vector3(0.0, -float(ghost.get("heading_rad", 0.0)), 0.0)
+			ghost_root.visible = true
+			ghost_root.position = Vector3(float(ghost.get("x_m", 0.0)), 0.0, -gz)
+			ghost_root.rotation = Vector3(0.0, -float(ghost.get("heading_rad", 0.0)), 0.0)
+			_apply_rig_fx(_ghost_rig, scroll, 1.0, false)
 
 	var traffic: Array = snapshot.get("traffic", [])
-	var used := 0
 	for obs in traffic:
 		var z_m := float(obs.get("z_m", 0.0))
 		if z_m > RRConfig.SPAWN_AHEAD_M or z_m < -14.0:
 			continue
-		if used >= _vehicle_pool.size():
-			var box_node := _make_box_node(Color.WHITE, 0.65, 0.24, 0.35)
-			add_child(box_node)
-			_vehicle_pool.append(box_node)
-		var mi := _vehicle_pool[used]
-		used += 1
-		var w_m := float(obs.get("width_m", 1.85))
-		var l_m := float(obs.get("length_m", 4.2))
-		var h_m := 2.4 if l_m > 7.0 else (1.15 if w_m < 1.2 else 1.28)
+		var kind := str(obs.get("archetype", "sedan"))
 		var col := Color(str(obs.get("color", "#F8FAFC")))
-		mi.visible = true
-		mi.position = Vector3(float(obs.get("x_m", 0.0)), h_m * 0.5, -z_m)
-		mi.scale = Vector3(w_m, h_m, l_m)
-		mi.rotation = Vector3(0.0, -float(obs.get("heading_rad", 0.0)), 0.0)
-		var mat := mi.material_override as StandardMaterial3D
-		mat.albedo_color = col
-		mat.emission = col
+		var rig := _acquire_traffic_rig(kind, col)
+		var root: Node3D = rig["root"]
+		root.visible = true
+		root.position = Vector3(float(obs.get("x_m", 0.0)), 0.0, -z_m)
+		root.rotation = Vector3(0.0, -float(obs.get("heading_rad", 0.0)), 0.0)
+		_apply_rig_fx(rig, scroll, 0.55, high_fx)
 
 	var player: Dictionary = snapshot.get("player", {})
-	_hero_root.visible = not player.is_empty()
+	var hero_root: Node3D = _hero_rig["root"]
+	hero_root.visible = not player.is_empty()
 	_shield_ring.visible = false
 	if not player.is_empty():
 		var px := float(player.get("x_m", 0.0))
-		var hw := float(player.get("width_m", 1.85))
-		var hl := float(player.get("length_m", 4.2))
 		var hero_hex := str(player.get("color", "#FF3B30"))
 		var hcol: Color = pal["hero"] if colorblind_palette != "default" else Color(hero_hex)
-		_hero_root.position = Vector3(px, 0.0, 0.0)
-		_hero_root.rotation = Vector3(0.0, -float(player.get("heading_rad", 0.0)), 0.0)
-		_hero_node.scale = Vector3(hw, 0.68, hl)
-		var hmat := _hero_node.material_override as StandardMaterial3D
-		hmat.albedo_color = hcol
-		hmat.emission = hcol
-		_hero_tail_l.visible = graphics_quality != "low"
-		_hero_tail_r.visible = graphics_quality != "low"
+		hero_root.position = Vector3(px, 0.0, 0.0)
+		hero_root.rotation = Vector3(0.0, -float(player.get("heading_rad", 0.0)), 0.0)
+		var pmat: StandardMaterial3D = _hero_rig["paint_mat"]
+		pmat.albedo_color = hcol
+		var bmat: StandardMaterial3D = _hero_rig["brake_mat"]
+		var speed_kmh := float(snapshot.get("speed_kmh", 100.0))
+		bmat.emission_energy_multiplier = 4.5 if speed_kmh < 90.0 else 2.2
+		_apply_rig_fx(_hero_rig, scroll, 1.0, high_fx)
 
 		if int(snapshot.get("shield_charges", 0)) > 0:
 			_shield_ring.visible = true

@@ -27,3 +27,8 @@ Append-only history for `apps/road-rush`.
 - Built Godot 4 `Node3D` PBR wet-asphalt/bloom renderer (`src/render/renderer_bridge_3d.gd`, `src/render/shaders/wet_asphalt.gdshader`) behind `RRRendererBridge` (`src/render/renderer_bridge.gd`) while leaving `src/sim/` untouched.
 - Added `WorldEnvironment` (ACES Filmic tonemapping, HDR Glow/Bloom, Exponential Fog, `ProceduralSkyMaterial`), speed-responsive `ChaseCamera3D`, procedural wet-asphalt puddle & glowing lane shader, raised concrete curbs, brushed metallic guardrails, glowing streetlamps with `OmniLight3D` fixtures, and horizon solar disc.
 - Verified `8/8` GUT suites (`22/22` tests, `226` assertions including `test_renderer_3d.gd`), `gdlint` clean, and GTX 1650 Ti GPU captures (`OpenGL API 3.3.0`).
+
+### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.2
+- Built procedural multi-part 3D vehicle assemblies (`src/render/vehicle_factory_3d.gd`, `RRVehicleFactory3D`) for all 7 archetypes: aerodynamic `hero` supercar (front splitter, sloped hood, fastback dark glass cockpit, GT rear wing, neon underglow, `SpotLight3D` beam), `coupe`, `sedan`, `truck` (cab + articulated box trailer + exhaust stacks), `bus` (wrap windows + roof HVAC pods), `moto` (fairing + forks + inline wheels), and armored `boss` Juggernaut gunship with spinning VTOL rotors.
+- Wired archetype-pooled 3D vehicles, wheel-spin rotation, additive headlight cones, dynamic brake-light glow, and quality toggles in `renderer_bridge_3d.gd`.
+- Verified `gdlint` clean, `8/8` GUT suites (`23/23` tests, `246` assertions via `test_renderer_3d.gd`), and GTX 1650 Ti GPU vehicle lineup & Boss captures (`GPU_EXIT=0`).

@@ -84,3 +84,57 @@ func test_render_snapshot_drives_camera_shader_traffic_and_a11y() -> void:
 	bridge.render_snapshot(snap)
 	assert_false(env_node.environment.glow_enabled, "Low quality disables glow cleanly")
 	bridge.free()
+
+
+func test_vehicle_factory_3d_builds_all_seven_archetypes_and_spins_wheels() -> void:
+	var expected_wheels := {
+		"hero": 4,
+		"coupe": 4,
+		"sedan": 4,
+		"truck": 6,
+		"bus": 4,
+		"moto": 2,
+		"boss": 0,
+	}
+	for kind in expected_wheels.keys():
+		var rig := RRVehicleFactory3D.build_vehicle(kind, Color("#22D3EE"))
+		var root: Node3D = rig["root"]
+		assert_true(root != null, "Vehicle root exists for %s" % kind)
+		var wheels: Array = rig["wheels"]
+		assert_eq(wheels.size(), int(expected_wheels[kind]), "Wheel count matches %s" % kind)
+		if kind == "hero":
+			assert_true(rig["spotlight"] != null, "Hero has SpotLight3D headlights")
+			assert_true(rig["underglow"] != null, "Hero has neon underglow")
+			var cones: Array = rig["head_cones"]
+			assert_eq(cones.size(), 2, "Hero has twin headlight cones")
+		if kind == "boss":
+			var rotors: Array = rig["rotors"]
+			assert_eq(rotors.size(), 2, "Boss Juggernaut has twin VTOL rotors")
+		root.free()
+
+	var bridge := RRRendererBridge.new()
+	var r3d := bridge.get_renderer_3d()
+	var snap := {
+		"weather": "clear",
+		"road_scroll_m": 12.0,
+		"speed_kmh": 85,
+		"boss_enabled": true,
+		"boss_phase": "idle",
+		"player": {"archetype": "hero", "x_m": 0.0, "color": "#FF3B30", "heading_rad": 0.0},
+		"traffic": [
+			{"archetype": "truck", "x_m": -4.8, "z_m": 22.0, "color": "#A855F7"},
+			{"archetype": "moto", "x_m": 1.6, "z_m": 16.0, "color": "#22D3EE"},
+			{"archetype": "bus", "x_m": 4.8, "z_m": 38.0, "color": "#FACC15"},
+		],
+		"pickups": [],
+		"ghost": {},
+	}
+	bridge.render_snapshot(snap)
+	var hero_wheel: Node3D = r3d.get_node("HeroVehicleRoot").get_child(0)
+	assert_true(hero_wheel != null, "Hero assembly populated")
+	var rot_a: float = r3d._hero_rig["wheels"][0].rotation.x
+	snap["road_scroll_m"] = 20.0
+	bridge.render_snapshot(snap)
+	var rot_b: float = r3d._hero_rig["wheels"][0].rotation.x
+	assert_ne(rot_a, rot_b, "Wheels rotate smoothly as road scrolls")
+	bridge.free()
