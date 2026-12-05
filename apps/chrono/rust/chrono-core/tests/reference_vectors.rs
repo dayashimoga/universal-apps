@@ -186,6 +186,60 @@ fn reference_iana_dst_calendar_vs_elapsed_separation() {
     let multi = convert_epoch_across_zones(early.utc_epoch_seconds, &["UTC".into(), "Asia/Tokyo".into()]).unwrap();
     assert_eq!(multi[0].utc_offset_seconds, 0);
     assert_eq!(multi[1].utc_offset_seconds, 32400);
+
+    // Extra tz.rs branch & error coverage (jiff parity)
+    let gap_back = resolve_local_datetime(
+        "America/New_York",
+        CivilDate::new(2024, 3, 10),
+        2,
+        30,
+        0,
+        DstGapPolicy::ShiftBackward,
+        DstFoldPolicy::Earlier,
+    )
+    .unwrap();
+    assert_eq!(gap_back.status, "gap_shifted");
+    assert_eq!(gap_back.utc_offset_seconds, -18000);
+    assert!(resolve_local_datetime(
+        "America/New_York",
+        CivilDate::new(2024, 11, 3),
+        1,
+        30,
+        0,
+        DstGapPolicy::ShiftForward,
+        DstFoldPolicy::StrictError,
+    )
+    .is_err());
+    assert!(resolve_local_datetime(
+        "Mars/Olympus_Mons",
+        CivilDate::new(2024, 1, 1),
+        12,
+        0,
+        0,
+        DstGapPolicy::ShiftForward,
+        DstFoldPolicy::Earlier,
+    )
+    .is_err());
+    assert!(resolve_local_datetime(
+        "UTC",
+        CivilDate::new(2024, 13, 1),
+        12,
+        0,
+        0,
+        DstGapPolicy::ShiftForward,
+        DstFoldPolicy::Earlier,
+    )
+    .is_err());
+    assert!(resolve_local_datetime(
+        "UTC",
+        CivilDate::new(2024, 1, 1),
+        25,
+        0,
+        0,
+        DstGapPolicy::ShiftForward,
+        DstFoldPolicy::Earlier,
+    )
+    .is_err());
 }
 
 #[test]
@@ -389,6 +443,16 @@ fn reference_rrule_all_frequencies_workday_edges_and_dispatcher_ops() {
     assert!(dispatch_json_command("not-json").contains(r#""ok":false"#));
     assert!(dispatch_json_command(r#"{"op":"unknown_op"}"#).contains(r#""ok":false"#));
     assert!(dispatch_json_command(r#"{"op":"calendar_add","params":{"date":"bad"}}"#).contains(r#""ok":false"#));
+    assert!(dispatch_json_command(r#"{"op":"calendar_add","params":{"date":"bad-01-01"}}"#).contains(r#""ok":false"#));
+    assert!(dispatch_json_command(r#"{"op":"calendar_add","params":{"date":"2026-bad-01"}}"#).contains(r#""ok":false"#));
+    assert!(dispatch_json_command(r#"{"op":"calendar_add","params":{"date":"2026-01-bad"}}"#).contains(r#""ok":false"#));
+    assert!(dispatch_json_command(r#"{"op":"calendar_add","params":{}}"#).contains(r#""ok":false"#));
+    assert!(dispatch_json_command(r#"{"op":"store_list","params":{}}"#).contains(r#""ok":false"#));
+    assert!(dispatch_json_command(r#"{"op":"store_delete","params":{"db_path":"x"}}"#).contains(r#""ok":false"#));
+    assert!(dispatch_json_command(
+        r#"{"op":"store_upsert","params":{"db_path":"","record":{"id":"mem1","title":"Mem","kind":"task","start_date":{"year":2026,"month":12,"day":5},"end_date":null,"tzid":null,"rrule":null,"exdates":[],"completed":true,"notes":""}}}"#
+    )
+    .contains(r#""ok":true"#));
 
     // Arithmetic / Pattern error edges
     assert!(diff_calendar_dates(CivilDate::new(2026, 13, 1), CivilDate::new(2026, 1, 1), false).is_err());

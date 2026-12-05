@@ -145,20 +145,36 @@ jobs:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
           include-templates: true
+      - name: Setup Java 17 for Android
+        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Configure Android debug keystore & SDK for Godot export
         if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'android'
         shell: bash
         run: |
           mkdir -p "$HOME/.config/godot" /tmp/android-keys
           keytool -genkeypair -keystore /tmp/android-keys/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000 -noprompt
-          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
-          [gd_resource type="EditorSettings" format=3]
-          [resource]
-          export/android/android_sdk_path = "${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          export/android/debug_keystore = "/tmp/android-keys/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          EOF
+          python3 - <<'PY'
+          import os, pathlib
+          cfg = pathlib.Path.home() / ".config" / "godot"
+          cfg.mkdir(parents=True, exist_ok=True)
+          sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
+          jdk = os.environ["JAVA_HOME"]
+          content = (
+              '[gd_resource type="EditorSettings" format=3]\n\n'
+              '[resource]\n'
+              f'export/android/android_sdk_path = "{sdk}"\n'
+              f'export/android/java_sdk_path = "{jdk}"\n'
+              'export/android/debug_keystore = "/tmp/android-keys/debug.keystore"\n'
+              'export/android/debug_keystore_user = "androiddebugkey"\n'
+              'export/android/debug_keystore_pass = "android"\n'
+          )
+          (cfg / "editor_settings-4.3.tres").write_text(content, encoding="utf-8")
+          (cfg / "editor_settings-4.tres").write_text(content, encoding="utf-8")
+          PY
       - name: Export ${{ matrix.platform }}
         if: steps.filter.outputs.enabled == 'true'
         shell: bash
@@ -172,10 +188,17 @@ jobs:
             FLAG="--export-release"
             SIGN_STATUS="unsigned"
           fi
-          if [ "${{ matrix.platform }}" = "ios" ]; then SIGN_STATUS="unsigned"; fi
-          echo "SIGN_STATUS=$SIGN_STATUS" >> "$GITHUB_ENV"
           godot --headless --path apps/road-rush --import
-          godot --headless --path apps/road-rush "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/${{ matrix.out_file }}" 2>&1 | tee "$ART_DIR/build.log"
+          if [ "${{ matrix.platform }}" = "ios" ] && [ -z "${{ secrets.APPLE_TEAM_ID }}" ]; then
+            SIGN_STATUS="unsigned-pck"
+            godot --headless --path apps/road-rush --export-pack "iOS" "../../$ART_DIR/road-rush-ios.pck" 2>&1 | tee "$ART_DIR/build.log"
+          else
+            if [ "${{ matrix.platform }}" = "ios" ]; then
+              SIGN_STATUS="unsigned"
+            fi
+            godot --headless --path apps/road-rush "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/${{ matrix.out_file }}" 2>&1 | tee "$ART_DIR/build.log"
+          fi
+          echo "SIGN_STATUS=$SIGN_STATUS" >> "$GITHUB_ENV"
       - name: Emit manifest and SHA256 checksums
         if: steps.filter.outputs.enabled == 'true'
         uses: ./.github/actions/emit-artifact-metadata
