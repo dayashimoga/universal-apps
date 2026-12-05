@@ -7,6 +7,7 @@
   import { WebviewBridge } from "./lib/bridge";
   import { buildFileTree } from "./lib/fileTree";
   import { type RawGraphEdge, type RawGraphNode } from "./lib/graphLayout";
+  import { matchOverlayNodes } from "./lib/graphOverlay";
   import { tokenizeCodeLine } from "./lib/syntaxHighlight";
 
   interface CodePreview {
@@ -64,6 +65,7 @@
   let codePreview = $state<CodePreview | null>(null);
   let previewLoading = $state(false);
   let highlightNodeIds = $state<Set<string>>(new Set());
+  let overlayTitle = $state<string | null>(null);
 
   let memories = $state<MemoryItem[]>([]);
   let memCategory = $state("all");
@@ -423,6 +425,20 @@
       </aside>
 
       <section class="tp-canvas-area">
+        {#if highlightNodeIds.size > 0 && overlayTitle}
+          <div class="tp-overlay-pill" role="status">
+            <span>{overlayTitle} · {highlightNodeIds.size} nodes</span>
+            <button
+              type="button"
+              onclick={() => {
+                highlightNodeIds = new Set();
+                overlayTitle = null;
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        {/if}
         {#if filteredNodes.length === 0}
           <div class="tp-empty">
             <h2>{bridge.isConnectedToHost ? "Workspace Not Indexed Yet" : "Daemon Not Detected"}</h2>
@@ -527,6 +543,16 @@
         capturedPromptText = body;
         capturedSourceLabel = label;
         activeTab = "prompt";
+      }}
+      onHighlightGraph={(payload) => {
+        const matched = matchOverlayNodes(rawNodes, payload);
+        highlightNodeIds = matched;
+        overlayTitle = matched.size > 0 ? payload.title : null;
+        if (payload.switchToGraph) {
+          activeTab = "graph";
+          const firstId = matched.values().next().value as string | undefined;
+          if (firstId) selectedNodeId = firstId;
+        }
       }}
     />
   {:else if activeTab === "analytics"}
@@ -675,6 +701,14 @@
   .tp-file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-sym-cnt { font-size: 10px; color: #64748b; font-variant-numeric: tabular-nums; }
   .tp-canvas-area { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 540px; }
+  .tp-overlay-pill {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 6;
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 5px 10px 5px 12px; border-radius: 999px;
+    background: rgba(127, 29, 29, 0.85); border: 1px solid #f43f5e; color: #ffe4e6;
+    font-size: 12px; font-weight: 500; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  .tp-overlay-pill button { padding: 2px 8px; font-size: 11px; border-color: #fda4af; color: #ffe4e6; background: rgba(15, 23, 42, 0.65); }
   .tp-inspector {
     position: absolute; right: 14px; top: 14px; width: 370px; max-width: calc(100% - 28px);
     max-height: calc(100% - 140px); display: flex; flex-direction: column; gap: 10px;

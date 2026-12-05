@@ -124,16 +124,17 @@
 
     const focusId = hoveredNode?.id ?? selectedNodeId;
     const activeSet = connectedNeighborhood(focusId, graphState.edges);
-    const hasSpotlight = activeSet.size > 0;
+    const hasSpotlight = activeSet.size > 0 || highlightedIds.size > 0;
 
-    // 2. Ambient luminous cluster glows behind high-degree file hubs
+    // 2. Ambient luminous cluster glows behind high-degree file hubs or overlay targets
     for (const nd of graphState.nodes) {
-      if (nd.kind !== "file" && nd.kind !== "requirement") continue;
-      if (hasSpotlight && !activeSet.has(nd.id)) continue;
-      const glowR = nd.radius * 3.8;
+      const isHighlighted = highlightedIds.has(nd.id);
+      if (!isHighlighted && nd.kind !== "file" && nd.kind !== "requirement") continue;
+      if (hasSpotlight && !activeSet.has(nd.id) && !isHighlighted) continue;
+      const glowR = isHighlighted ? nd.radius * 4.4 : nd.radius * 3.8;
       const halo = ctx.createRadialGradient(nd.x, nd.y, 1, nd.x, nd.y, glowR);
-      halo.addColorStop(0, `${nd.color}36`);
-      halo.addColorStop(1, `${nd.color}00`);
+      halo.addColorStop(0, isHighlighted ? "rgba(244, 63, 94, 0.42)" : `${nd.color}36`);
+      halo.addColorStop(1, isHighlighted ? "rgba(244, 63, 94, 0)" : `${nd.color}00`);
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(nd.x, nd.y, glowR, 0, Math.PI * 2);
@@ -146,7 +147,12 @@
       const src = graphState.nodeMap.get(e.source);
       const dst = graphState.nodeMap.get(e.target);
       if (!src || !dst) continue;
-      const isLit = !hasSpotlight || (activeSet.has(src.id) && activeSet.has(dst.id) && (src.id === focusId || dst.id === focusId));
+      const focusLit =
+        activeSet.has(src.id) &&
+        activeSet.has(dst.id) &&
+        (src.id === focusId || dst.id === focusId);
+      const overlayLit = highlightedIds.has(src.id) || highlightedIds.has(dst.id);
+      const isLit = !hasSpotlight || focusLit || overlayLit;
       const color = colorForEdge(e.kind);
 
       const dx = dst.x - src.x;
@@ -162,8 +168,8 @@
       ctx.quadraticCurveTo(mx, my, dst.x, dst.y);
       ctx.stroke();
 
-      // Traveling signal pulse along highlighted edges
-      if (focusId && isLit) {
+      // Traveling signal pulse along highlighted or focused edges
+      if ((focusId || highlightedIds.size > 0) && isLit) {
         const t = (pulsePhase + i * 0.17) % 1;
         const px = (1 - t) * (1 - t) * src.x + 2 * (1 - t) * t * mx + t * t * dst.x;
         const py = (1 - t) * (1 - t) * src.y + 2 * (1 - t) * t * my + t * t * dst.y;

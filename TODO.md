@@ -58,7 +58,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S12-P12.1-SP12.1.2` Add IDE `FileSystemWatcher` auto-indexing & `tokenpilot hooks install` Git hooks (2026-12-05)
 - [x] `S12-P12.1-SP12.1.3` Implement local semantic n-gram TF-IDF vector index & >=45% token-reduction benchmark (2026-12-05)
 - [x] `S12-P12.2-SP12.2.1` Build GitNexus-grade 60 FPS Force-Directed Canvas Knowledge Graph & fix Explorer clipping (2026-12-05)
-- [ ] `S12-P12.2-SP12.2.2` Upgrade Pre-Submit Prompt Studio (cost gauges, inline diff, lock chips) & graph-linked Review/Refactor overlays
+- [x] `S12-P12.2-SP12.2.2` Upgrade Pre-Submit Prompt Studio (cost gauges, inline diff, lock chips) & graph-linked Review/Refactor overlays (2026-12-05)
 - [ ] `S12-P12.2-SP12.2.3` Add opt-in Ollama/provider measured token adapter, rich analytics charts & Playwright visual E2E proof
 
 ## Stage 13 — Road Rush v2: Realistic 3D/Shaders, Sculpted Cars, Environments & Arcade Juice

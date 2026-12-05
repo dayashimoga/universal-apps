@@ -72,3 +72,8 @@ Append-only history for `apps/tokenpilot`.
 - Added sandboxed `workspace.read_file` RPC in `tp-core/src/lib.rs` & `webviewHost.ts` for line-sliced code inspection.
 - Replaced static SVG layout with 60 FPS Force-Directed HTML5 Canvas Graph (`forceGraph.ts`, `KnowledgeGraphCanvas.svelte` with cluster glows, curved Bezier edges, hover spotlight, pan/zoom/drag & live Minimap), nested Folder Explorer (`fileTree.ts`, fixed header clipping), and Slide-Over Syntax-Highlighted Code & Neighbor Inspector (`syntaxHighlight.ts`, `App.svelte`).
 - Verified `29/29` Rust tests (**90.81%** `llvm-cov`), `10/10` Vitest tests, `tsc --noEmit`, `pnpm audit --prod`, `tokenpilot.vsix` (`55.88 KB`), and live daemon endpoints on `:4173`.
+
+### 2026-12-05 — Stage 12 / Phase 12.2 / Subphase 12.2.2
+- Upgraded `PromptWorkbench.svelte` (`lib/promptDiff.ts`) with multi-model estimated token/cost savings meters (`GPT-4o`, `Claude Sonnet`, `Gemini Pro`, `Ollama`), word-level LCS inline visual diff highlights, mandatory-requirement lock chips with custom pinning and missing-clause re-injection, and one-click **"Optimize + Minimal Repo Context Pack"** Markdown bundle export + `avoided_context_tokens` analytics tracking.
+- Linked `IntelligencePanel.svelte` (`lib/graphOverlay.ts`) directly to `KnowledgeGraphCanvas.svelte` & `App.svelte` so **Explain**, **Blast-Radius Impact**, **RCA**, and **Architecture Drift Review** illuminate impacted/candidate/risky nodes (`#F43F5E` halos + spotlight dimming + dismissible overlay pill) and send contextual briefs to the Prompt Workbench.
+- Verified `15/15` Vitest tests (`6` files), `tsc --noEmit`, `pnpm audit --prod` (`0` vulns), `tokenpilot.vsix` (`20 files, 61.61 KB`), and `29/29` Rust tests (**90.81%** `cargo llvm-cov`).

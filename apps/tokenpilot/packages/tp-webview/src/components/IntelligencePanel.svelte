@@ -2,10 +2,19 @@
   import { onMount } from "svelte";
   import type { WebviewBridge } from "../lib/bridge";
 
+  interface GraphHighlightPayload {
+    title: string;
+    relPaths?: string[];
+    symbolNames?: string[];
+    requirementIds?: string[];
+    switchToGraph?: boolean;
+  }
+
   interface Props {
     bridge: WebviewBridge;
     onError: (msg: string | null) => void;
     onUseTemplate?: (templateBody: string, label: string) => void;
+    onHighlightGraph?: (payload: GraphHighlightPayload) => void;
   }
 
   interface SymbolExplanation {
@@ -74,7 +83,7 @@
     rationale: string;
   }
 
-  let { bridge, onError, onUseTemplate }: Props = $props();
+  let { bridge, onError, onUseTemplate, onHighlightGraph }: Props = $props();
 
   let busy = $state(false);
   let targetQuery = $state("explain_symbol");
@@ -110,6 +119,13 @@
     onError(null);
     try {
       explanation = await bridge.call<SymbolExplanation>("intel.explain", { target: targetQuery.trim() });
+      onHighlightGraph?.({
+        title: `Symbol: ${explanation.name}`,
+        relPaths: [explanation.rel_path],
+        symbolNames: [explanation.name, ...explanation.callers, ...explanation.callees],
+        requirementIds: explanation.linked_requirements,
+        switchToGraph: false,
+      });
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -125,6 +141,16 @@
     try {
       impactReport = await bridge.call<ChangeImpactReport>("intel.impact", { files });
       testPlan = await bridge.call<FocusedTestPlan>("intel.select_tests", { files });
+      onHighlightGraph?.({
+        title: `Blast Radius (${impactReport.risk_level})`,
+        relPaths: [
+          ...impactReport.changed_files,
+          ...impactReport.impacted_files,
+          ...impactReport.affected_tests,
+        ],
+        requirementIds: impactReport.affected_requirements,
+        switchToGraph: false,
+      });
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -138,6 +164,12 @@
     onError(null);
     try {
       rcaReport = await bridge.call<RcaReport>("intel.rca", { symptom: rcaSymptom.trim() });
+      onHighlightGraph?.({
+        title: `RCA Candidates (${rcaReport.candidate_symbols.length})`,
+        relPaths: rcaReport.candidate_symbols.map((c) => c.rel_path),
+        symbolNames: rcaReport.candidate_symbols.map((c) => c.name),
+        switchToGraph: false,
+      });
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -150,6 +182,11 @@
     onError(null);
     try {
       reviewReport = await bridge.call<ReviewReport>("intel.review", {});
+      onHighlightGraph?.({
+        title: `Drift & Review (${reviewReport.findings.length})`,
+        relPaths: reviewReport.findings.map((f) => f.rel_path),
+        switchToGraph: false,
+      });
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -216,7 +253,25 @@
         <p class="tp-meta">{explanation.rel_path}:{explanation.start_line}-{explanation.end_line} ({explanation.kind})</p>
         <p class="tp-meta">Callers: {explanation.callers.length} · Callees: {explanation.callees.length} · Tests: {explanation.linked_tests.length}</p>
         <pre>{explanation.live_source || explanation.signature}</pre>
-        <button type="button" onclick={() => bridge.openFile(explanation!.rel_path, explanation!.start_line)}>Open Source</button>
+        <div class="tp-row">
+          <button type="button" onclick={() => bridge.openFile(explanation!.rel_path, explanation!.start_line)}>Open Source</button>
+          {#if onHighlightGraph}
+            <button
+              type="button"
+              class="tp-btn-primary"
+              onclick={() =>
+                onHighlightGraph({
+                  title: `Symbol: ${explanation!.name}`,
+                  relPaths: [explanation!.rel_path],
+                  symbolNames: [explanation!.name, ...explanation!.callers, ...explanation!.callees],
+                  requirementIds: explanation!.linked_requirements,
+                  switchToGraph: true,
+                })}
+            >
+              Show on Graph
+            </button>
+          {/if}
+        </div>
       {/if}
     </article>
 
@@ -231,6 +286,39 @@
         {#if testPlan}
           <p class="tp-meta">{testPlan.rationale} ({testPlan.selected_tests.length} test files)</p>
         {/if}
+        <div class="tp-row">
+          {#if onHighlightGraph}
+            <button
+              type="button"
+              class="tp-btn-primary"
+              onclick={() =>
+                onHighlightGraph({
+                  title: `Blast Radius (${impactReport!.risk_level})`,
+                  relPaths: [
+                    ...impactReport!.changed_files,
+                    ...impactReport!.impacted_files,
+                    ...impactReport!.affected_tests,
+                  ],
+                  requirementIds: impactReport!.affected_requirements,
+                  switchToGraph: true,
+                })}
+            >
+              Illuminate on Graph
+            </button>
+          {/if}
+          {#if onUseTemplate}
+            <button
+              type="button"
+              onclick={() =>
+                onUseTemplate(
+                  `Goal: Safely refactor ${impactReport!.changed_files.join(", ")} (Risk: ${impactReport!.risk_level}).\nRequirements: ${impactReport!.affected_requirements.join(", ") || "none"}.\nImpacted files: ${impactReport!.impacted_files.join(", ")}.\nRequired tests: ${testPlan?.selected_tests.join(", ") ?? "all affected tests"}.`,
+                  `Blast Radius (${impactReport!.risk_level})`,
+                )}
+            >
+              Send to Prompt Workbench
+            </button>
+          {/if}
+        </div>
       {/if}
     </article>
 
@@ -247,6 +335,35 @@
             <li>{chk}</li>
           {/each}
         </ul>
+        <div class="tp-row">
+          {#if onHighlightGraph}
+            <button
+              type="button"
+              class="tp-btn-primary"
+              onclick={() =>
+                onHighlightGraph({
+                  title: `RCA Candidates (${rcaReport!.candidate_symbols.length})`,
+                  relPaths: rcaReport!.candidate_symbols.map((c) => c.rel_path),
+                  symbolNames: rcaReport!.candidate_symbols.map((c) => c.name),
+                  switchToGraph: true,
+                })}
+            >
+              Highlight Candidates
+            </button>
+          {/if}
+          {#if onUseTemplate}
+            <button
+              type="button"
+              onclick={() =>
+                onUseTemplate(
+                  `Fix symptom: ${rcaReport!.symptom}.\nInspect candidate symbols: ${rcaReport!.candidate_symbols.map((c) => `${c.rel_path}:${c.start_line} (${c.name})`).join(", ")}.\nVerification: ${rcaReport!.recommended_checks.join("; ")}.`,
+                  "RCA Brief",
+                )}
+            >
+              Send Brief to Prompt
+            </button>
+          {/if}
+        </div>
       {/if}
     </article>
 
@@ -295,7 +412,23 @@
 
     {#if reviewReport}
       <article class="tp-card">
-        <h3>Review & Drift Findings ({reviewReport.findings.length} across {reviewReport.files_scanned} files)</h3>
+        <div class="tp-panel-hdr">
+          <h3>Review &amp; Drift Findings ({reviewReport.findings.length} across {reviewReport.files_scanned} files)</h3>
+          {#if onHighlightGraph && reviewReport.findings.length > 0}
+            <button
+              type="button"
+              class="tp-btn-primary"
+              onclick={() =>
+                onHighlightGraph({
+                  title: `Drift & Review (${reviewReport!.findings.length})`,
+                  relPaths: reviewReport!.findings.map((f) => f.rel_path),
+                  switchToGraph: true,
+                })}
+            >
+              Highlight Drift on Graph
+            </button>
+          {/if}
+        </div>
         <div class="tp-findings">
           {#each reviewReport.findings.slice(0, 25) as f}
             <div class="tp-finding">
