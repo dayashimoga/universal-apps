@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/date_math.dart';
+import 'intelligence_charts.dart';
 
 class IntelligenceAndCalcView extends StatefulWidget {
   const IntelligenceAndCalcView({
@@ -171,19 +172,37 @@ class _IntelligenceAndCalcViewState extends State<IntelligenceAndCalcView> {
                           onChanged: (_) => setState(() {}),
                         ),
                       ),
-                      DropdownButton<MonthEndPolicy>(
-                        value: _mePolicy,
-                        onChanged: (v) => setState(() => _mePolicy = v ?? _mePolicy),
-                        items: MonthEndPolicy.values
-                            .map((p) => DropdownMenuItem(value: p, child: Text('MonthEnd: ${p.name}')))
-                            .toList(),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 260),
+                        child: DropdownButton<MonthEndPolicy>(
+                          isExpanded: true,
+                          value: _mePolicy,
+                          onChanged: (v) => setState(() => _mePolicy = v ?? _mePolicy),
+                          items: MonthEndPolicy.values
+                              .map(
+                                (p) => DropdownMenuItem(
+                                  value: p,
+                                  child: Text('MonthEnd: ${p.name}', overflow: TextOverflow.ellipsis),
+                                ),
+                              )
+                              .toList(),
+                        ),
                       ),
-                      DropdownButton<Feb29Policy>(
-                        value: _feb29Policy,
-                        onChanged: (v) => setState(() => _feb29Policy = v ?? _feb29Policy),
-                        items: Feb29Policy.values
-                            .map((p) => DropdownMenuItem(value: p, child: Text('Feb29: ${p.name}')))
-                            .toList(),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: DropdownButton<Feb29Policy>(
+                          isExpanded: true,
+                          value: _feb29Policy,
+                          onChanged: (v) => setState(() => _feb29Policy = v ?? _feb29Policy),
+                          items: Feb29Policy.values
+                              .map(
+                                (p) => DropdownMenuItem(
+                                  value: p,
+                                  child: Text('Feb29: ${p.name}', overflow: TextOverflow.ellipsis),
+                                ),
+                              )
+                              .toList(),
+                        ),
                       ),
                     ],
                   ),
@@ -215,16 +234,18 @@ class _IntelligenceAndCalcViewState extends State<IntelligenceAndCalcView> {
                   const SizedBox(height: 6),
                   Text('Friday the 13ths in $patYear: ${fri13s.map((d) => d.toIso()).join(", ")}'),
                   Text('Matching Calendar Years (±28y): ${matchingYears.join(", ")}'),
-                  if (weekdayDist != null)
-                    Text(
-                      'Weekday counts (A..B): '
-                      'Mon=${weekdayDist[0]}, Tue=${weekdayDist[1]}, Wed=${weekdayDist[2]}, '
-                      'Thu=${weekdayDist[3]}, Fri=${weekdayDist[4]}, Sat=${weekdayDist[5]}, Sun=${weekdayDist[6]}',
-                    ),
+                  if (weekdayDist != null) ...[
+                    const SizedBox(height: 8),
+                    WeekdayDistributionChart(counts: weekdayDist, weekendDays: widget.weekendDays),
+                  ],
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 10),
+          const DstTimelineDiagramCard(),
+          const SizedBox(height: 10),
+          ChronoMoonDialCard(date: d2 ?? d1 ?? CivilDate(patYear, 12, 4)),
         ],
       ),
     );

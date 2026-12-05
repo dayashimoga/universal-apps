@@ -6,6 +6,7 @@ import '../../data/chrono_file_io.dart';
 import '../../data/chrono_repository.dart';
 import '../../theme/chrono_surfaces.dart';
 import '../../theme/chrono_themes.dart';
+import 'timezone_heatmap.dart';
 
 class PlannerAndStudioView extends StatefulWidget {
   const PlannerAndStudioView({
@@ -172,6 +173,12 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          WorldTimezoneHeatmapCard(
+            selectedDate: widget.selectedDate,
+            selectedUtcHour: _utcHour,
+            onSelectUtcHour: (h) => setState(() => _utcHour = h),
           ),
           const SizedBox(height: 10),
           Builder(builder: (context) {

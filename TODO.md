@@ -75,7 +75,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S14-P14.1-SP14.1.3` Wire local reminder banner queue, file `.ics`/`.json`/`.csv` I/O & opt-in CalDAV sync adapter (2026-12-05)
 - [x] `S14-P14.2-SP14.2.1` Upgrade 8-theme visual system (Aurora..Classic gradients, glassmorphism, typography & WCAG AA checks) (2026-12-05)
 - [x] `S14-P14.2-SP14.2.2` Rebuild responsive 3-pane Calendar layout (Mini-Month, zero-cutoff 6-row Month, multi-day bars, Day Inspector) (2026-12-05)
-- [ ] `S14-P14.2-SP14.2.3` Build DST Timeline diagram, Moon/Weekday custom charts, 24h TZ overlap heatmap & multi-viewport visual E2E
+- [x] `S14-P14.2-SP14.2.3` Build DST Timeline diagram, Moon/Weekday custom charts, 24h TZ overlap heatmap & multi-viewport visual E2E (2026-12-05)
 
 ## Stage 15 — V2 Production Readiness, Visual Sign-Off & Standalone Sync
 - [ ] `S15-P15.1-SP15.1.1` Full V2 security (`0` audit vulns), >90% coverage, cross-app isolation & visual screenshot audit

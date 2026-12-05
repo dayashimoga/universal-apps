@@ -168,7 +168,10 @@ void main() {
 
       await tester.tap(find.text('Planner & Studio'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Neon'));
+      final neonChip = find.text('Neon');
+      await tester.ensureVisible(neonChip);
+      await tester.pumpAndSettle();
+      await tester.tap(neonChip);
       await tester.pumpAndSettle();
       final startSun = find.text('Start: Sunday');
       await tester.ensureVisible(startSun);
@@ -303,6 +306,34 @@ void main() {
     await tester.tap(find.byKey(const Key('toggle-left-sidebar')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('calendar-left-sidebar')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Verify Calculators charts (DST Timeline, Weekday Bar Chart, Moon Phase Dial) & Planner 24h Heatmap across Mobile & Desktop
+    await tester.tap(find.text('Calculators'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Friday the 13ths'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('dst-timeline-diagram')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dst-timeline-diagram')), findsOneWidget);
+    expect(find.byKey(const Key('weekday-bar-chart')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('moon-phase-dial-card')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('moon-phase-dial-card')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Test DST preset switch
+    await tester.tap(find.textContaining('US Spring Forward'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('US Fall Back (Nov 2026)').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('25h elapsed'), findsOneWidget);
+
+    await tester.tap(find.text('Planner & Studio'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('tz-overlap-heatmap')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tz-overlap-heatmap')), findsOneWidget);
+    expect(find.textContaining('Golden Hour:'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

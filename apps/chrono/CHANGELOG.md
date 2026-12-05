@@ -52,3 +52,8 @@ Append-only history for `apps/chrono`.
 ### 2026-12-05 — Stage 14 / Phase 14.2 / Subphase 14.2.2
 - Rebuilt Calendar workspace into adaptive 3-pane layout (`calendar_views.dart`, `calendar_sidebars.dart`, `moon_phase_painter.dart`): collapsible Mini-Month + Category/Holiday filters + Upcoming Deadlines on left, zero-cutoff proportional Month grid with multi-day spanning bars & Day/Week current-time line + slot quick-create in center, and `MoonPhasePainter` + ISO/Julian/Hijri/Hebrew Day Inspector on right.
 - Verified `flutter analyze` clean, `9/9` Flutter tests across Desktop (`1440x900`), Tablet (`800x600`), and Mobile (`390x844`) with zero RenderFlex overflows, and `flutter build web --release`.
+
+### 2026-12-05 — Stage 14 / Phase 14.2 / Subphase 14.2.3 (Phase 14.2 & Stage 14 Complete)
+- Added `DstTimelineDiagramCard`, `WeekdayDistributionChart`, and `ChronoMoonDialCard` (`lib/features/calculators/intelligence_charts.dart`) + responsive Mobile dropdown constraints (`intelligence_views.dart`).
+- Added interactive 24h Multi-Timezone Overlap Heatmap (`lib/features/planner/timezone_heatmap.dart`, `planner_and_studio.dart`) with emerald Golden Hour highlights and UTC slot selection.
+- Verified `flutter analyze` clean, `10/10` Flutter tests (**91.61%** Dart LCOV, zero overflow across `1440x900`/`800x600`/`390x844`), `flutter build web --release`, and live headless Chrome visual E2E (`E2E_ERRORS: []`) across Aurora, Neon, Calculators, Planner Heatmap, and Mobile.
