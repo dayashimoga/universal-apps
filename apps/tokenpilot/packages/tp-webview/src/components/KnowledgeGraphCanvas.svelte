@@ -71,6 +71,13 @@
     void edges;
     rebuildGraph();
     fitViewport();
+    requestDraw();
+  });
+
+  $effect(() => {
+    void camera;
+    void highlightedIds;
+    requestDraw();
   });
 
   $effect(() => {
@@ -124,7 +131,7 @@
     ctx.translate(width / 2 + camera.tx, height / 2 + camera.ty);
     ctx.scale(camera.scale, camera.scale);
 
-    const focusId = hoveredNode?.id ?? selectedNodeId;
+    const focusId = selectedNodeId;
     const activeSet = connectedNeighborhood(focusId, graphState.edges);
     const hasSpotlight = activeSet.size > 0 || highlightedIds.size > 0;
 
@@ -314,8 +321,21 @@
       return;
     }
     const world = screenToWorld(sx, sy, width, height, camera);
-    hoveredNode = hitTestNode(graphState.nodes, world.x, world.y, camera.scale);
-    hoverPos = { x: sx, y: sy };
+    const nextHover = hitTestNode(graphState.nodes, world.x, world.y, camera.scale);
+    if (nextHover?.id !== hoveredNode?.id) {
+      hoveredNode = nextHover;
+      requestDraw();
+    }
+    if (nextHover) {
+      hoverPos = { x: sx, y: sy };
+    }
+  }
+
+  function onPointerLeave(): void {
+    if (hoveredNode !== null) {
+      hoveredNode = null;
+      requestDraw();
+    }
   }
 
   function onPointerUp(ev: PointerEvent): void {
@@ -362,25 +382,51 @@
     };
   }
 
+  let rafId = 0;
+  let drawRequested = false;
+
+  function shouldAnimate(): boolean {
+    return (
+      graphState.alpha > 0.015 ||
+      panning ||
+      Boolean(draggingNode) ||
+      Boolean(selectedNodeId) ||
+      highlightedIds.size > 0
+    );
+  }
+
+  function requestDraw(): void {
+    if (drawRequested || typeof requestAnimationFrame === "undefined") return;
+    drawRequested = true;
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function tick(): void {
+    drawRequested = false;
+    pulsePhase = (pulsePhase + 0.015) % 1;
+    if (graphState.alpha > 0.015) {
+      stepForceSimulation(graphState, 0.978);
+    }
+    drawScene();
+    if (shouldAnimate()) {
+      requestDraw();
+    }
+  }
+
   onMount(() => {
-    let rafId = 0;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        width = Math.max(320, entry.contentRect.width);
-        height = Math.max(360, entry.contentRect.height);
+        const nextW = Math.max(320, entry.contentRect.width);
+        const nextH = Math.max(360, entry.contentRect.height);
+        if (nextW !== width || nextH !== height) {
+          width = nextW;
+          height = nextH;
+          requestDraw();
+        }
       }
     });
     if (containerEl) ro.observe(containerEl);
-
-    const frame = () => {
-      pulsePhase = (pulsePhase + 0.015) % 1;
-      if (graphState.alpha > 0.012) {
-        stepForceSimulation(graphState, 0.978);
-      }
-      drawScene();
-      rafId = requestAnimationFrame(frame);
-    };
-    rafId = requestAnimationFrame(frame);
+    requestDraw();
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -398,6 +444,7 @@
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
+    onpointerleave={onPointerLeave}
     onwheel={onWheel}
   ></canvas>
 
@@ -429,7 +476,7 @@
       <button type="button" title="Zoom In" onclick={() => zoomBy(1.22)}>+</button>
       <button type="button" title="Zoom Out" onclick={() => zoomBy(0.82)}>−</button>
       <button type="button" title="Fit Graph" onclick={fitViewport}>Fit</button>
-      <button type="button" title="Re-cluster Physics" onclick={() => (graphState.alpha = 0.85)}>Re-Layout</button>
+      <button type="button" title="Re-cluster Physics" onclick={() => { graphState.alpha = 0.85; requestDraw(); }}>Re-Layout</button>
     </div>
     <canvas bind:this={miniCanvas} width="156" height="104" class="tp-minimap" aria-hidden="true"></canvas>
   </div>

@@ -45,7 +45,8 @@
   const bridge = new WebviewBridge();
 
   let activeTab = $state<"graph" | "prompt" | "intelligence" | "memory" | "context" | "analytics">("graph");
-  let drawerOpen = $state(true);
+  let drawerOpen = $state(typeof window !== "undefined" ? window.innerWidth >= 900 : true);
+  let showGuide = $state(true);
   let loading = $state(false);
   let errorMsg = $state<string | null>(null);
   let coreStatus = $state("Connecting...");
@@ -57,8 +58,9 @@
   let rawNodes = $state<RawGraphNode[]>([]);
   let rawEdges = $state<RawGraphEdge[]>([]);
   let searchQuery = $state("");
+  let scopePrefix = $state("all");
   let showFiles = $state(true);
-  let showSymbols = $state(true);
+  let showSymbols = $state(false);
   let showRequirements = $state(true);
   let selectedNodeId = $state<string | null>(null);
   let collapsedFolders = $state<Record<string, boolean>>({});
@@ -86,11 +88,30 @@
 
   let searchInputEl = $state<HTMLInputElement | null>(null);
 
+  const scopeOptions = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const n of rawNodes) {
+      if (n.kind !== "file" || !n.rel_path) continue;
+      const parts = n.rel_path.replace(/\\/g, "/").split("/");
+      const prefix = parts.length >= 2 && (parts[0] === "apps" || parts[0] === "packages")
+        ? `${parts[0]}/${parts[1]}`
+        : parts[0];
+      counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12);
+  });
+
   const filteredNodes = $derived(
     rawNodes.filter((n) => {
       if (n.kind === "file" && !showFiles) return false;
       if (n.kind.startsWith("symbol:") && !showSymbols) return false;
       if (n.kind === "requirement" && !showRequirements) return false;
+      if (scopePrefix !== "all") {
+        const rp = (n.rel_path ?? "").replace(/\\/g, "/");
+        if (!rp.startsWith(`${scopePrefix}/`) && rp !== scopePrefix) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
@@ -127,6 +148,10 @@
   const fileList = $derived(
     rawNodes.filter((n) => {
       if (n.kind !== "file") return false;
+      if (scopePrefix !== "all") {
+        const rp = (n.rel_path ?? "").replace(/\\/g, "/");
+        if (!rp.startsWith(`${scopePrefix}/`) && rp !== scopePrefix) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (n.rel_path ?? n.label).toLowerCase().includes(q);
@@ -331,6 +356,12 @@
     </div>
 
     <div class="tp-controls">
+      <select bind:value={scopePrefix} aria-label="Scope folder filter" title="Focus graph & explorer on a specific app or folder">
+        <option value="all">Scope: Whole Repo ({rawNodes.filter((n) => n.kind === "file").length} files)</option>
+        {#each scopeOptions as [prefix, cnt]}
+          <option value={prefix}>{prefix} ({cnt})</option>
+        {/each}
+      </select>
       <input
         bind:this={searchInputEl}
         bind:value={searchQuery}
@@ -345,17 +376,44 @@
     </div>
 
     <nav class="tp-tabs" aria-label="Workbench Views">
-      {#each ["graph", "prompt", "intelligence", "memory", "context", "analytics"] as tab}
+      {#each [
+        { id: "graph", label: "1. Repo Map" },
+        { id: "prompt", label: "2. Prompt Optimizer" },
+        { id: "context", label: "3. Context Packer" },
+        { id: "intelligence", label: "4. Impact & Review" },
+        { id: "memory", label: "5. Memory" },
+        { id: "analytics", label: "6. Analytics & Privacy" },
+      ] as tab}
         <button
           type="button"
-          class:active={activeTab === tab}
-          onclick={() => (activeTab = tab as typeof activeTab)}
+          class:active={activeTab === tab.id}
+          onclick={() => (activeTab = tab.id as typeof activeTab)}
         >
-          {tab}
+          {tab.label}
         </button>
       {/each}
+      <button type="button" class="tp-guide-btn" onclick={() => (showGuide = !showGuide)} title="Toggle Quick Start Guide">
+        {showGuide ? "Hide Guide" : "How It Saves"}
+      </button>
     </nav>
   </header>
+
+  {#if showGuide}
+    <div class="tp-guide-bar" role="region" aria-label="TokenPilot Quick Start">
+      <div class="tp-guide-steps">
+        <button type="button" class="tp-guide-step" onclick={() => (activeTab = "prompt")}>
+          <strong>Save Prompt Tokens:</strong> Paste rough notes → clean grammar/filler + copy compact prompt (or click <em>AI Rewrite</em> with Ollama).
+        </button>
+        <button type="button" class="tp-guide-step" onclick={() => (activeTab = "context")}>
+          <strong>Save 45–80% Context Tokens:</strong> Query a task/symbol → sends exact AST slices instead of full files (or wire Antigravity MCP in sidebar).
+        </button>
+        <button type="button" class="tp-guide-step" onclick={() => (activeTab = "graph")}>
+          <strong>Focused Repo Map:</strong> Filter by Scope above (`apps/tokenpilot`, `apps/chrono`, etc.) &amp; click any file to pack its minimal context.
+        </button>
+      </div>
+      <button type="button" class="tp-close-btn" onclick={() => (showGuide = false)} aria-label="Dismiss guide">✕</button>
+    </div>
+  {/if}
 
   {#if errorMsg}
     <div class="tp-banner-error" role="alert">
@@ -485,7 +543,17 @@
                 <button
                   type="button"
                   onclick={() => {
-                    bridge.copyToClipboard(selectedNode.rel_path!);
+                    ctxQuery = selectedNode!.rel_path ?? selectedNode!.label;
+                    activeTab = "context";
+                    void runContextPack();
+                  }}
+                >
+                  Pack Context
+                </button>
+                <button
+                  type="button"
+                  onclick={() => {
+                    bridge.copyToClipboard(selectedNode!.rel_path!);
                   }}
                 >
                   Copy Path
@@ -661,12 +729,30 @@
   .tp-status { color: #10b981; border-color: #10b981; }
   .tp-pill.err { color: #f43f5e; border-color: #f43f5e; }
   .tp-metrics, .tp-meta, .tp-muted { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
-  input, select, textarea {
-    background: #151c2c; color: #e2e8f0; border: 1px solid #232d42; border-radius: 6px; padding: 6px 10px;
+  :global(input), :global(select), :global(textarea) {
+    background: #151c2c; color: #e2e8f0; border: 1px solid #2b3852; border-radius: 6px; padding: 6px 10px;
+    font-family: inherit; font-size: 13px;
   }
-  button {
-    background: #151c2c; color: #cbd5e1; border: 1px solid #232d42; border-radius: 6px; padding: 6px 10px; cursor: pointer;
+  :global(input:focus), :global(select:focus), :global(textarea:focus) {
+    outline: none; border-color: #22d3ee; box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25);
   }
+  :global(button) {
+    background: #151c2c; color: #e2e8f0; border: 1px solid #2b3852; border-radius: 6px; padding: 6px 10px;
+    cursor: pointer; font-family: inherit; font-size: 12px; transition: border-color 120ms ease, color 120ms ease;
+  }
+  :global(button:hover:not(:disabled)) { border-color: #38bdf8; color: #f8fafc; }
+  :global(button:disabled) { opacity: 0.55; cursor: not-allowed; }
+  .tp-guide-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 16px; background: #0b1220; border-bottom: 1px solid #1e293b;
+  }
+  .tp-guide-steps { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+  .tp-guide-step {
+    flex: 1 1 220px; text-align: left; font-size: 11px; line-height: 1.4;
+    background: #10192b; border: 1px solid #1e293b; color: #cbd5e1; padding: 6px 10px; border-radius: 6px;
+  }
+  .tp-guide-step strong { color: #22d3ee; }
+  .tp-guide-btn { font-size: 11px; color: #94a3b8; }
   .tp-btn-primary { border-color: #22d3ee; color: #22d3ee; }
   .tp-btn-danger { border-color: #f43f5e; color: #f43f5e; }
   .tp-tabs button { text-transform: capitalize; }
@@ -746,5 +832,9 @@
   .tp-card { background: #0e131f; border: 1px solid #232d42; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
   .tp-card pre { background: #07090f; padding: 8px; border-radius: 6px; overflow: auto; max-height: 180px; font-size: 11px; }
   .tp-warn { color: #f59e0b; font-size: 12px; }
-  @media (max-width: 700px) { .tp-workspace { grid-template-columns: 1fr; } .tp-drawer { width: 100%; border-right: none; border-bottom: 1px solid #232d42; } }
+  @media (max-width: 780px) {
+    .tp-workspace { position: relative; grid-template-columns: auto 1fr; }
+    .tp-drawer { position: absolute; left: 0; top: 0; bottom: 0; z-index: 8; box-shadow: 12px 0 32px rgba(0, 0, 0, 0.65); }
+    .tp-drawer.collapsed { width: 42px; min-width: 42px; position: static; box-shadow: none; }
+  }
 </style>

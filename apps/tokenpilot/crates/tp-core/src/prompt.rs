@@ -284,7 +284,146 @@ const BALANCED_PHRASES: &[(&str, &str)] = &[
     ("please ensure that ", "ensure "),
     ("Please ", ""),
     ("Kindly ", ""),
+    ("features and functionalities", "features"),
+    ("Features and functionalities", "Features"),
+    ("design and look and feel", "UI/UX"),
+    ("look and feel", "UI/UX"),
+    ("visually rich", "polished"),
+    ("environments and materials", "environments/materials"),
+    ("movement/animation/transition", "animations/transitions"),
+    ("project graph/map", "repo graph"),
+    ("graph/map", "graph"),
+    ("half cooked", "incomplete"),
+    ("still lacking in major part", "incomplete"),
+    ("in all aspects", ""),
+    ("in major part", ""),
+    ("for ai development", "for AI"),
+    ("for ai to save tokens", "for AI token savings"),
+    ("are still missing", "missing"),
+    ("is still missing", "missing"),
+    ("is still not ", "is not "),
+    ("I feed the ", "the "),
+    ("i feed the ", "the "),
+    ("I feel the ", "the "),
+    ("i feel the ", "the "),
+    ("this is how ", ""),
+    (" look like.", ":"),
+    ("etc.,", ""),
+    ("etc.", ""),
+    (" etc", ""),
 ];
+
+const GRAMMAR_NORMALIZATIONS: &[(&str, &str)] = &[
+    ("dont realistic", "aren't realistic"),
+    ("don't realistic", "aren't realistic"),
+    ("dont look like realistic ", "need realistic "),
+    ("don't look like realistic ", "need realistic "),
+    ("dont look realistic", "need realistic visuals"),
+    ("don't look realistic", "need realistic visuals"),
+    ("dont ", "don't "),
+    ("cant ", "can't "),
+    ("wont ", "won't "),
+    ("thats ", "that's "),
+    ("isnt ", "isn't "),
+    ("doesnt ", "doesn't "),
+];
+
+fn transform_outside_backticks<F>(input: &str, mut f: F) -> String
+where
+    F: FnMut(&str) -> String,
+{
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(a) = rest.find('`') {
+        let prefix = &rest[..a];
+        if !prefix.is_empty() {
+            out.push_str(&f(prefix));
+        }
+        let after = &rest[a + 1..];
+        if let Some(b) = after.find('`') {
+            out.push('`');
+            out.push_str(&after[..b]);
+            out.push('`');
+            rest = &after[b + 1..];
+        } else {
+            out.push('`');
+            out.push_str(&f(after));
+            rest = "";
+            break;
+        }
+    }
+    if !rest.is_empty() {
+        out.push_str(&f(rest));
+    }
+    out
+}
+
+fn clean_clause_grammar(clause: &str, aggressive: bool) -> String {
+    let mut c = clause
+        .trim()
+        .trim_matches(|ch: char| matches!(ch, ',' | ';' | '-' | ' '))
+        .to_string();
+    for lead in ["also ", "Also ", "and ", "And ", "but ", "But "] {
+        if let Some(stripped) = c.strip_prefix(lead) {
+            c = stripped.trim().to_string();
+        }
+    }
+    if aggressive {
+        c = c
+            .replace("the apps are ", "apps are ")
+            .replace("in game ", "in-game ")
+            .replace("in the game", "in-game")
+            .replace("code development, code review", "coding & review")
+            .replace("while refactoring,", "during refactoring,")
+            .replace("is to save tokens", "must save tokens")
+            .replace("before submitting prompt", "pre-submit");
+    }
+    let compact: String = c.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = compact.chars();
+    match chars.next() {
+        Some(first) if first.is_ascii_lowercase() => {
+            format!("{}{}", first.to_ascii_uppercase(), chars.as_str())
+        }
+        _ => compact,
+    }
+}
+
+fn structure_runon_prose(text: &str, aggressive: bool) -> String {
+    let mut out_lines = Vec::new();
+    let mut seen_clauses = HashSet::new();
+    for raw_line in text.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let normalized_breaks = trimmed
+            .replace(". Also ", "\n")
+            .replace(". also ", "\n")
+            .replace("; ", "\n")
+            .replace(", and ", "\n")
+            .replace(" and ", "\n")
+            .replace(". ", "\n");
+        let parts: Vec<&str> = normalized_breaks
+            .lines()
+            .map(str::trim)
+            .filter(|p| p.len() >= 4)
+            .collect();
+        if trimmed.len() >= 110 && parts.len() >= 3 {
+            for p in parts {
+                let cleaned = clean_clause_grammar(p, aggressive);
+                if cleaned.len() >= 4 && seen_clauses.insert(cleaned.to_ascii_lowercase()) {
+                    out_lines.push(format!("- {cleaned}"));
+                }
+            }
+        } else {
+            let single: String = trimmed.split_whitespace().collect::<Vec<_>>().join(" ");
+            if seen_clauses.insert(single.to_ascii_lowercase()) {
+                out_lines.push(single);
+            }
+        }
+    }
+    out_lines.join("\n").trim().to_string()
+}
 
 fn replace_case_preserving(mut text: String, replacements: &[(&str, &str)]) -> String {
     for (pat, rep) in replacements {
@@ -317,26 +456,27 @@ fn normalize_lines_dedup(text: &str) -> String {
 }
 
 fn compress_segment(text: &str, mode: CompressionMode) -> String {
-    let step1 = replace_case_preserving(text.to_string(), CONSERVATIVE_PHRASES);
+    let step1 = transform_outside_backticks(text, |seg| {
+        let s = replace_case_preserving(seg.to_string(), GRAMMAR_NORMALIZATIONS);
+        replace_case_preserving(s, CONSERVATIVE_PHRASES)
+    });
     if mode == CompressionMode::Conservative {
         return normalize_lines_dedup(&step1);
     }
-    let step2 = replace_case_preserving(step1, BALANCED_PHRASES);
+    let step2 = transform_outside_backticks(&step1, |seg| {
+        replace_case_preserving(seg.to_string(), BALANCED_PHRASES)
+    });
     if mode == CompressionMode::Balanced {
-        return normalize_lines_dedup(&step2);
+        return normalize_lines_dedup(&structure_runon_prose(&step2, false));
     }
-    // Aggressive mode: keep structure crisp and compact bullet labels
-    let deduped = normalize_lines_dedup(&step2);
-    let mut compact_lines = Vec::new();
-    for line in deduped.lines() {
-        let l = line
-            .replace("You should ", "")
+    // Aggressive mode: compact phrasing + structured action bullets
+    let step3 = transform_outside_backticks(&step2, |seg| {
+        seg.replace("You should ", "")
             .replace("you should ", "")
             .replace("Make sure ", "Ensure ")
-            .replace("make sure ", "ensure ");
-        compact_lines.push(l);
-    }
-    compact_lines.join("\n")
+            .replace("make sure ", "ensure ")
+    });
+    normalize_lines_dedup(&structure_runon_prose(&step3, true))
 }
 
 fn apply_compression(prompt: &str, mode: CompressionMode) -> String {

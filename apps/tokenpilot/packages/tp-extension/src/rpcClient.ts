@@ -24,9 +24,9 @@ export interface HealthStatus {
 }
 
 export interface IndexStatusSummary {
-  file_count: number;
-  symbol_count: number;
-  edge_count: number;
+  files_total: number;
+  symbols_total: number;
+  edges_total: number;
 }
 
 export interface BinaryResolveOptions {

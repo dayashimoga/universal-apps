@@ -90,7 +90,7 @@ class StatusTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
     if (indexStatus) {
       items.push(
         this.actionItem(
-          `Indexed: ${indexStatus.file_count} files • ${indexStatus.symbol_count} symbols • ${indexStatus.edge_count} edges`,
+          `Indexed: ${indexStatus.files_total} files • ${indexStatus.symbols_total} symbols • ${indexStatus.edges_total} edges`,
           "database",
           "tokenpilot.indexWorkspace",
           "Click to re-index workspace AST, FTS5, and TF-IDF semantic vectors.",
@@ -249,7 +249,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         connection: conn,
       });
       const via = conn.mode === "http-daemon" ? "Daemon" : "Local";
-      const fileHint = idx ? ` • ${idx.file_count} files` : "";
+      const fileHint = idx ? ` • ${idx.files_total} files` : "";
       statusBar.text = `$(pulse) TokenPilot v${health.core_version} (${via}${fileHint})`;
       if (!silent) {
         vscode.window.showInformationMessage(

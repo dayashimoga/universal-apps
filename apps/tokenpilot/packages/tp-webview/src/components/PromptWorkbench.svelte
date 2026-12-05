@@ -164,6 +164,39 @@
     }
   }
 
+  async function runOllamaRewrite(): Promise<void> {
+    if (!originalPrompt.trim() || !bridge.isConnectedToHost) return;
+    busy = true;
+    onError(null);
+    approvedMsg = null;
+    try {
+      const modelsRes = await bridge.call<{ models?: Array<{ name?: string }> }>("provider.models");
+      const firstModel = modelsRes.models?.[0]?.name ?? "qwen2.5-coder:7b";
+      const rewriteInstruction = [
+        "Rewrite the following rough engineering prompt to be clear, grammatical, concise, and structured as short actionable bullet points.",
+        "Preserve every file path, identifier, number, and constraint verbatim. Output ONLY the rewritten prompt.",
+        "",
+        originalPrompt.trim(),
+      ].join("\n");
+      const res = await bridge.call<{ response_text?: string; total_tokens?: number }>("provider.execute", {
+        provider: "ollama",
+        model: firstModel,
+        prompt: rewriteInstruction,
+        redact_secrets: true,
+      });
+      if (res.response_text?.trim()) {
+        editedOptimized = res.response_text.trim();
+        approvedMsg = `Rewritten locally via Ollama (${firstModel}). Review and copy or bundle context below.`;
+      }
+      onAnalyticsChanged?.();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      onError(`Local Ollama rewrite unavailable (${msg}). Instant deterministic Optimize still works offline!`);
+    } finally {
+      busy = false;
+    }
+  }
+
   function addCustomLock(): void {
     const clean = pinInput.trim();
     if (!clean) return;
@@ -242,6 +275,14 @@
       </div>
       <button type="button" onclick={() => runOptimize(false)} disabled={busy || !originalPrompt.trim()}>
         {busy ? "Working..." : "Optimize Prompt"}
+      </button>
+      <button
+        type="button"
+        onclick={runOllamaRewrite}
+        disabled={busy || !originalPrompt.trim() || !bridge.isConnectedToHost}
+        title="Optional: use local Ollama (127.0.0.1:11434) for full neural prose rephrasing"
+      >
+        AI Rewrite (Ollama)
       </button>
       <button
         type="button"

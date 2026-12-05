@@ -2,7 +2,7 @@
   "name": "tokenpilot-extension",
   "displayName": "TokenPilot",
   "description": "Local-first AI Development Efficiency Platform for Antigravity and VS Code.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "dayashimoga",
   "repository": {
     "type": "git",

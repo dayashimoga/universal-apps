@@ -90,3 +90,9 @@ Append-only history for `apps/tokenpilot`.
   - Added binary auto-discovery (`tokenpilot.coreBinaryPath` -> bundled `bin/` -> workspace `crates/target` -> `PATH`) and automatic `CoreClientManager` HTTP fallback (`tokenpilot.daemonUrl`, default `http://127.0.0.1:4173/rpc`), plus automatic startup status refresh and Antigravity `mcp_config.json` registration helper.
   - Replaced the 1-line extension README with full capabilities and honest token-savings guidance.
 - Verified `34/34` Rust tests (**91.91%** `cargo llvm-cov`), `cargo clippy -- -D warnings`, `cargo audit` (0/164), `19/19` Vitest tests (`pnpm lint`, `pnpm audit --prod`), live Rust & Node MCP stdio roundtrips, packaged `tokenpilot.vsix` (`73.45 KB`), and `secret_scan.py` clean.
+
+### 2026-12-05 — TokenPilot UX, Graph Stability, Prompt Compression & Dark UI Polish (`v0.1.2`)
+- Fixed `IndexStatusSummary` schema mismatch in `tp-extension` (`files_total`, `symbols_total`, `edges_total`) eliminating `undefined files • undefined symbols` in Sidebar & Status Bar.
+- Eliminated Graph hover strobe flicker in `KnowledgeGraphCanvas.svelte` (on-demand redraws, steady hover halo without full-canvas dimming) and reduced clutter in `App.svelte` (module-only `showSymbols = false` default, Scope folder selector, collapsible overlay drawer <780px, `"Pack Context"` inside Node Inspector, numbered `1..6` workflow tabs, and 3-step `"How It Saves"` quick-start bar).
+- Upgraded `tp-core/src/prompt.rs` (`GRAMMAR_NORMALIZATIONS`, doublet/filler stripping, run-on clause structuring into bullets) + regression benchmark on messy conversational prompts (`prompt_tests.rs`), plus optional `AI Rewrite (Ollama)` in `PromptWorkbench.svelte`.
+- Fixed scoped vs global form CSS (`:global(input, select, textarea, button)`) giving `IntelligencePanel` and `PromptWorkbench` uniform dark styling, bumped `tp-extension` to `0.1.2` (`76.07 KB` `.vsix`), and verified Playwright Chrome E2E (`E2E_ERRORS: []`).

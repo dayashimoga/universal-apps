@@ -119,3 +119,19 @@ fn rpc_and_sqlite_prompt_audit_roundtrip() {
     assert!(entries2[0].approved);
     assert_eq!(entries2[0].opt_prompt, "Ensure tests pass to verify `tp_core`.");
 }
+
+#[test]
+fn optimizes_unstructured_conversational_runon_prompts_with_grammar_and_savings() {
+    let messy = "this is how the calendar, tokenpilot apps and road rush game app look like. I feed the apps are half cooked and features and functionalities are still missing and design and look and feel is still not visually rich and in game cars dont look like realistic cars or road/track dont realistic and environments and materials dont look realistic etc. and movement/animation/transition and micro details are missing in the game. Also tokenpilot is to save tokens for ai development in all aspects before submitting prompt and while refactoring, code development, code review etc. and create a project graph/map of code repo for ai to save tokens etc., but thats still lacking in major part";
+
+    let bal = optimize_prompt(messy, CompressionMode::Balanced, "gemini-pro");
+    assert!(!bal.fallback_applied);
+    assert!(bal.saved_tokens > 0, "expected token savings on messy prompt");
+    assert!(bal.optimized_prompt.contains("- "), "expected structured bullets");
+    assert!(!bal.optimized_prompt.contains("etc."), "expected filler stripped");
+    assert!(!bal.optimized_prompt.contains("dont "), "expected grammar cleanup");
+
+    let agg = optimize_prompt(messy, CompressionMode::Aggressive, "gpt-4o");
+    assert!(!agg.fallback_applied);
+    assert!(agg.optimized_tokens < bal.optimized_tokens || agg.saved_tokens >= 20);
+}
