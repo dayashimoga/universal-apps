@@ -1,7 +1,9 @@
 //! TokenPilot CLI, HTTP/WebSocket daemon, and stdio JSON-RPC server binary.
 
+mod hooks;
 mod server;
 
+use hooks::{git_hooks_status, install_git_hooks, uninstall_git_hooks};
 use server::{run_serve, ServeOptions};
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -29,6 +31,7 @@ enum Command {
     Impact(Vec<String>),
     Review,
     SelectTests(Vec<String>),
+    Hooks { action: String },
     Serve(ServeOptions),
     StdioRpc,
     Help,
@@ -61,6 +64,17 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
                     static_dir: static_dir.clone(),
                     auto_index,
                 });
+            }
+            "hooks" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("hooks requires install|status|uninstall".to_string());
+                }
+                let act = args[i].as_str();
+                if !matches!(act, "install" | "status" | "uninstall") {
+                    return Err("hooks action must be install, status, or uninstall".to_string());
+                }
+                cmd = Command::Hooks { action: act.to_string() };
             }
             "--host" => {
                 i += 1;
@@ -259,7 +273,7 @@ fn main() {
     match cmd {
         Command::Version => println!("tokenpilot {CORE_VERSION}"),
         Command::Help => {
-            println!("Usage: tokenpilot [health | index | status | search <q> | graph | trace <REQ> | context <q> | serve --port 4173 | --stdio-rpc | --version] [--workspace <path>]");
+            println!("Usage: tokenpilot [health | index | status | search <q> | graph | trace <REQ> | context <q> | hooks <install|status|uninstall> | serve --port 4173 | --stdio-rpc | --version] [--workspace <path>]");
         }
         Command::Health => {
             let resp = handle_rpc_line(r#"{"jsonrpc":"2.0","id":1,"method":"health.ping"}"#, &cfg);
@@ -359,6 +373,17 @@ fn main() {
                 "select-tests",
             );
         }
+        Command::Hooks { action } => match action.as_str() {
+            "install" => print_json_or_exit(
+                install_git_hooks(&cfg.workspace_root, "tokenpilot"),
+                "hooks install",
+            ),
+            "uninstall" => print_json_or_exit(
+                uninstall_git_hooks(&cfg.workspace_root),
+                "hooks uninstall",
+            ),
+            _ => print_json_or_exit(git_hooks_status(&cfg.workspace_root), "hooks status"),
+        },
         Command::Serve(opts) => {
             if let Err(err) = run_serve(cfg, opts) {
                 eprintln!("serve error: {err}");
@@ -413,6 +438,11 @@ mod tests {
         .expect("serve ok");
         assert!(matches!(scmd, Command::Serve(o) if o.port == 4173 && !o.auto_index && o.static_dir == Some(PathBuf::from("dist"))));
         assert!(!scfg.local_only);
+
+        let (hcmd, _) = parse_args(&["hooks".into(), "install".into()]).expect("hooks ok");
+        assert!(matches!(hcmd, Command::Hooks { action } if action == "install"));
+        assert!(parse_args(&["hooks".into()]).is_err());
+        assert!(parse_args(&["hooks".into(), "bad".into()]).is_err());
 
         for bad in [
             vec!["explain"],

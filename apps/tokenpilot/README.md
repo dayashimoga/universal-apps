@@ -24,6 +24,7 @@ Minimize unnecessary AI tokens, repeated codebase scans, and context rediscovery
 cargo test --manifest-path crates/Cargo.toml
 cargo build --manifest-path crates/Cargo.toml --release --bin tokenpilot
 pnpm install --frozen-lockfile && pnpm build && pnpm test && pnpm package
+./crates/target/release/tokenpilot hooks install --workspace .
 ./crates/target/release/tokenpilot serve --workspace . --port 4173 --static-dir packages/tp-webview/dist
 ```
 - **Local Web UI & Daemon:** `http://127.0.0.1:4173` (HTTP `POST /rpc` + WebSocket `ws://127.0.0.1:4173/rpc`)

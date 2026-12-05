@@ -135,6 +135,28 @@ fn cli_binary_executes_version_help_health_index_status_and_search() {
     assert!(sel.status.success());
     assert!(String::from_utf8_lossy(&sel.stdout).contains("selected_tests"));
 
+    fs::create_dir_all(dir.path().join(".git/hooks")).unwrap();
+    let h_inst = Command::new(bin)
+        .args(["hooks", "install", "--workspace", &ws])
+        .output()
+        .expect("hooks install");
+    assert!(h_inst.status.success());
+    assert!(String::from_utf8_lossy(&h_inst.stdout).contains(r#""post_commit_installed": true"#));
+
+    let h_stat = Command::new(bin)
+        .args(["hooks", "status", "--workspace", &ws])
+        .output()
+        .expect("hooks status");
+    assert!(h_stat.status.success());
+    assert!(String::from_utf8_lossy(&h_stat.stdout).contains(r#""post_checkout_installed": true"#));
+
+    let h_uninst = Command::new(bin)
+        .args(["hooks", "uninstall", "--workspace", &ws])
+        .output()
+        .expect("hooks uninstall");
+    assert!(h_uninst.status.success());
+    assert!(String::from_utf8_lossy(&h_uninst.stdout).contains(r#""post_commit_installed": false"#));
+
     let bad = Command::new(bin).arg("--bogus").output().expect("bad");
     assert!(!bad.status.success());
 }

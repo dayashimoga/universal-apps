@@ -68,6 +68,17 @@
           "type": "string",
           "default": "",
           "description": "Optional explicit path to the tokenpilot CLI binary."
+        },
+        "tokenpilot.indexing.autoWatch": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically re-index changed source files on save/create/delete."
+        },
+        "tokenpilot.indexing.debounceMs": {
+          "type": "number",
+          "default": 800,
+          "minimum": 100,
+          "description": "Debounce delay in milliseconds before triggering incremental re-indexing."
         }
       }
     }

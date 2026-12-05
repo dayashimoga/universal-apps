@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { HealthStatus, StdioRpcClient } from "./rpcClient.js";
+import { IndexWatchCoordinator } from "./watchCoordinator.js";
 import { WebviewInboundMessage, WebviewMessageRouter } from "./webviewHost.js";
 
 class StatusTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
@@ -123,8 +124,46 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   };
 
+  const autoWatch = cfg.get<boolean>("indexing.autoWatch") ?? true;
+  const debounceMs = cfg.get<number>("indexing.debounceMs") ?? 800;
+
+  const watchCoordinator = new IndexWatchCoordinator(debounceMs, {
+    runIndex: () => client.call("index.run"),
+    onComplete: async (stats) => {
+      try {
+        const health = await client.ping();
+        statusProvider.updateStatus(health, null);
+        statusBar.text = `$(pulse) TokenPilot v${health.core_version}`;
+      } catch {
+        // ignore transient ping failure
+      }
+      if (activePanel) {
+        await activePanel.webview.postMessage({ type: "indexUpdated", stats });
+      }
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      statusProvider.updateStatus(null, msg);
+    },
+  });
+
+  const watcherDisposables: vscode.Disposable[] = [watchCoordinator];
+  if (autoWatch) {
+    const fsWatcher = vscode.workspace.createFileSystemWatcher("**/*");
+    watcherDisposables.push(
+      fsWatcher,
+      fsWatcher.onDidChange((uri) => watchCoordinator.notifyChange(uri.fsPath)),
+      fsWatcher.onDidCreate((uri) => watchCoordinator.notifyChange(uri.fsPath)),
+      fsWatcher.onDidDelete((uri) => watchCoordinator.notifyChange(uri.fsPath)),
+      vscode.workspace.onDidSaveTextDocument((doc) =>
+        watchCoordinator.notifyChange(doc.uri.fsPath),
+      ),
+    );
+  }
+
   context.subscriptions.push(
     statusBar,
+    ...watcherDisposables,
     vscode.window.registerTreeDataProvider("tokenpilot.statusView", statusProvider),
     vscode.commands.registerCommand("tokenpilot.healthCheck", runHealth),
     vscode.commands.registerCommand("tokenpilot.openDashboard", () => {

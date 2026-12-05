@@ -234,6 +234,8 @@
         capturedPromptText = ev.data.text;
         capturedSourceLabel = ev.data.source ?? "IDE";
         activeTab = "prompt";
+      } else if (ev.data?.type === "indexUpdated") {
+        void refreshAll();
       }
     };
     window.addEventListener("message", onMsg);

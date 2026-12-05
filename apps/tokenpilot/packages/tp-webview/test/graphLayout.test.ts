@@ -28,7 +28,10 @@ describe("graphLayout & WebviewBridge", () => {
     await expect(bridge.call("health.ping")).rejects.toThrow("Standalone preview");
 
     const origFetch = globalThis.fetch;
+    const origWebSocket = globalThis.WebSocket;
     try {
+      // Force deterministic HTTP fallback in unit test regardless of live daemon on :4173
+      globalThis.WebSocket = undefined as unknown as typeof WebSocket;
       globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
         if (String(url).endsWith("/api/health")) {
           return new Response(JSON.stringify({ status: "ok", mode: "daemon" }), { status: 200 });
@@ -55,6 +58,7 @@ describe("graphLayout & WebviewBridge", () => {
       expect(opened).toBe("crates/tp-core/src/lib.rs:12");
     } finally {
       globalThis.fetch = origFetch;
+      globalThis.WebSocket = origWebSocket;
     }
 
     const posted: unknown[] = [];
