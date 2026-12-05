@@ -73,7 +73,7 @@ func test_render_snapshot_drives_camera_shader_traffic_and_a11y() -> void:
 	bridge.render_snapshot(snap)
 
 	assert_almost_eq(float(mat.get_shader_parameter("road_scroll_m")), 42.5, 0.01)
-	assert_almost_eq(float(mat.get_shader_parameter("wetness")), 0.88, 0.01)
+	assert_almost_eq(float(mat.get_shader_parameter("wetness")), 0.92, 0.01)
 	assert_gt(cam.fov, 74.0)
 
 	var env_node := r3d.get_node("WorldEnvironment") as WorldEnvironment
@@ -137,4 +137,43 @@ func test_vehicle_factory_3d_builds_all_seven_archetypes_and_spins_wheels() -> v
 	bridge.render_snapshot(snap)
 	var rot_b: float = r3d._hero_rig["wheels"][0].rotation.x
 	assert_ne(rot_a, rot_b, "Wheels rotate smoothly as road scrolls")
+	bridge.free()
+
+
+func test_environment_director_cycles_three_biomes_and_gpu_particles() -> void:
+	var bridge := RRRendererBridge.new()
+	var r3d := bridge.get_renderer_3d()
+	var dir_node := r3d.get_node_or_null("EnvironmentDirector3D") as RREnvironmentDirector3D
+	assert_true(dir_node != null, "EnvironmentDirector3D attached")
+
+	var snap := {
+		"distance_m": 100.0,
+		"road_scroll_m": 100.0,
+		"weather": "clear",
+		"speed_kmh": 120,
+		"player": {"archetype": "hero", "x_m": 0.0, "color": "#FF3B30"},
+		"traffic": [],
+		"pickups": [],
+		"ghost": {},
+	}
+	bridge.graphics_quality = "high"
+	bridge.render_snapshot(snap)
+	assert_eq(dir_node.get_current_biome(), "canyon")
+	assert_true((dir_node.get_node("BiomeCanyon") as Node3D).visible)
+	assert_false((dir_node.get_node("RainGPUParticles") as GPUParticles3D).emitting)
+	assert_true((dir_node.get_node("TireSprayGPUParticles") as GPUParticles3D).emitting)
+
+	snap["distance_m"] = 600.0
+	bridge.render_snapshot(snap)
+	assert_eq(dir_node.get_current_biome(), "metropolis")
+	assert_true((dir_node.get_node("BiomeMetropolis") as Node3D).visible)
+
+	snap["distance_m"] = 1200.0
+	snap["weather"] = "neon_rain"
+	bridge.reduced_flash = true
+	bridge.render_snapshot(snap)
+	assert_eq(dir_node.get_current_biome(), "storm")
+	assert_true((dir_node.get_node("BiomeStormOverpass") as Node3D).visible)
+	assert_true((dir_node.get_node("RainGPUParticles") as GPUParticles3D).emitting)
+	assert_almost_eq(dir_node.get_lightning_intensity(), 0.0, 0.001)
 	bridge.free()

@@ -19,6 +19,7 @@ var _sun_light: DirectionalLight3D
 var _road_mat: ShaderMaterial
 var _horizon_sun: MeshInstance3D
 var _hazard_lanes: Array[MeshInstance3D] = []
+var _env_director: RREnvironmentDirector3D
 
 var _lamps: Array[Dictionary] = []
 var _traffic_pools: Dictionary = {}
@@ -37,6 +38,9 @@ func _init() -> void:
 	_setup_camera_and_lights()
 	_setup_highway_geometry()
 	_setup_hero_and_pools()
+	_env_director = RREnvironmentDirector3D.new()
+	_env_director.name = "EnvironmentDirector3D"
+	add_child(_env_director)
 
 
 func render_snapshot(snapshot: Dictionary) -> void:
@@ -324,12 +328,12 @@ func _update_environment_and_shader(snapshot: Dictionary, pal: Dictionary) -> vo
 	var high_fx := graphics_quality != "low"
 
 	_env.glow_enabled = high_fx
-	_env.fog_density = (
-		0.015 if weather == "cyber_fog" else (0.011 if weather == "neon_rain" else 0.0072)
+	_env_director.update_environment(
+		snapshot, _sky_mat, _env, _sun_light, graphics_quality, reduced_flash
 	)
-	_env.fog_light_color = Color("#2C1154") if weather == "cyber_fog" else Color("#120A2A")
 
-	var wet_amt := 0.88 if weather == "neon_rain" else (0.62 if weather == "cyber_fog" else 0.45)
+	var is_storm := weather == "neon_rain" or _env_director.get_current_biome() == "storm"
+	var wet_amt := 0.92 if is_storm else (0.64 if weather == "cyber_fog" else 0.48)
 	_road_mat.set_shader_parameter("road_scroll_m", scroll)
 	_road_mat.set_shader_parameter("wetness", wet_amt)
 	_road_mat.set_shader_parameter("lane_color", pal["lane"])
@@ -337,6 +341,7 @@ func _update_environment_and_shader(snapshot: Dictionary, pal: Dictionary) -> vo
 
 	var sun_mat := _horizon_sun.material_override as StandardMaterial3D
 	sun_mat.albedo_color = Color(pal["lane"]).lightened(0.15)
+	_horizon_sun.visible = _env_director.get_current_biome() != "storm"
 
 
 func _update_camera(snapshot: Dictionary) -> void:

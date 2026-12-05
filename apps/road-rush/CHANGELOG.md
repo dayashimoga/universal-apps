@@ -32,3 +32,8 @@ Append-only history for `apps/road-rush`.
 - Built procedural multi-part 3D vehicle assemblies (`src/render/vehicle_factory_3d.gd`, `RRVehicleFactory3D`) for all 7 archetypes: aerodynamic `hero` supercar (front splitter, sloped hood, fastback dark glass cockpit, GT rear wing, neon underglow, `SpotLight3D` beam), `coupe`, `sedan`, `truck` (cab + articulated box trailer + exhaust stacks), `bus` (wrap windows + roof HVAC pods), `moto` (fairing + forks + inline wheels), and armored `boss` Juggernaut gunship with spinning VTOL rotors.
 - Wired archetype-pooled 3D vehicles, wheel-spin rotation, additive headlight cones, dynamic brake-light glow, and quality toggles in `renderer_bridge_3d.gd`.
 - Verified `gdlint` clean, `8/8` GUT suites (`23/23` tests, `246` assertions via `test_renderer_3d.gd`), and GTX 1650 Ti GPU vehicle lineup & Boss captures (`GPU_EXIT=0`).
+
+### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.3 (Phase 13.1 Complete)
+- Built dynamic biome & weather director (`src/render/environment_director_3d.gd`, `RREnvironmentDirector3D`) with 3 scrolling 3D roadside biomes: **Synthwave Canyon** (faceted glowing peaks, neon palms, highway portal arches), **Cyber Metropolis** (skyscrapers with cyan/magenta neon window strips & overhead hologram gantry bridges), and **Storm Overpass** (concrete viaduct piers, steel trusses, amber beacons & `reduced_flash`-gated lightning flashes).
+- Added real `GPUParticles3D` slanting neon rain (`RainGPUParticles`) and speed-gated tire road spray (`TireSprayGPUParticles`), plus smooth sky/fog transitions wired into `renderer_bridge_3d.gd`.
+- Verified `gdlint` clean, `8/8` GUT suites (`24/24` tests, `257` assertions via `test_renderer_3d.gd`), and GTX 1650 Ti GPU screenshots across all 3 biomes (`GPU_EXIT=0`).

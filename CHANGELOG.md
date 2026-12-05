@@ -195,3 +195,23 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Authored procedural multi-part 3D vehicle assemblies (`apps/road-rush/src/render/vehicle_factory_3d.gd`, `RRVehicleFactory3D`) across all 7 archetypes: aerodynamic `hero` supercar (front splitter, sloped hood, fastback tinted canopy, twin-pylon GT rear spoiler, neon underglow, `SpotLight3D` + additive cones), `coupe`, `sedan`, `truck` (cab + articulated cargo trailer + exhaust stacks), `bus` (wrap windows + roof HVAC pods), `moto` (fairing + fork + centered wheels), and armored `boss` Juggernaut gunship with spinning VTOL rotors.
 - Wired archetype-pooled 3D assemblies, wheel rotation proportional to `road_scroll_m`, dynamic brake-light glow, headlight cones, and quality scaling into `renderer_bridge_3d.gd`.
 - Verified `gdlint` clean, `8/8` GUT suites (`23/23` tests, `246` assertions), GTX 1650 Ti GPU vehicle lineup & Boss captures (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.3 (Phase 13.1 Complete)
+- Built 3D biome & weather director (`apps/road-rush/src/render/environment_director_3d.gd`, `RREnvironmentDirector3D`) wired into `renderer_bridge_3d.gd`: **Synthwave Canyon** (faceted neon mountains, stylized neon palms, tunnel arches), **Cyber Metropolis** (tall neon-window skyscrapers & overhead hologram gantry bridges), and **Storm Overpass** (concrete piers, steel trusses, amber beacons & `reduced_flash`-gated lightning flashes).
+- Added real `GPUParticles3D` slanted rain streaks (`RainGPUParticles`) and speed-gated tire road spray (`TireSprayGPUParticles`), plus smooth sky/fog lighting transitions tied to weather, speed, and biome.
+- Verified `gdlint` clean, `8/8` GUT suites (`24/24` tests, `257` assertions via `test_renderer_3d.gd`), GTX 1650 Ti GPU screenshots across all 3 biomes (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.1
+- Built Godot 4 `Node3D` PBR & HDR Bloom renderer (`apps/road-rush/src/render/renderer_bridge_3d.gd`, `src/render/shaders/wet_asphalt.gdshader`) behind `RRRendererBridge` (`renderer_bridge.gd`) and `Main.tscn` (`Node`), leaving deterministic simulation (`src/sim/`) 100% untouched.
+- Added `WorldEnvironment` (`TONE_MAPPER_ACES`, `glow_enabled`, `ProceduralSkyMaterial`, exponential fog), dynamic FOV `ChaseCamera3D`, procedural wet-asphalt PBR puddle/grain/neon-lane spatial shader, raised concrete curbs, metallic guardrails with neon trims, `OmniLight3D` streetlamp pools, and horizon sun.
+- Verified `gdlint` clean, `8/8` GUT suites (`22/22` tests, `226` assertions via `test_renderer_3d.gd`), GTX 1650 Ti GPU visual captures, and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.2
+- Authored procedural multi-part 3D vehicle assemblies (`apps/road-rush/src/render/vehicle_factory_3d.gd`, `RRVehicleFactory3D`) across all 7 archetypes: aerodynamic `hero` supercar (front splitter, sloped hood, fastback tinted canopy, twin-pylon GT rear spoiler, neon underglow, `SpotLight3D` + additive cones), `coupe`, `sedan`, `truck` (cab + articulated cargo trailer + exhaust stacks), `bus` (wrap windows + roof HVAC pods), `moto` (fairing + fork + centered wheels), and armored `boss` Juggernaut gunship with spinning VTOL rotors.
+- Wired archetype-pooled 3D assemblies, wheel rotation proportional to `road_scroll_m`, dynamic brake-light glow, headlight cones, and quality scaling into `renderer_bridge_3d.gd`.
+- Verified `gdlint` clean, `8/8` GUT suites (`23/23` tests, `246` assertions), GTX 1650 Ti GPU vehicle lineup & Boss captures (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.3 (Phase 13.1 Complete)
+- Built 3D biome & weather director (`apps/road-rush/src/render/environment_director_3d.gd`, `RREnvironmentDirector3D`) wired into `renderer_bridge_3d.gd`: **Synthwave Canyon** (faceted neon mountains, stylized neon palms, tunnel arches), **Cyber Metropolis** (tall neon-window skyscrapers & overhead hologram gantry bridges), and **Storm Overpass** (concrete piers, steel trusses, amber beacons & `reduced_flash`-gated lightning flashes).
+- Added real `GPUParticles3D` slanted rain streaks (`RainGPUParticles`) and speed-gated tire road spray (`TireSprayGPUParticles`), plus smooth sky/fog lighting transitions tied to weather, speed, and biome.
+- Verified `gdlint` clean, `8/8` GUT suites (`24/24` tests, `257` assertions via `test_renderer_3d.gd`), GTX 1650 Ti GPU screenshots across all 3 biomes (`GPU_EXIT=0`), and `secret_scan.py` clean.
