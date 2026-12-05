@@ -582,8 +582,24 @@ fn reference_sqlite_store_crud_and_ics_roundtrip() {
     ));
     assert!(plist.contains(r#""themeId":"glass""#), "{plist}");
     let rexp = dispatch_json_command(
-        r#"{"op":"rrule_expand","params":{"dtstart":"2026-12-01","rrule":"FREQ=DAILY;COUNT=3","exdates":["2026-12-02"],"rdates":["2026-12-10"],"max_instances":10}}"#,
+        r#"{"op":"rrule_expand","params":{"dtstart":"2026-12-01","rrule":"FREQ=DAILY;COUNT=3","exdates":["2026-12-02",{"year":2026,"month":12,"day":3}],"rdates":["2026-12-10"],"max_instances":10}}"#,
     );
     assert!(rexp.contains(r#""day":1"#) && !rexp.contains(r#""day":2"#) && rexp.contains(r#""day":10"#), "{rexp}");
+    for err_cmd in [
+        r#"{"op":"rrule_expand","params":{"dtstart":"2026-12-01","exdates":["bad"]}}"#,
+        r#"{"op":"store_replace","params":{}}"#,
+        r#"{"op":"pref_set","params":{"db_path":"x"}}"#,
+        r#"{"op":"pref_get","params":{"db_path":"x"}}"#,
+        r#"{"op":"pref_list","params":{}}"#,
+        r#"{"op":"ics_serialize","params":{"events":"bad"}}"#,
+    ] {
+        assert!(dispatch_json_command(err_cmd).contains(r#""ok":false"#), "{err_cmd}");
+    }
+    assert!(parse_ics("BEGIN:VEVENT\nSUMMARY:NoStart\nEND:VEVENT").is_err());
+    let folded = parse_ics("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:f1\r\nSUMMARY:Part1\r\n\tPart2\r\nDTSTART:20260501\r\nEND:VEVENT\r\nEND:VCALENDAR").unwrap();
+    assert_eq!(folded[0].summary, "Part1Part2");
+    assert!(julian_to_jdn(CivilDate::new(2026, 13, 1)).is_err());
+    assert!(islamic_tabular_to_jdn(1446, 0, 1).is_err());
+    assert!(hebrew_to_jdn(5785, 0, 1).is_err());
     let _ = std::fs::remove_dir_all(&temp_dir);
 }

@@ -240,4 +240,91 @@ fn live_local_ollama_probe_and_measured_execution_record_sqlite_usage() {
     assert!(ant_raw.to_ascii_lowercase().contains("x-api-key: local-dummy"));
     assert_eq!(ant_res.response_text, "Anthropic ok.");
     assert_eq!(ant_res.measured_total_tokens, 280);
+
+    // Exercise provider probe normalization, empty prompt, unrecognized response, and RPC branches cleanly
+    let empty_err = execute_provider_request(
+        &store,
+        true,
+        &ProviderExecuteRequest {
+            provider: "ollama".to_string(),
+            endpoint: None,
+            model: "qwen".to_string(),
+            prompt: "   ".to_string(),
+            api_key: None,
+            task_id: "e1".to_string(),
+            orig_tokens: None,
+            avoided_context_tokens: 0,
+            redact_secrets: false,
+            cost_per_million_input: 0.0,
+            cost_per_million_output: 0.0,
+        },
+    );
+    assert!(matches!(empty_err, Err(ProviderError::InvalidEndpoint(_))));
+
+    let (unrec_url, unrec_handle) = spawn_single_response_server(json!({"unrelated": 1}).to_string());
+    let unrec_err = execute_provider_request(
+        &store,
+        true,
+        &ProviderExecuteRequest {
+            provider: "openai_compatible".to_string(),
+            endpoint: Some(format!("{unrec_url}/v1/chat/completions")),
+            model: "gpt-4o".to_string(),
+            prompt: "hi".to_string(),
+            api_key: None,
+            task_id: "e2".to_string(),
+            orig_tokens: None,
+            avoided_context_tokens: 0,
+            redact_secrets: false,
+            cost_per_million_input: 0.0,
+            cost_per_million_output: 0.0,
+        },
+    );
+    let _ = unrec_handle.join();
+    assert!(matches!(unrec_err, Err(ProviderError::Parse(_))));
+
+    let non_loop_probe = probe_ollama_models(Some("https://example.com/api/chat"));
+    assert!(!non_loop_probe.available);
+    assert!(probe_ollama_models(Some("http://127.0.0.1:9/api/generate")).error.is_some());
+
+    let (bad_json_url, bad_json_handle) = spawn_single_response_server("not-json".to_string());
+    let bad_probe = probe_ollama_models(Some(&format!("{bad_json_url}/api/tags")));
+    let _ = bad_json_handle.join();
+    assert!(!bad_probe.available && bad_probe.error.unwrap().contains("invalid JSON"));
+
+    std::fs::write(dir.path().join("sample.rs"), "pub fn demo() {}\n").unwrap();
+    let redact_cmd = format!(
+        r#"{{"jsonrpc":"2.0","id":25,"method":"privacy.redact","params":{{"text":"{}"}}}}"#,
+        ["ghp_", "1234567890abcdef1234567890abcdef1234"].concat()
+    );
+    let mut rpc_cmds: Vec<String> = [
+        r#"{"jsonrpc":"2.0","id":10,"method":"workspace.read_file","params":{"rel_path":""}}"#,
+        r#"{"jsonrpc":"2.0","id":11,"method":"workspace.read_file","params":{"rel_path":"missing.rs"}}"#,
+        r#"{"jsonrpc":"2.0","id":12,"method":"workspace.read_file","params":{"rel_path":"sample.rs"}}"#,
+        r#"{"jsonrpc":"2.0","id":13,"method":"index.run","params":{}}"#,
+        r#"{"jsonrpc":"2.0","id":14,"method":"index.status","params":{}}"#,
+        r#"{"jsonrpc":"2.0","id":15,"method":"symbols.search","params":{"query":"demo"}}"#,
+        r#"{"jsonrpc":"2.0","id":16,"method":"semantic.search","params":{"query":"demo"}}"#,
+        r#"{"jsonrpc":"2.0","id":17,"method":"context.pack","params":{"bad":1}}"#,
+        r#"{"jsonrpc":"2.0","id":18,"method":"memory.put","params":{"bad":1}}"#,
+        r#"{"jsonrpc":"2.0","id":19,"method":"prompt.optimize","params":{"prompt":"hi","mode":"invalid_mode"}}"#,
+        r#"{"jsonrpc":"2.0","id":20,"method":"prompt.optimize","params":{"prompt":"Please audit module","mode":"balanced"}}"#,
+        r#"{"jsonrpc":"2.0","id":21,"method":"prompt.audit.list","params":{"limit":5}}"#,
+        r#"{"jsonrpc":"2.0","id":22,"method":"prompt.audit.approve","params":{"id":1,"edited_prompt":"hi"}}"#,
+        r#"{"jsonrpc":"2.0","id":23,"method":"analytics.record","params":{"bad":1}}"#,
+        r#"{"jsonrpc":"2.0","id":24,"method":"privacy.set","params":{"bad":1}}"#,
+        r#"{"jsonrpc":"2.0","id":26,"method":"provider.execute","params":{"bad":1}}"#,
+    ]
+    .into_iter()
+    .map(str::to_string)
+    .collect();
+    rpc_cmds.push(redact_cmd);
+    for rpc_cmd in &rpc_cmds {
+        let resp = handle_rpc_line(rpc_cmd, &cfg);
+        assert!(resp.error.is_some() || resp.result.is_some(), "handled rpc: {rpc_cmd}");
+    }
+    let gate_ok = handle_rpc_line(
+        r#"{"jsonrpc":"2.0","id":20,"method":"privacy.upload_gate","params":{"planned_tokens":50}}"#,
+        &cfg,
+    );
+    assert!(gate_ok.error.is_none());
 }
