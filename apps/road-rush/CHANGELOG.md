@@ -22,3 +22,8 @@ Append-only history for `apps/road-rush`.
 
 ### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.3
 - Added self-contained standalone `.github/workflows/ci.yml` (`gdlint`, Godot `4.3.0` `--import` & headless GUT suite).
+
+### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.1
+- Built Godot 4 `Node3D` PBR wet-asphalt/bloom renderer (`src/render/renderer_bridge_3d.gd`, `src/render/shaders/wet_asphalt.gdshader`) behind `RRRendererBridge` (`src/render/renderer_bridge.gd`) while leaving `src/sim/` untouched.
+- Added `WorldEnvironment` (ACES Filmic tonemapping, HDR Glow/Bloom, Exponential Fog, `ProceduralSkyMaterial`), speed-responsive `ChaseCamera3D`, procedural wet-asphalt puddle & glowing lane shader, raised concrete curbs, brushed metallic guardrails, glowing streetlamps with `OmniLight3D` fixtures, and horizon solar disc.
+- Verified `8/8` GUT suites (`22/22` tests, `226` assertions including `test_renderer_3d.gd`), `gdlint` clean, and GTX 1650 Ti GPU captures (`OpenGL API 3.3.0`).

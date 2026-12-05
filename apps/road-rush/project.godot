@@ -7,7 +7,7 @@ config_version=5
 [application]
 
 config/name="Road Rush"
-config/description="Neon 2D/2.5D arcade driving and obstruction-avoidance game."
+config/description="Neon 3D arcade driving and obstruction-avoidance game."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
