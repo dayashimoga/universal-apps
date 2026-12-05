@@ -125,7 +125,8 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension"
           pnpm install --frozen-lockfile
-          pnpm run package -- --out "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension/tokenpilot.vsix" 2>&1 | tee "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension/build.log"
+          pnpm run package 2>&1 | tee "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension/build.log"
+          cp packages/tp-extension/tokenpilot.vsix "$GITHUB_WORKSPACE/dist/tokenpilot-vscode-extension/tokenpilot.vsix"
       - uses: ./.github/actions/emit-artifact-metadata
         with:
           artifact_dir: dist/tokenpilot-vscode-extension
