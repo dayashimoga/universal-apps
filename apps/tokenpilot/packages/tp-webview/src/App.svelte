@@ -66,6 +66,9 @@
   let ctxBudget = $state(1500);
   let ctxChunks = $state<ContextChunk[]>([]);
   let ctxTokens = $state(0);
+  let ctxRawTokens = $state(0);
+  let ctxReductionPct = $state(0);
+  let ctxSemanticHits = $state(0);
   let ctxDedup = $state(0);
   let ctxStale = $state<string[]>([]);
 
@@ -204,11 +207,17 @@
       const pack = await bridge.call<{
         chunks: ContextChunk[];
         total_estimated_tokens: number;
+        raw_workspace_tokens_estimate?: number;
+        reduction_vs_raw_pct?: number;
+        semantic_matches_count?: number;
         deduplicated_count: number;
         stale_files_reloaded: string[];
       }>("context.pack", { query: ctxQuery.trim(), token_budget: ctxBudget });
       ctxChunks = pack.chunks ?? [];
       ctxTokens = pack.total_estimated_tokens ?? 0;
+      ctxRawTokens = pack.raw_workspace_tokens_estimate ?? 0;
+      ctxReductionPct = pack.reduction_vs_raw_pct ?? 0;
+      ctxSemanticHits = pack.semantic_matches_count ?? 0;
       ctxDedup = pack.deduplicated_count ?? 0;
       ctxStale = pack.stale_files_reloaded ?? [];
     } catch (err) {
@@ -484,7 +493,7 @@
       </div>
       {#if ctxChunks.length > 0}
         <p class="tp-meta">
-          Packed <strong>{ctxTokens}</strong> / {ctxBudget} est. tokens · Deduplicated: {ctxDedup}
+          Packed <strong>{ctxTokens}</strong> / {ctxBudget} est. tokens ({ctxReductionPct.toFixed(1)}% saved vs {ctxRawTokens}t raw repo) · Semantic hits: {ctxSemanticHits} · Deduplicated: {ctxDedup}
           {ctxStale.length > 0 ? ` · Live-reloaded stale files: ${ctxStale.join(", ")}` : ""}
         </p>
         <div class="tp-grid">

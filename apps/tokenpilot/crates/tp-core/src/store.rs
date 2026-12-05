@@ -1,6 +1,7 @@
 //! SQLite + FTS5 persistent repository knowledge store and incremental invalidator.
 
 use crate::parser::parse_source;
+use crate::semantic::{extract_semantic_features, rebuild_idf_in_tx};
 use crate::walker::{sha256_hex, walk_workspace};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -152,6 +153,19 @@ impl IndexStore {
                 daily_token_budget INTEGER NOT NULL DEFAULT 100000,
                 allow_external_upload INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS semantic_vectors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+                rel_path TEXT NOT NULL,
+                symbol_name TEXT NOT NULL,
+                start_line INTEGER NOT NULL,
+                end_line INTEGER NOT NULL,
+                tf_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS semantic_idf (
+                term TEXT PRIMARY KEY,
+                idf REAL NOT NULL
+            );
             ",
         )?;
         Ok(Self { conn, db_path })
@@ -238,6 +252,19 @@ impl IndexStore {
             )?;
             let file_id = tx.last_insert_rowid();
             let parsed = parse_source(&file.language, &file.content);
+            let lines_cache: Vec<&str> = file.content.lines().collect();
+
+            if parsed.symbols.is_empty() {
+                let preview: String = lines_cache.iter().take(60).copied().collect::<Vec<_>>().join("\n");
+                let tf = extract_semantic_features(&format!("{} {}", file.rel_path, preview));
+                if let Ok(tf_json) = serde_json::to_string(&tf) {
+                    tx.execute(
+                        "INSERT INTO semantic_vectors (file_id, rel_path, symbol_name, start_line, end_line, tf_json)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                        params![file_id, file.rel_path, file.rel_path, 1u32, (lines_cache.len() as u32).max(1), tf_json],
+                    )?;
+                }
+            }
 
             for sym in &parsed.symbols {
                 tx.execute(
@@ -250,6 +277,21 @@ impl IndexStore {
                     "INSERT INTO symbols_fts (symbol_id, name, signature, rel_path, kind) VALUES (?1, ?2, ?3, ?4, ?5)",
                     params![sym_id, sym.name, sym.signature, file.rel_path, sym.kind],
                 )?;
+                let s_idx = sym.start_line.saturating_sub(1) as usize;
+                let e_idx = (sym.end_line as usize).min(lines_cache.len());
+                let body = if s_idx < e_idx {
+                    lines_cache[s_idx..e_idx].join("\n")
+                } else {
+                    sym.signature.clone()
+                };
+                let tf = extract_semantic_features(&format!("{} {} {} {}", file.rel_path, sym.name, sym.signature, body));
+                if let Ok(tf_json) = serde_json::to_string(&tf) {
+                    tx.execute(
+                        "INSERT INTO semantic_vectors (file_id, rel_path, symbol_name, start_line, end_line, tf_json)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                        params![file_id, file.rel_path, sym.name, sym.start_line, sym.end_line, tf_json],
+                    )?;
+                }
             }
 
             for edge in &parsed.edges {
@@ -264,6 +306,9 @@ impl IndexStore {
         }
 
         let stale_memories_marked = Self::invalidate_stale_memories(&tx, &changed_paths)?;
+        if files_indexed > 0 || files_removed > 0 {
+            rebuild_idf_in_tx(&tx)?;
+        }
         if let Some(ref head) = git_head {
             tx.execute(
                 "INSERT INTO meta (key, value) VALUES ('git_head', ?1)

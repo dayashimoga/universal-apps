@@ -37,6 +37,7 @@
 - `symbols(id, file_id, name, kind, signature, start_line, end_line, doc_summary)`
 - `edges(src_symbol_id, dst_symbol_id, edge_kind, target_path, weight)` (`imports`, `calls`, `tests`, `implements_req`)
 - `symbols_fts` (`VIRTUAL TABLE USING fts5` on symbol name, signature, `rel_path`, doc)
+- `semantic_vectors(id, file_id, rel_path, symbol_name, start_line, end_line, tf_json)` & `semantic_idf(term, idf)` (deterministic identifier + char-3gram TF-IDF sparse vectors for semantic retrieval)
 - `memory_entries(id, category, key, content, source_refs_json, source_hashes_json, freshness, updated_at)`
 - `prompt_audit(id, mode, model, orig_tokens, opt_tokens, retention_ok, warnings_json, approved, created_at)`
 - `usage_events(id, task_id, model, measurement_type, input_tokens, output_tokens, avoided_tokens, created_at)`

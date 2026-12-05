@@ -25,6 +25,7 @@ const ALLOWED_WEBVIEW_RPC_METHODS = new Set([
   "index.run",
   "index.status",
   "symbols.search",
+  "semantic.search",
   "graph.export",
   "graph.neighbors",
   "graph.trace",

@@ -164,4 +164,99 @@ fn rpc_exposes_graph_neighbors_trace_and_context_pack() {
         &cfg,
     );
     assert_eq!(c.result.unwrap()["chunks"][0]["rel_path"], "src/retriever.ts");
+
+    let sem = handle_rpc_line(
+        r#"{"jsonrpc":"2.0","id":6,"method":"semantic.search","params":{"query":"scoring helper match","limit":5}}"#,
+        &cfg,
+    );
+    assert!(sem.error.is_none());
+    assert!(!sem.result.unwrap()["matches"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn local_semantic_retrieval_and_token_reduction_benchmark() {
+    use tp_core::semantic::{extract_semantic_features, tfidf_cosine_similarity};
+
+    let dir = TempDir::new().expect("tempdir");
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("tests")).unwrap();
+
+    // Target auth/session files + test (should be retained 100%)
+    fs::write(
+        root.join("src/bearer_session.ts"),
+        "export interface SessionClaims { userId: string; expiresAt: number; }\nexport function validateCredentialTimeout(token: string, nowSec: number): boolean {\n  return token.length > 10 && nowSec < 9999999999;\n}\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/auth_gateway.ts"),
+        "import { validateCredentialTimeout } from './bearer_session';\nexport function authenticateRequest(header: string, clock: number): boolean {\n  return validateCredentialTimeout(header.trim(), clock);\n}\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("tests/auth_gateway.test.ts"),
+        "import { authenticateRequest } from '../src/auth_gateway';\ndescribe('authenticateRequest', () => {\n  it('validates session expiry', () => authenticateRequest('tok_1234567890', 100));\n});\n",
+    )
+    .unwrap();
+
+    // Realistic multi-file noise / unrelated domain files inflating raw dump
+    for (idx, domain) in [
+        "billing_ledger",
+        "invoice_pdf",
+        "shipping_tracker",
+        "warehouse_bins",
+        "telemetry_exporter",
+        "email_templates",
+        "tax_calculator",
+        "csv_importer",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let mut body = format!("// Domain module {domain}\n");
+        for fn_i in 0..10 {
+            body.push_str(&format!(
+                "export function {domain}_handler_{fn_i}(input: number): number {{ return input + {idx} + {fn_i}; }}\n"
+            ));
+        }
+        fs::write(root.join(format!("src/{domain}.ts")), body).unwrap();
+    }
+
+    let cfg = CoreConfig::new(root.to_path_buf(), true).unwrap();
+    let mut store = IndexStore::open(cfg.db_path()).unwrap();
+    store.index_workspace(root).unwrap();
+
+    // 1. Conceptual query (partial stem/semantic match: "validateCredentialTimeout" / "authenticate")
+    let sem_hits = store.search_semantic("credential validation expiry timeout session", 5).unwrap();
+    assert!(!sem_hits.is_empty());
+    assert_eq!(sem_hits[0].rel_path, "src/bearer_session.ts");
+    assert!(store.search_semantic("   ", 5).unwrap().is_empty());
+    assert!(tfidf_cosine_similarity(&extract_semantic_features(""), &extract_semantic_features("a"), &Default::default()) == 0.0);
+
+    // 2. Refactoring / code-review benchmark query: must cut >= 45% tokens vs raw repo dump while retaining definition + caller + test
+    let pack = store
+        .build_context_pack(
+            root,
+            &ContextRequest {
+                query: "validateCredentialTimeout authenticateRequest".into(),
+                token_budget: 900,
+                max_items: 8,
+                include_neighbors: true,
+            },
+        )
+        .unwrap();
+
+    assert!(pack.raw_workspace_tokens_estimate > 500);
+    assert!(
+        pack.reduction_vs_raw_pct >= 45.0,
+        "Expected >= 45% token reduction vs raw multi-file dump, got {}% (packed={}, raw={})",
+        pack.reduction_vs_raw_pct,
+        pack.total_estimated_tokens,
+        pack.raw_workspace_tokens_estimate
+    );
+
+    let retained_paths: Vec<&str> = pack.chunks.iter().map(|c| c.rel_path.as_str()).collect();
+    assert!(retained_paths.contains(&"src/bearer_session.ts"));
+    assert!(retained_paths.contains(&"src/auth_gateway.ts"));
+    assert!(retained_paths.contains(&"tests/auth_gateway.test.ts"));
 }

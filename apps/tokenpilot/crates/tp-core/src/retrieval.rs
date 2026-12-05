@@ -46,6 +46,9 @@ pub struct ContextPack {
     pub query: String,
     pub token_budget: usize,
     pub total_estimated_tokens: usize,
+    pub raw_workspace_tokens_estimate: usize,
+    pub reduction_vs_raw_pct: f64,
+    pub semantic_matches_count: usize,
     pub deduplicated_count: usize,
     pub stale_files_reloaded: Vec<String>,
     pub chunks: Vec<ContextChunk>,
@@ -87,6 +90,9 @@ impl IndexStore {
                 query: req.query.clone(),
                 token_budget: req.token_budget,
                 total_estimated_tokens: 0,
+                raw_workspace_tokens_estimate: 0,
+                reduction_vs_raw_pct: 0.0,
+                semantic_matches_count: 0,
                 deduplicated_count: 0,
                 stale_files_reloaded: Vec::new(),
                 chunks: Vec::new(),
@@ -136,7 +142,49 @@ impl IndexStore {
             candidates.push((m.rel_path, m.name, m.start_line, m.end_line, score, "fts5".to_string(), hash));
         }
 
+        // 2b. Local semantic TF-IDF sparse vector retrieval
+        let semantic_hits = self.search_semantic(&req.query, req.max_items * 2)?;
+        let semantic_matches_count = semantic_hits.len();
+        for m in semantic_hits {
+            let hash: String = self
+                .conn()
+                .query_row(
+                    "SELECT sha256 FROM files WHERE rel_path = ?1",
+                    [&m.rel_path],
+                    |r| r.get(0),
+                )
+                .unwrap_or_default();
+            let score = (m.similarity * 68.0).max(12.0);
+            candidates.push((
+                m.rel_path,
+                m.symbol_name,
+                m.start_line,
+                m.end_line,
+                score,
+                "semantic_vector".to_string(),
+                hash,
+            ));
+        }
+
+        // Compute file dependency centrality bonus (degree across edges)
+        let mut degree_map: HashMap<String, usize> = HashMap::new();
+        if let Ok(mut estmt) = self.conn().prepare(
+            "SELECT f.rel_path, e.target FROM edges e JOIN files f ON f.id = e.file_id",
+        ) {
+            if let Ok(erows) = estmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))) {
+                for row in erows.flatten() {
+                    *degree_map.entry(row.0).or_insert(0) += 1;
+                    *degree_map.entry(row.1).or_insert(0) += 1;
+                }
+            }
+        }
+        for c in &mut candidates {
+            let deg = degree_map.get(&c.0).copied().unwrap_or(0);
+            c.4 += (deg as f64 * 2.5).min(15.0);
+        }
+
         // 3. Optional 1-hop graph neighbor expansion around top candidate files
+        candidates.sort_by(|a, b| b.4.partial_cmp(&a.4).unwrap_or(std::cmp::Ordering::Equal));
         if req.include_neighbors && !candidates.is_empty() {
             let seed_files: Vec<String> = candidates
                 .iter()
@@ -238,10 +286,24 @@ impl IndexStore {
         let mut stale_files_reloaded: Vec<String> = stale_set.into_iter().collect();
         stale_files_reloaded.sort();
 
+        let total_workspace_bytes: i64 = self
+            .conn()
+            .query_row("SELECT COALESCE(SUM(size_bytes), 0) FROM files", [], |r| r.get(0))
+            .unwrap_or(0);
+        let raw_workspace_tokens_estimate = (total_workspace_bytes.max(0) as usize).div_ceil(4);
+        let reduction_vs_raw_pct = if raw_workspace_tokens_estimate > used_tokens && raw_workspace_tokens_estimate > 0 {
+            (((raw_workspace_tokens_estimate - used_tokens) as f64 / raw_workspace_tokens_estimate as f64) * 10_000.0).round() / 100.0
+        } else {
+            0.0
+        };
+
         Ok(ContextPack {
             query: req.query.clone(),
             token_budget: req.token_budget,
             total_estimated_tokens: used_tokens,
+            raw_workspace_tokens_estimate,
+            reduction_vs_raw_pct,
+            semantic_matches_count,
             deduplicated_count,
             stale_files_reloaded,
             chunks,

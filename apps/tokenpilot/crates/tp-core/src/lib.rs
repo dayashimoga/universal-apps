@@ -7,6 +7,7 @@ pub mod memory;
 pub mod parser;
 pub mod prompt;
 pub mod retrieval;
+pub mod semantic;
 pub mod store;
 pub mod tokenizer;
 pub mod walker;
@@ -142,7 +143,7 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                 "local_only": config.local_only,
                 "capabilities": [
                     "health.ping", "workspace.info",
-                    "index.run", "index.status", "symbols.search",
+                    "index.run", "index.status", "symbols.search", "semantic.search",
                     "graph.export", "graph.neighbors", "graph.trace", "context.pack",
                     "memory.put", "memory.list", "memory.get", "memory.delete",
                     "prompt.extract", "prompt.optimize", "prompt.audit.list", "prompt.audit.approve",
@@ -173,6 +174,16 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                     RpcResponse::ok(req_id, serde_json::json!({ "matches": matches }))
                 }
                 Err(e) => RpcResponse::err(req_id, -32000, format!("search error: {e}")),
+            }
+        }
+        "semantic.search" => {
+            let query = req.params.get("query").and_then(|v| v.as_str()).unwrap_or("");
+            let limit = req.params.get("limit").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
+            match IndexStore::open(config.db_path()).and_then(|s| s.search_semantic(query, limit)) {
+                Ok(matches) => {
+                    RpcResponse::ok(req_id, serde_json::json!({ "matches": matches }))
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("semantic search error: {e}")),
             }
         }
         "graph.export" => {

@@ -62,3 +62,8 @@ Append-only history for `apps/tokenpilot`.
 - Added `tokenpilot hooks install | status | uninstall` in `crates/tp-cli/src/hooks.rs` (`post-commit` & `post-checkout` delimited blocks preserving custom hooks + worktree support).
 - Added debounced `FileSystemWatcher` auto-indexing coordinator (`packages/tp-extension/src/watchCoordinator.ts`, `extension.ts`, `App.svelte` live `indexUpdated` refresh, `tokenpilot.indexing.*` settings).
 - Verified `28/28` Rust tests (**91.27%** `llvm-cov`), `0` clippy warnings, `9/9` Vitest tests (`5` files), `tsc --noEmit`, `pnpm audit --prod`, and `tokenpilot.vsix` (`20 files, 48.94 KB`).
+
+### 2026-12-05 — Stage 12 / Phase 12.1 / Subphase 12.1.3 (Phase 12.1 Complete)
+- Implemented local deterministic TF-IDF sparse vector index (`crates/tp-core/src/semantic.rs`, SQLite `semantic_vectors` & `semantic_idf` in `store.rs`), `semantic.search` RPC, and 4-signal retrieval fusion in `retrieval.rs` (Exact AST + FTS5 + TF-IDF Cosine + Graph Degree Centrality), surfacing savings % vs. raw repo in `ContextPack` and `App.svelte`.
+- Added `local_semantic_retrieval_and_token_reduction_benchmark` proving `>=45%` token reduction vs. raw multi-file dumps with `100%` definition/caller/test recall.
+- Verified `29/29` Rust tests (**91.55%** `llvm-cov`), `cargo audit` clean (`135` deps), `9/9` Vitest tests, `tsc --noEmit`, `pnpm audit --prod`, and `tokenpilot.vsix` (`49.06 KB`).

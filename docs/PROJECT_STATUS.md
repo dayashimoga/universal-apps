@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 12 → Phase 12.1 → Subphase 12.1.2` (**IDE FileSystemWatcher & Git Hooks Complete; Next: `S12-P12.1-SP12.1.3`**)
-**Next Action:** Implement `S12-P12.1-SP12.1.3` (local semantic n-gram TF-IDF vector index & `>=45%` token-reduction benchmark) to complete Phase 12.1.
+**Current Position:** `Stage 12 → Phase 12.1 → Subphase 12.1.3` (**Phase 12.1 Complete — Gate Reached**)
+**Next Action:** Awaiting explicit user approval to enter **Stage 12 → Phase 12.2** (`S12-P12.2-SP12.2.1`: GitNexus-grade 60 FPS Force-Directed Canvas Graph & Explorer fix).
 
 ## Stage Progress Overview
 
@@ -15,7 +15,7 @@
 | Stage 7–9 | Chrono | `DONE` (Date Engine, UI/Themes & Productivity complete) |
 | Stage 10 | Ecosystem Audit | `DONE` (Cross-app, CI, security & standalone sync @ `da04c55`) |
 | Stage 11 | V2 Foundation Hardening, Security & Live CI Proof | `DONE` (3 / 3 subphases complete) |
-| Stage 12 | TokenPilot v2 — Live Server, GitNexus Graph & Token Saver | `IN_PROGRESS` (2 / 6 subphases complete) |
+| Stage 12 | TokenPilot v2 — Live Server, GitNexus Graph & Token Saver | `IN_PROGRESS` (3 / 6 subphases; Phase 12.1 complete — awaiting Phase 12.2 approval) |
 | Stage 13 | Road Rush v2 — Realistic 3D/Shaders, Vehicles & Juice | `PENDING` (0 / 6 subphases complete) |
 | Stage 14 | Chrono v2 — Luxury 8-Theme UI, 3-Pane Calendar & FFI/Store | `PENDING` (0 / 6 subphases complete) |
 | Stage 15 | V2 Ecosystem Visual Audit, CI Proof & Standalone Sync | `PENDING` (0 / 2 subphases complete) |
@@ -51,7 +51,8 @@
 | `S11-P11.1-SP11.1.2` | CI `cargo audit`, `pnpm audit --prod`, `>90%` coverage & `gdlint` gates; live green GitHub Actions matrix across all 3 apps (`1bbc6b2`/`551442b`/`777f0ff`) | M | 8,000 | ~7,200 est. (provider exact telemetry unavailable) | `DONE` | `378bfc3` |
 | `S11-P11.1-SP11.1.3` | Self-contained standalone `.github/workflows/ci.yml` for all 3 apps + `scaffolder.py` template & ledger sync | S | 4,000 | ~3,200 est. (provider exact telemetry unavailable) | `DONE` | `44ed6d2` |
 | `S12-P12.1-SP12.1.1` | `tokenpilot serve` (`axum` HTTP/WS daemon + `bridge.ts` dual-transport auto-connect + live indexed graph `393` nodes/`3,642` edges @ `:4173`) | XL | 22,000 | ~14,600 est. (provider exact telemetry unavailable) | `DONE` | `e45e86c` |
-| `S12-P12.1-SP12.1.2` | Debounced `FileSystemWatcher` + `watchCoordinator.ts` + CLI `tokenpilot hooks install/status/uninstall` (`28/28` Rust **91.27%**, `9/9` Vitest) | L | 14,000 | ~8,600 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S12-P12.1-SP12.1.2` | Debounced `FileSystemWatcher` + `watchCoordinator.ts` + CLI `tokenpilot hooks install/status/uninstall` (`28/28` Rust **91.27%**, `9/9` Vitest) | L | 14,000 | ~8,600 est. (provider exact telemetry unavailable) | `DONE` | `2f02153` |
+| `S12-P12.1-SP12.1.3` | Local TF-IDF n-gram `semantic.rs` SQLite vectors + 4-signal retrieval fusion + `>=45%` token-reduction benchmark (`29/29` Rust **91.55%**) | XL | 22,000 | ~13,800 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Notes (non-blocking — handled by GitHub Actions runners):** Godot 4.3 installed locally via WinGet; Flutter Android `cmdline-tools`, VS Desktop C++ workload, and Apple/Xcode toolchains run on GitHub Actions CI runners; Podman Hyper-V requires Hyper-V Admin privileges.
