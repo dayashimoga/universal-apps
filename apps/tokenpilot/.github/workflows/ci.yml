@@ -48,3 +48,11 @@ jobs:
           pnpm test
           pnpm lint
           pnpm run package
+          mkdir -p dist/tokenpilot-standalone
+          cp crates/target/release/tokenpilot dist/tokenpilot-standalone/
+          cp packages/tp-extension/tokenpilot.vsix dist/tokenpilot-standalone/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tokenpilot-cli-and-vsix-standalone
+          path: dist/tokenpilot-standalone/
+          retention-days: 14

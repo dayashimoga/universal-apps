@@ -28,8 +28,16 @@ jobs:
         with:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
-      - name: Run headless GUT tests
+          include-templates: true
+      - name: Run headless GUT tests & Linux export
         run: |
           set -o pipefail
           godot --headless --path . --import
           godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit
+          mkdir -p dist/road-rush-linux
+          godot --headless --path . --export-debug "Linux" "dist/road-rush-linux/road-rush.x86_64"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-rush-linux-standalone
+          path: dist/road-rush-linux/
+          retention-days: 14

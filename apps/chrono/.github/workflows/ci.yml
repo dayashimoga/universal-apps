@@ -44,3 +44,11 @@ jobs:
           flutter test --coverage
           python3 -c "lines=open('coverage/lcov.info').read().splitlines(); lf=sum(int(l[3:]) for l in lines if l.startswith('LF:')); lh=sum(int(l[3:]) for l in lines if l.startswith('LH:')); pct=(lh/lf*100.0) if lf else 0.0; print(f'Chrono Dart LCOV coverage: {pct:.2f}% ({lh}/{lf})'); assert pct >= 90.0"
           flutter build web --release
+          mkdir -p dist/chrono-standalone
+          cp -r build/web dist/chrono-standalone/web
+          cp rust/target/release/libchrono_core.so dist/chrono-standalone/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrono-web-and-ffi-standalone
+          path: dist/chrono-standalone/
+          retention-days: 14

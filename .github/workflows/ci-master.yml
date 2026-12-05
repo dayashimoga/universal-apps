@@ -6,12 +6,12 @@ on:
     paths:
       - "apps/**"
       - "platform/**"
-      - ".github/workflows/ci-master.yml"
+      - ".github/workflows/**"
   pull_request:
     paths:
       - "apps/**"
       - "platform/**"
-      - ".github/workflows/ci-master.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
     inputs:
       app:
@@ -78,8 +78,18 @@ jobs:
             echo "run_road_rush=$([ "$APP" = 'all' ] || [ "$APP" = 'road-rush' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
             echo "run_chrono=$([ "$APP" = 'all' ] || [ "$APP" = 'chrono' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
             echo "run_tokenpilot=$([ "$APP" = 'all' ] || [ "$APP" = 'tokenpilot' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            echo "Push to main: building and testing all apps in Master All-App CI/CD."
+            echo "run_road_rush=true" >> "$GITHUB_OUTPUT"
+            echo "run_chrono=true" >> "$GITHUB_OUTPUT"
+            echo "run_tokenpilot=true" >> "$GITHUB_OUTPUT"
           else
-            CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git ls-files)
+            BASE_REF="${{ github.base_ref }}"
+            if [ -n "$BASE_REF" ] && git rev-parse "origin/$BASE_REF" >/dev/null 2>&1; then
+              CHANGED=$(git diff --name-only "origin/$BASE_REF"...HEAD)
+            else
+              CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git ls-files)
+            fi
             JSON=$(uv run --project platform platform/app-registry/validator.py --detect $CHANGED)
             echo "Detected: $JSON"
             echo "run_road_rush=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'road-rush' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
