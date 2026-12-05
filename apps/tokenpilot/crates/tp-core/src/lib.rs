@@ -6,6 +6,7 @@ pub mod intel;
 pub mod memory;
 pub mod parser;
 pub mod prompt;
+pub mod provider;
 pub mod retrieval;
 pub mod semantic;
 pub mod store;
@@ -16,6 +17,7 @@ use analytics::{redact_secrets, PrivacySettings, RecordUsageRequest};
 use intel::{decompose_task, list_prompt_templates, recommend_model_route};
 use memory::PutMemoryRequest;
 use prompt::{extract_prompt_spec, optimize_prompt, CompressionMode};
+use provider::{execute_provider_request, probe_ollama_models, ProviderError, ProviderExecuteRequest};
 use retrieval::ContextRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -148,6 +150,7 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                     "memory.put", "memory.list", "memory.get", "memory.delete",
                     "prompt.extract", "prompt.optimize", "prompt.audit.list", "prompt.audit.approve",
                     "analytics.record", "analytics.summary", "privacy.get", "privacy.set", "privacy.redact", "privacy.upload_gate",
+                    "provider.models", "provider.execute",
                     "intel.explain", "intel.impact", "intel.rca", "intel.review", "intel.select_tests", "intel.decompose", "intel.templates", "intel.route"
                 ]
             }),
@@ -446,6 +449,31 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
             match IndexStore::open(config.db_path()).and_then(|s| s.check_upload_allowed(planned)) {
                 Ok(g) => RpcResponse::ok(req_id, serde_json::to_value(g).unwrap_or(Value::Null)),
                 Err(e) => RpcResponse::err(req_id, -32000, format!("upload gate error: {e}")),
+            }
+        }
+        "provider.models" => {
+            let endpoint = req.params.get("endpoint").and_then(|v| v.as_str());
+            let probe = probe_ollama_models(endpoint);
+            RpcResponse::ok(req_id, serde_json::to_value(probe).unwrap_or(Value::Null))
+        }
+        "provider.execute" => {
+            let exec_req: ProviderExecuteRequest = match serde_json::from_value(req.params) {
+                Ok(r) => r,
+                Err(e) => {
+                    return RpcResponse::err(req_id, -32602, format!("invalid provider params: {e}"));
+                }
+            };
+            let store = match IndexStore::open(config.db_path()) {
+                Ok(s) => s,
+                Err(e) => {
+                    return RpcResponse::err(req_id, -32000, format!("store error: {e}"));
+                }
+            };
+            match execute_provider_request(&store, config.local_only, &exec_req) {
+                Ok(res) => RpcResponse::ok(req_id, serde_json::to_value(res).unwrap_or(Value::Null)),
+                Err(ProviderError::PrivacyBlocked(msg)) => RpcResponse::err(req_id, -32010, msg),
+                Err(ProviderError::BudgetExceeded(msg)) => RpcResponse::err(req_id, -32011, msg),
+                Err(e) => RpcResponse::err(req_id, -32000, format!("provider error: {e}")),
             }
         }
         "intel.explain" => {

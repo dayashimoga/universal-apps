@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     connectedNeighborhood,
     hitTestNode,
@@ -77,11 +77,13 @@
     if (!selectedNodeId) return;
     const target = graphState.nodeMap.get(selectedNodeId);
     if (target) {
-      camera = {
-        ...camera,
-        tx: -target.x * camera.scale,
-        ty: -target.y * camera.scale,
-      };
+      untrack(() => {
+        camera = {
+          ...camera,
+          tx: -target.x * camera.scale,
+          ty: -target.y * camera.scale,
+        };
+      });
     }
   });
 

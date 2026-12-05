@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 12 → Phase 12.2 → Subphase 12.2.2` (**Pre-Submit Prompt Studio & Graph-Linked Review/Impact Overlays Complete; Next: `S12-P12.2-SP12.2.3`**)
-**Next Action:** Implement `S12-P12.2-SP12.2.3` (Opt-in Ollama/provider measured token bridge, rich Analytics charts, and Playwright multi-tab visual E2E verification).
+**Current Position:** `Stage 12 Complete` (`Stage 12 → Phase 12.2 → Subphase 12.2.3` DONE — **TokenPilot v2 Complete; Awaiting Explicit Approval to Enter Stage 13 → Phase 13.1**)
+**Next Action:** Wait for user `"Proceed"` approval before entering `S13-P13.1-SP13.1.1` (Road Rush v2 Godot 4 `Node3D` PBR wet-asphalt/bloom renderer behind `RendererBridge`).
 
 ## Stage Progress Overview
 
@@ -15,7 +15,7 @@
 | Stage 7–9 | Chrono | `DONE` (Date Engine, UI/Themes & Productivity complete) |
 | Stage 10 | Ecosystem Audit | `DONE` (Cross-app, CI, security & standalone sync @ `da04c55`) |
 | Stage 11 | V2 Foundation Hardening, Security & Live CI Proof | `DONE` (3 / 3 subphases complete) |
-| Stage 12 | TokenPilot v2 — Live Server, GitNexus Graph & Token Saver | `IN_PROGRESS` (5 / 6 subphases complete) |
+| Stage 12 | TokenPilot v2 — Live Server, GitNexus Graph & Token Saver | `DONE` (6 / 6 subphases complete) |
 | Stage 13 | Road Rush v2 — Realistic 3D/Shaders, Vehicles & Juice | `PENDING` (0 / 6 subphases complete) |
 | Stage 14 | Chrono v2 — Luxury 8-Theme UI, 3-Pane Calendar & FFI/Store | `PENDING` (0 / 6 subphases complete) |
 | Stage 15 | V2 Ecosystem Visual Audit, CI Proof & Standalone Sync | `PENDING` (0 / 2 subphases complete) |
@@ -54,7 +54,8 @@
 | `S12-P12.1-SP12.1.2` | Debounced `FileSystemWatcher` + `watchCoordinator.ts` + CLI `tokenpilot hooks install/status/uninstall` (`28/28` Rust **91.27%**, `9/9` Vitest) | L | 14,000 | ~8,600 est. (provider exact telemetry unavailable) | `DONE` | `2f02153` |
 | `S12-P12.1-SP12.1.3` | Local TF-IDF n-gram `semantic.rs` SQLite vectors + 4-signal retrieval fusion + `>=45%` token-reduction benchmark (`29/29` Rust **91.55%**) | XL | 22,000 | ~13,800 est. (provider exact telemetry unavailable) | `DONE` | `6788208` |
 | `S12-P12.2-SP12.2.1` | 60 FPS `KnowledgeGraphCanvas` (cluster glow, Bezier edges, minimap, pan/zoom/drag), collapsible Folder Explorer, `workspace.read_file` Slide-Over Inspector (`10/10` Vitest, **90.81%** Rust cov) | XL | 22,000 | ~15,200 est. (provider exact telemetry unavailable) | `DONE` | `ce23603` |
-| `S12-P12.2-SP12.2.2` | Pre-Submit `PromptWorkbench` (multi-model gauges, LCS inline diff, lock chips, Prompt+Context bundle export) & `IntelligencePanel` graph illumination overlays (`15/15` Vitest, `61.61 KB` VSIX, **90.81%** Rust cov) | XL | 22,000 | ~11,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S12-P12.2-SP12.2.2` | Pre-Submit `PromptWorkbench` (multi-model gauges, LCS inline diff, lock chips, Prompt+Context bundle export) & `IntelligencePanel` graph illumination overlays (`15/15` Vitest, `61.61 KB` VSIX, **90.81%** Rust cov) | XL | 22,000 | ~11,400 est. (provider exact telemetry unavailable) | `DONE` | `b72a6b8` |
+| `S12-P12.2-SP12.2.3` | Opt-in Ollama/Provider HTTP bridge (`provider.rs` `measured_provider` SQLite logging), `AnalyticsPanel` SVG bar/donut charts, viewport-locked Graph UI & Playwright 6-tab E2E (`32/32` Rust **90.30%**, `17/17` Vitest, `65.48 KB` VSIX, `E2E_ERRORS: []`) | L | 14,000 | ~12,100 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Notes (non-blocking — handled by GitHub Actions runners):** Godot 4.3 installed locally via WinGet; Flutter Android `cmdline-tools`, VS Desktop C++ workload, and Apple/Xcode toolchains run on GitHub Actions CI runners; Podman Hyper-V requires Hyper-V Admin privileges.

@@ -675,8 +675,11 @@
     display: flex; justify-content: space-between; align-items: center;
     padding: 8px 16px; background: #2a1219; color: #fda4af; border-bottom: 1px solid #f43f5e;
   }
-  .tp-workspace { flex: 1; display: grid; grid-template-columns: auto 1fr; min-height: 0; }
-  .tp-drawer { width: 268px; min-width: 268px; background: #0b101b; border-right: 1px solid #232d42; padding: 12px; overflow: auto; }
+  .tp-workspace {
+    flex: 1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: minmax(0, 1fr);
+    height: calc(100vh - 92px); max-height: calc(100vh - 92px); min-height: 540px; overflow: hidden;
+  }
+  .tp-drawer { width: 268px; min-width: 268px; min-height: 0; height: 100%; background: #0b101b; border-right: 1px solid #232d42; padding: 12px; overflow: auto; }
   .tp-drawer.collapsed { width: 46px; min-width: 46px; padding: 12px 8px; }
   .tp-drawer-hdr { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
   .tp-drawer-title { font-weight: 600; font-size: 13px; color: #f8fafc; white-space: nowrap; }

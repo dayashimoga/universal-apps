@@ -45,6 +45,8 @@ const ALLOWED_WEBVIEW_RPC_METHODS = new Set([
   "privacy.set",
   "privacy.redact",
   "privacy.upload_gate",
+  "provider.models",
+  "provider.execute",
   "intel.explain",
   "intel.impact",
   "intel.rca",
