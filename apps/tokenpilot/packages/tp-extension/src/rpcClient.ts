@@ -106,22 +106,36 @@ export class StdioRpcClient {
     this.proc = proc;
     this.rl = readline.createInterface({ input: proc.stdout });
     this.rl.on("line", (line) => this.handleLine(line));
-    proc.on("error", (err) => {
+
+    const failPending = (err: Error): void => {
+      if (this.proc !== proc) {
+        return;
+      }
+      this.proc = null;
+      this.rl?.close();
+      this.rl = null;
       for (const [, waiter] of this.pending) {
         clearTimeout(waiter.timer);
         waiter.reject(err);
       }
       this.pending.clear();
-      this.proc = null;
-    });
-    proc.on("exit", (code) => {
-      for (const [, waiter] of this.pending) {
-        clearTimeout(waiter.timer);
-        waiter.reject(new Error(`tokenpilot core exited with code ${code ?? -1}`));
-      }
-      this.pending.clear();
-      this.proc = null;
-    });
+    };
+
+    proc.stdin.on("error", (err) => failPending(err));
+    proc.on("error", (err) => failPending(err));
+    proc.on("exit", (code) => failPending(new Error(`tokenpilot core exited with code ${code ?? -1}`)));
+  }
+
+  private isStreamReady(): boolean {
+    return Boolean(
+      this.proc &&
+        !this.proc.killed &&
+        this.proc.exitCode === null &&
+        this.proc.stdin &&
+        this.proc.stdin.writable &&
+        !this.proc.stdin.destroyed &&
+        !this.proc.stdin.writableEnded,
+    );
   }
 
   private handleLine(line: string): void {
@@ -152,13 +166,19 @@ export class StdioRpcClient {
   }
 
   call<T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = 5000): Promise<T> {
-    if (!this.proc) {
+    if (!this.isStreamReady()) {
+      this.stop();
       this.start();
     }
     const id = this.nextId++;
     const payload = JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n";
 
     return new Promise<T>((resolve, reject) => {
+      if (!this.isStreamReady() || !this.proc) {
+        reject(new Error(`Cannot write to closed tokenpilot stream calling ${method}`));
+        return;
+      }
+
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`RPC timeout calling ${method}`));
@@ -170,13 +190,20 @@ export class StdioRpcClient {
         timer,
       });
 
-      this.proc?.stdin.write(payload, (err) => {
-        if (err) {
-          clearTimeout(timer);
-          this.pending.delete(id);
-          reject(err);
-        }
-      });
+      try {
+        this.proc.stdin.write(payload, (err) => {
+          if (err) {
+            clearTimeout(timer);
+            this.pending.delete(id);
+            reject(err);
+          }
+        });
+      } catch (syncErr) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        this.stop();
+        reject(syncErr instanceof Error ? syncErr : new Error(String(syncErr)));
+      }
     });
   }
 
@@ -187,10 +214,32 @@ export class StdioRpcClient {
   stop(): void {
     this.rl?.close();
     this.rl = null;
-    if (this.proc) {
-      this.proc.stdin.end();
-      this.proc.kill();
-      this.proc = null;
+    const proc = this.proc;
+    this.proc = null;
+    for (const [, waiter] of this.pending) {
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error("tokenpilot client stopped"));
+    }
+    this.pending.clear();
+    if (proc) {
+      proc.removeAllListeners();
+      proc.on("error", () => {});
+      proc.stdin.removeAllListeners();
+      proc.stdin.on("error", () => {});
+      try {
+        if (!proc.stdin.destroyed) {
+          proc.stdin.end();
+        }
+      } catch {
+        // ignore destroyed stdin during teardown
+      }
+      try {
+        if (proc.pid && !proc.killed && proc.exitCode === null) {
+          proc.kill();
+        }
+      } catch {
+        // ignore kill EINVAL when spawn failed before OS pid assignment
+      }
     }
   }
 }
@@ -202,6 +251,7 @@ export class StdioRpcClient {
  */
 export class CoreClientManager {
   private stdioClient: StdioRpcClient | null = null;
+  private stdioDisabled = false;
   private mode: ConnectionInfo["mode"] = "offline";
   private resolvedBin: string | null;
   private nextHttpId = 1;
@@ -252,27 +302,36 @@ export class CoreClientManager {
 
   async call<T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = 8000): Promise<T> {
     const bin = this.resolvedBin ?? "tokenpilot";
-    if (!this.stdioClient) {
-      this.stdioClient = new StdioRpcClient(bin, this.workspaceRoot, this.localOnly);
-    }
-    try {
-      const res = await this.stdioClient.call<T>(method, params, timeoutMs);
-      this.mode = "stdio-binary";
-      this.resolvedBin = bin;
-      this.lastError = null;
-      return res;
-    } catch (stdioErr) {
-      this.stdioClient.stop();
-      this.stdioClient = null;
-      try {
-        return await this.callHttp<T>(method, params, timeoutMs);
-      } catch (httpErr) {
-        this.mode = "offline";
-        const sMsg = stdioErr instanceof Error ? stdioErr.message : String(stdioErr);
-        const hMsg = httpErr instanceof Error ? httpErr.message : String(httpErr);
-        this.lastError = `Binary ('${bin}') unavailable (${sMsg}); Daemon (${this.daemonUrl}) unreachable (${hMsg}).`;
-        throw new Error(this.lastError);
+    let stdioErr: unknown = null;
+    if (!this.stdioDisabled) {
+      if (!this.stdioClient) {
+        this.stdioClient = new StdioRpcClient(bin, this.workspaceRoot, this.localOnly);
       }
+      try {
+        const res = await this.stdioClient.call<T>(method, params, timeoutMs);
+        this.mode = "stdio-binary";
+        this.resolvedBin = bin;
+        this.lastError = null;
+        return res;
+      } catch (err) {
+        stdioErr = err;
+        const errMsg = err instanceof Error ? err.message : String(err);
+        if (errMsg.includes("ENOENT") || errMsg.includes("Cannot write to closed")) {
+          this.stdioDisabled = true;
+        }
+        this.stdioClient?.stop();
+        this.stdioClient = null;
+      }
+    }
+
+    try {
+      return await this.callHttp<T>(method, params, timeoutMs);
+    } catch (httpErr) {
+      this.mode = "offline";
+      const sMsg = stdioErr instanceof Error ? stdioErr.message : String(stdioErr ?? "stdio binary disabled");
+      const hMsg = httpErr instanceof Error ? httpErr.message : String(httpErr);
+      this.lastError = `Binary ('${bin}') unavailable (${sMsg}); Daemon (${this.daemonUrl}) unreachable (${hMsg}).`;
+      throw new Error(this.lastError);
     }
   }
 

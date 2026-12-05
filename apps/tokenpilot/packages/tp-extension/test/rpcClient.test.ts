@@ -107,12 +107,33 @@ describe("StdioRpcClient & CoreClientManager auto-discovery + HTTP fallback", ()
     );
 
     try {
-      const health = await mgr.ping();
-      expect(health.status).toBe("ok");
+      const [h1, h2, h3] = await Promise.all([
+        mgr.ping(),
+        mgr.call("health.ping"),
+        mgr.call("index.status"),
+      ]);
+      expect(h1.status).toBe("ok");
+      expect(h2.status).toBe("ok");
+      expect((h3 as { status?: string }).status).toBe("ok");
       expect(mgr.getConnectionInfo().mode).toBe("http-daemon");
     } finally {
       mgr.stop();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("restarts StdioRpcClient cleanly after stop() without stream-write errors", async () => {
+    const bin = findCompiledTokenPilotBinary();
+    const workspaceRoot = path.resolve(__dirname, "../../..");
+    const client = new StdioRpcClient(bin, workspaceRoot, true);
+    try {
+      const first = await client.ping();
+      expect(first.status).toBe("ok");
+      client.stop();
+      const second = await client.ping();
+      expect(second.status).toBe("ok");
+    } finally {
+      client.stop();
     }
   });
 });
