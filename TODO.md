@@ -78,5 +78,5 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S14-P14.2-SP14.2.3` Build DST Timeline diagram, Moon/Weekday custom charts, 24h TZ overlap heatmap & multi-viewport visual E2E (2026-12-05)
 
 ## Stage 15 — V2 Production Readiness, Visual Sign-Off & Standalone Sync
-- [ ] `S15-P15.1-SP15.1.1` Full V2 security (`0` audit vulns), >90% coverage, cross-app isolation & visual screenshot audit
+- [x] `S15-P15.1-SP15.1.1` Full V2 security (`0` audit vulns), >90% coverage, cross-app isolation & visual screenshot audit (2026-12-05)
 - [ ] `S15-P15.1-SP15.1.2` Live multi-platform CI proof, V2 standalone subtree publish & doc synchronization
