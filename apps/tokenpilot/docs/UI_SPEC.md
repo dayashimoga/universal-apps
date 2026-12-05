@@ -13,9 +13,9 @@ Visual direction inspired by the supplied GitNexus knowledge graph reference: hi
    - `Project Memory` (Architecture, Decisions, Verified Fixes, Limitations)
    - `Quick Actions` (Open Graph, Open Prompt Workbench, Open Analytics)
 2. **Knowledge Graph Explorer (Webview Tab):**
-   - **Left Collapsible Drawer:** File tree + Node/Edge type filters (`File`, `Symbol`, `Test`, `Requirement`, `Calls`, `Imports`).
-   - **Top Command Bar:** Node/symbol search (`Ctrl+K`), `Semantic Ready / Indexing / Stale` status pill, live `Nodes / Edges` counter, Zoom/Fit/Reset controls.
-   - **Center Interactive Canvas:** Force-directed / clustered graph with hover highlight, neighbor dimming, click-to-inspect side sheet, and click-to-open-file at exact line.
+   - **Left Collapsible Explorer:** Nested folder tree with language badges (`RS`, `TS`, `SV`, `PY`, `MD`), symbol counts per file, and Node/Edge type filters (`File`, `Symbol`, `Requirement`).
+   - **Top Command Bar:** Node/symbol search (`Ctrl+K`), Host Transport indicator (`IDE Host` / `WS Live` / `HTTP Live`), `Semantic Ready / Indexing / Stale` status pill, live `Nodes / Edges` counter, Zoom/Fit/Re-Layout controls.
+   - **Center Interactive Canvas (`KnowledgeGraphCanvas`):** 60 FPS Force-Directed HTML5 Canvas with ambient radial cluster glows, curved directional Bezier edges, animated pulse dots on active connections, hover spotlight dimming, node drag-to-pin, wheel/drag zoom+pan, live bottom-right Minimap, and Slide-Over Code Inspector backed by `workspace.read_file` syntax highlighting.
 3. **Prompt Optimization Workbench (Webview Tab):**
    - Input box + capture source selector (`Manual`, `Editor Selection`, `Clipboard`, `Template`).
    - Mode selector (`Conservative`, `Balanced`, `Aggressive`) + model tokenizer picker.

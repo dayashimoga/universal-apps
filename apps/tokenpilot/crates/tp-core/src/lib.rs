@@ -142,7 +142,7 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                 "workspace_root": config.workspace_root.to_string_lossy(),
                 "local_only": config.local_only,
                 "capabilities": [
-                    "health.ping", "workspace.info",
+                    "health.ping", "workspace.info", "workspace.read_file",
                     "index.run", "index.status", "symbols.search", "semantic.search",
                     "graph.export", "graph.neighbors", "graph.trace", "context.pack",
                     "memory.put", "memory.list", "memory.get", "memory.delete",
@@ -152,6 +152,49 @@ pub fn handle_rpc_line(line: &str, config: &CoreConfig) -> RpcResponse {
                 ]
             }),
         ),
+        "workspace.read_file" => {
+            let rel_path = req.params.get("rel_path").and_then(|v| v.as_str()).unwrap_or("");
+            if rel_path.is_empty() || std::path::Path::new(rel_path).is_absolute() {
+                return RpcResponse::err(req_id, -32602, "rel_path must be a relative workspace path");
+            }
+            let Ok(ws_canon) = std::fs::canonicalize(&config.workspace_root) else {
+                return RpcResponse::err(req_id, -32000, "invalid workspace_root");
+            };
+            let Ok(file_canon) = std::fs::canonicalize(ws_canon.join(rel_path)) else {
+                return RpcResponse::err(req_id, -32000, format!("file not found: {rel_path}"));
+            };
+            if !file_canon.starts_with(&ws_canon) {
+                return RpcResponse::err(req_id, -32602, "path traversal outside workspace_root denied");
+            }
+            let start_line = req.params.get("start_line").and_then(|v| v.as_u64()).unwrap_or(1).max(1) as usize;
+            let max_lines = req.params.get("max_lines").and_then(|v| v.as_u64()).unwrap_or(140).clamp(10, 300) as usize;
+            match std::fs::read_to_string(&file_canon) {
+                Ok(text) => {
+                    let all_lines: Vec<&str> = text.lines().collect();
+                    let total_lines = all_lines.len();
+                    let s_idx = start_line.saturating_sub(1).min(total_lines);
+                    let e_idx = (s_idx + max_lines).min(total_lines);
+                    let slice: Vec<Value> = all_lines[s_idx..e_idx]
+                        .iter()
+                        .enumerate()
+                        .map(|(i, l)| serde_json::json!({ "line": s_idx + i + 1, "text": l }))
+                        .collect();
+                    let ext = file_canon.extension().and_then(|e| e.to_str()).unwrap_or("");
+                    RpcResponse::ok(
+                        req_id,
+                        serde_json::json!({
+                            "rel_path": rel_path,
+                            "extension": ext,
+                            "start_line": s_idx + 1,
+                            "end_line": e_idx,
+                            "total_lines": total_lines,
+                            "lines": slice
+                        }),
+                    )
+                }
+                Err(e) => RpcResponse::err(req_id, -32000, format!("read error: {e}")),
+            }
+        }
         "index.run" => match IndexStore::open(config.db_path())
             .and_then(|mut s| s.index_workspace(&config.workspace_root))
         {
@@ -520,5 +563,21 @@ mod tests {
 
         let missing = handle_rpc_line(r#"{"jsonrpc":"2.0","id":3,"method":"nope"}"#, &cfg);
         assert_eq!(missing.error.expect("err").code, -32601);
+
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        std::fs::write(dir.path().join("sample.rs"), "pub fn a() {}\npub fn b() {}\n").unwrap();
+        let wcfg = CoreConfig::new(dir.path().to_path_buf(), true).unwrap();
+        let read_ok = handle_rpc_line(
+            r#"{"jsonrpc":"2.0","id":4,"method":"workspace.read_file","params":{"rel_path":"sample.rs","start_line":1,"max_lines":10}}"#,
+            &wcfg,
+        );
+        assert!(read_ok.error.is_none());
+        assert_eq!(read_ok.result.unwrap()["total_lines"], 2);
+
+        let traversal = handle_rpc_line(
+            r#"{"jsonrpc":"2.0","id":5,"method":"workspace.read_file","params":{"rel_path":"../Cargo.toml"}}"#,
+            &wcfg,
+        );
+        assert!(traversal.error.is_some());
     }
 }

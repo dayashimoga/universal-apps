@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { colorForEdge, colorForNode, computeGraphLayout } from "../src/lib/graphLayout.js";
 import { WebviewBridge } from "../src/lib/bridge.js";
+import { buildFileTree, languageBadge } from "../src/lib/fileTree.js";
+import {
+  connectedNeighborhood,
+  hitTestNode,
+  initForceGraph,
+  screenToWorld,
+  stepForceSimulation,
+  worldToScreen,
+} from "../src/lib/forceGraph.js";
+import { tokenizeCodeLine } from "../src/lib/syntaxHighlight.js";
 
 describe("graphLayout & WebviewBridge", () => {
   it("computes deterministic coordinates and semantic colors", () => {
@@ -69,5 +79,46 @@ describe("graphLayout & WebviewBridge", () => {
     connected.copyToClipboard("hello");
     expect(posted[0]).toEqual({ type: "openFile", relPath: "src/main.rs", line: 5 });
     expect(posted[1]).toEqual({ type: "copyToClipboard", text: "hello" });
+  });
+
+  it("simulates forceGraph physics, spatial hit-testing, fileTree, and syntaxHighlight", () => {
+    const nodes = [
+      { id: "file:src/a.rs", label: "a.rs", kind: "file", rel_path: "src/a.rs", language: "rust", line: 1, is_test: false },
+      { id: "sym:src/a.rs:fn1:1", label: "fn1", kind: "symbol:function", rel_path: "src/a.rs", language: "rust", line: 1, is_test: false },
+      { id: "req:TP-04", label: "TP-04", kind: "requirement", rel_path: null, language: null, line: null, is_test: false },
+    ];
+    const edges = [
+      { source: "file:src/a.rs", target: "sym:src/a.rs:fn1:1", kind: "defines", line: 1 },
+      { source: "sym:src/a.rs:fn1:1", target: "req:TP-04", kind: "implements_req", line: 1 },
+    ];
+
+    const state = initForceGraph(nodes, edges);
+    expect(state.nodes).toHaveLength(3);
+    const alphaBefore = state.alpha;
+    const alphaAfter = stepForceSimulation(state);
+    expect(alphaAfter).toBeLessThan(alphaBefore);
+
+    const cam = { tx: 0, ty: 0, scale: 1 };
+    const scr = worldToScreen(state.nodes[0].x, state.nodes[0].y, 800, 600, cam);
+    const back = screenToWorld(scr.x, scr.y, 800, 600, cam);
+    expect(Math.abs(back.x - state.nodes[0].x)).toBeLessThan(0.01);
+
+    const hit = hitTestNode(state.nodes, state.nodes[0].x, state.nodes[0].y, 1);
+    expect(hit?.id).toBe("file:src/a.rs");
+
+    const nb = connectedNeighborhood("file:src/a.rs", edges);
+    expect(nb.has("sym:src/a.rs:fn1:1")).toBe(true);
+
+    const tree = buildFileTree([nodes[0]], edges);
+    expect(tree).toHaveLength(1);
+    expect(tree[0].folder).toBe("src");
+    expect(tree[0].files[0].badge).toBe("RS");
+    expect(tree[0].files[0].symbolCount).toBe(1);
+    expect(languageBadge("svelte", "App.svelte")).toBe("SV");
+
+    const toks = tokenizeCodeLine('pub fn demo() { let x = "hi"; // cmt }', "rs");
+    expect(toks.some((t) => t.kind === "keyword" && t.text === "pub")).toBe(true);
+    expect(toks.some((t) => t.kind === "string" && t.text === '"hi"')).toBe(true);
+    expect(toks.some((t) => t.kind === "comment")).toBe(true);
   });
 });

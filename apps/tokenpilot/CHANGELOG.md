@@ -67,3 +67,8 @@ Append-only history for `apps/tokenpilot`.
 - Implemented local deterministic TF-IDF sparse vector index (`crates/tp-core/src/semantic.rs`, SQLite `semantic_vectors` & `semantic_idf` in `store.rs`), `semantic.search` RPC, and 4-signal retrieval fusion in `retrieval.rs` (Exact AST + FTS5 + TF-IDF Cosine + Graph Degree Centrality), surfacing savings % vs. raw repo in `ContextPack` and `App.svelte`.
 - Added `local_semantic_retrieval_and_token_reduction_benchmark` proving `>=45%` token reduction vs. raw multi-file dumps with `100%` definition/caller/test recall.
 - Verified `29/29` Rust tests (**91.55%** `llvm-cov`), `cargo audit` clean (`135` deps), `9/9` Vitest tests, `tsc --noEmit`, `pnpm audit --prod`, and `tokenpilot.vsix` (`49.06 KB`).
+
+### 2026-12-05 — Stage 12 / Phase 12.2 / Subphase 12.2.1
+- Added sandboxed `workspace.read_file` RPC in `tp-core/src/lib.rs` & `webviewHost.ts` for line-sliced code inspection.
+- Replaced static SVG layout with 60 FPS Force-Directed HTML5 Canvas Graph (`forceGraph.ts`, `KnowledgeGraphCanvas.svelte` with cluster glows, curved Bezier edges, hover spotlight, pan/zoom/drag & live Minimap), nested Folder Explorer (`fileTree.ts`, fixed header clipping), and Slide-Over Syntax-Highlighted Code & Neighbor Inspector (`syntaxHighlight.ts`, `App.svelte`).
+- Verified `29/29` Rust tests (**90.81%** `llvm-cov`), `10/10` Vitest tests, `tsc --noEmit`, `pnpm audit --prod`, `tokenpilot.vsix` (`55.88 KB`), and live daemon endpoints on `:4173`.

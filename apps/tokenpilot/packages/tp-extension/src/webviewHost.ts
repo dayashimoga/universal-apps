@@ -22,6 +22,7 @@ export type ClipboardWriter = (text: string) => Promise<void>;
 
 const ALLOWED_WEBVIEW_RPC_METHODS = new Set([
   "health.ping",
+  "workspace.read_file",
   "index.run",
   "index.status",
   "symbols.search",
