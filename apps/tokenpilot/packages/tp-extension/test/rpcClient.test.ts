@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
+import * as http from "node:http";
 import * as path from "node:path";
-import { StdioRpcClient } from "../src/rpcClient.js";
+import { CoreClientManager, resolveCoreBinaryPath, StdioRpcClient } from "../src/rpcClient.js";
 
 function findCompiledTokenPilotBinary(): string {
   const cratesDir = path.resolve(__dirname, "../../../crates");
@@ -13,7 +14,7 @@ function findCompiledTokenPilotBinary(): string {
   throw new Error(`Compiled tokenpilot binary not found at ${debugBin} or ${releaseBin}`);
 }
 
-describe("StdioRpcClient <-> Rust tp-cli live bridge", () => {
+describe("StdioRpcClient & CoreClientManager auto-discovery + HTTP fallback", () => {
   it("completes health.ping, workspace.info, and surfaces JSON-RPC errors", async () => {
     const bin = findCompiledTokenPilotBinary();
     const workspaceRoot = path.resolve(__dirname, "../../..");
@@ -33,6 +34,85 @@ describe("StdioRpcClient <-> Rust tp-cli live bridge", () => {
       await expect(client.call("unknown.method")).rejects.toThrow("RPC -32601");
     } finally {
       client.stop();
+    }
+  });
+
+  it("resolves binaries from config, bundled extension bin, and workspace paths", () => {
+    expect(
+      resolveCoreBinaryPath({
+        configuredPath: "C:\\custom\\tokenpilot.exe",
+        workspaceRoot: "H:\\appsuite",
+        existsSync: () => false,
+      }),
+    ).toBe("C:\\custom\\tokenpilot.exe");
+
+    const bundledExe = path.join("H:\\ext", "bin", "tokenpilot.exe");
+    expect(
+      resolveCoreBinaryPath({
+        extensionPath: "H:\\ext",
+        workspaceRoot: "H:\\appsuite",
+        platform: "win32",
+        existsSync: (p) => p === bundledExe,
+      }),
+    ).toBe(bundledExe);
+
+    const monorepoExe = path.join("H:\\appsuite", "apps", "tokenpilot", "crates", "target", "release", "tokenpilot");
+    expect(
+      resolveCoreBinaryPath({
+        workspaceRoot: "H:\\appsuite",
+        platform: "linux",
+        existsSync: (p) => p === monorepoExe,
+      }),
+    ).toBe(monorepoExe);
+
+    expect(
+      resolveCoreBinaryPath({
+        workspaceRoot: "H:\\empty",
+        platform: "linux",
+        existsSync: () => false,
+      }),
+    ).toBeNull();
+  });
+
+  it("falls back automatically to HTTP daemon when CLI binary is unavailable", async () => {
+    const server = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const parsed = JSON.parse(body) as { id: number; method: string };
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: parsed.id,
+            result: {
+              status: "ok",
+              core_version: "0.1.0",
+              protocol_version: "1.0.0",
+              local_only: true,
+              workspace_root: "H:\\appsuite",
+            },
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const addr = server.address() as { port: number };
+    const mgr = new CoreClientManager(
+      "nonexistent_tokenpilot_binary_for_test",
+      process.cwd(),
+      true,
+      `http://127.0.0.1:${addr.port}/rpc`,
+    );
+
+    try {
+      const health = await mgr.ping();
+      expect(health.status).toBe("ok");
+      expect(mgr.getConnectionInfo().mode).toBe("http-daemon");
+    } finally {
+      mgr.stop();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
 });

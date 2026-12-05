@@ -1,9 +1,11 @@
 //! TokenPilot CLI, HTTP/WebSocket daemon, and stdio JSON-RPC server binary.
 
 mod hooks;
+mod mcp;
 mod server;
 
 use hooks::{git_hooks_status, install_git_hooks, uninstall_git_hooks};
+use mcp::run_mcp_stdio;
 use server::{run_serve, ServeOptions};
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -33,6 +35,7 @@ enum Command {
     SelectTests(Vec<String>),
     Hooks { action: String },
     Serve(ServeOptions),
+    Mcp,
     StdioRpc,
     Help,
 }
@@ -56,6 +59,7 @@ fn parse_args(args: &[String]) -> Result<(Command, CoreConfig), String> {
             "--version" | "-V" => cmd = Command::Version,
             "--help" | "-h" => cmd = Command::Help,
             "--stdio-rpc" => cmd = Command::StdioRpc,
+            "mcp" => cmd = Command::Mcp,
             "health" => cmd = Command::Health,
             "serve" => {
                 cmd = Command::Serve(ServeOptions {
@@ -273,7 +277,7 @@ fn main() {
     match cmd {
         Command::Version => println!("tokenpilot {CORE_VERSION}"),
         Command::Help => {
-            println!("Usage: tokenpilot [health | index | status | search <q> | graph | trace <REQ> | context <q> | hooks <install|status|uninstall> | serve --port 4173 | --stdio-rpc | --version] [--workspace <path>]");
+            println!("Usage: tokenpilot [health | index | status | search <q> | graph | trace <REQ> | context <q> | hooks <install|status|uninstall> | serve --port 4173 | mcp | --stdio-rpc | --version] [--workspace <path>]");
         }
         Command::Health => {
             let resp = handle_rpc_line(r#"{"jsonrpc":"2.0","id":1,"method":"health.ping"}"#, &cfg);
@@ -390,6 +394,14 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        Command::Mcp => {
+            let stdin = io::stdin();
+            let stdout = io::stdout();
+            if let Err(err) = run_mcp_stdio(stdin.lock(), stdout.lock(), &cfg) {
+                eprintln!("mcp io error: {err}");
+                std::process::exit(1);
+            }
+        }
         Command::StdioRpc => {
             let stdin = io::stdin();
             let stdout = io::stdout();
@@ -441,6 +453,8 @@ mod tests {
 
         let (hcmd, _) = parse_args(&["hooks".into(), "install".into()]).expect("hooks ok");
         assert!(matches!(hcmd, Command::Hooks { action } if action == "install"));
+        let (mcmd, _) = parse_args(&["mcp".into(), "--workspace".into(), "/tmp/proj".into()]).expect("mcp ok");
+        assert!(matches!(mcmd, Command::Mcp));
         assert!(parse_args(&["hooks".into()]).is_err());
         assert!(parse_args(&["hooks".into(), "bad".into()]).is_err());
 

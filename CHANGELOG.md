@@ -299,3 +299,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Updated [`release-apps.yml`](.github/workflows/release-apps.yml) to download built workflow artifacts (`actions/download-artifact@v4`) and attach `files: release-assets/**/*` to GitHub Releases.
 - Added standalone artifact uploads (`actions/upload-artifact@v4`) to [`apps/road-rush/.github/workflows/ci.yml`](apps/road-rush/.github/workflows/ci.yml) (`road-rush-linux-standalone`, `47515659933`), [`apps/chrono/.github/workflows/ci.yml`](apps/chrono/.github/workflows/ci.yml) (`chrono-web-and-ffi-standalone`, `47515686768`), and [`apps/tokenpilot/.github/workflows/ci.yml`](apps/tokenpilot/.github/workflows/ci.yml) (`tokenpilot-cli-and-vsix-standalone`, `47515715383`).
 - Verified live `Master All-App CI/CD` run **`47516828647`** (`e2a6e07`) **`completed / success`** with all **17 / 17 artifacts** uploaded across Road Rush (6), Chrono (7), and TokenPilot (4).
+
+### 2026-12-05 — TokenPilot VSIX UX, Stdio MCP Server & Auto-Discovery Upgrade
+- Closed VSIX usability and agent-integration gaps identified in real Antigravity IDE testing:
+  - Added native `tokenpilot mcp` command (`apps/tokenpilot/crates/tp-cli/src/mcp.rs`) + Node stdio MCP entrypoint (`apps/tokenpilot/packages/tp-mcp/src/index.ts`) exposing all 16 tools.
+  - Upgraded `apps/tokenpilot/packages/tp-extension/` (`rpcClient.ts` `resolveCoreBinaryPath` + `CoreClientManager` `:4173` HTTP daemon fallback, clickable `StatusTreeProvider`, `view/title` + `viewsWelcome` + `editor/context` menus, `tokenpilot.installMcpConfig`, `tokenpilot.contextPackSelection`, `tokenpilot.indexWorkspace`, and complete extension `README.md`).
+  - Re-verified Rust (`34/34`, **91.91%** `llvm-cov`, `clippy`/`audit` clean), TypeScript/Vitest (`19/19`, `pnpm audit`/`tsc` clean), live Rust & Node MCP stdio roundtrips, `tokenpilot.vsix` (`73.45 KB`), `15/15` platform pytest, and `secret_scan.py` clean.

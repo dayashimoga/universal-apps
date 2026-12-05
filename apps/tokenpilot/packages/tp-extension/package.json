@@ -24,11 +24,28 @@
     "commands": [
       {
         "command": "tokenpilot.openDashboard",
-        "title": "TokenPilot: Open Knowledge Graph & Dashboard"
+        "title": "TokenPilot: Open Knowledge Graph & Dashboard",
+        "icon": "$(graph)"
       },
       {
         "command": "tokenpilot.healthCheck",
-        "title": "TokenPilot: Run Local Core Health Check"
+        "title": "TokenPilot: Run Local Core Health Check",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "tokenpilot.indexWorkspace",
+        "title": "TokenPilot: Index Workspace Now",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "tokenpilot.contextPackSelection",
+        "title": "TokenPilot: Build Minimal Context Pack for Selection",
+        "icon": "$(package)"
+      },
+      {
+        "command": "tokenpilot.installMcpConfig",
+        "title": "TokenPilot: Setup Antigravity / VS Code MCP Server",
+        "icon": "$(plug)"
       },
       {
         "command": "tokenpilot.captureSelection",
@@ -39,6 +56,42 @@
         "title": "TokenPilot: Capture Clipboard into Prompt Workbench"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "tokenpilot.openDashboard",
+          "when": "view == tokenpilot.statusView",
+          "group": "navigation"
+        },
+        {
+          "command": "tokenpilot.indexWorkspace",
+          "when": "view == tokenpilot.statusView",
+          "group": "navigation"
+        },
+        {
+          "command": "tokenpilot.healthCheck",
+          "when": "view == tokenpilot.statusView",
+          "group": "navigation"
+        },
+        {
+          "command": "tokenpilot.installMcpConfig",
+          "when": "view == tokenpilot.statusView",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "tokenpilot.contextPackSelection",
+          "when": "editorHasSelection",
+          "group": "z_commands@1"
+        },
+        {
+          "command": "tokenpilot.captureSelection",
+          "when": "editorHasSelection",
+          "group": "z_commands@2"
+        }
+      ]
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -56,6 +109,12 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "tokenpilot.statusView",
+        "contents": "Local-first AST Knowledge Graph, Context Packer (>=45% token reduction), and Prompt Workbench.\n[Open Knowledge Workbench](command:tokenpilot.openDashboard)\n[Run Health Check](command:tokenpilot.healthCheck)\n[Setup Antigravity MCP (16 Tools)](command:tokenpilot.installMcpConfig)"
+      }
+    ],
     "configuration": {
       "title": "TokenPilot",
       "properties": {
@@ -67,7 +126,12 @@
         "tokenpilot.coreBinaryPath": {
           "type": "string",
           "default": "",
-          "description": "Optional explicit path to the tokenpilot CLI binary."
+          "description": "Optional explicit path to the tokenpilot CLI binary (auto-discovers workspace build or falls back to daemonUrl)."
+        },
+        "tokenpilot.daemonUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:4173/rpc",
+          "description": "Local TokenPilot HTTP JSON-RPC daemon endpoint used if CLI binary is not on PATH."
         },
         "tokenpilot.indexing.autoWatch": {
           "type": "boolean",

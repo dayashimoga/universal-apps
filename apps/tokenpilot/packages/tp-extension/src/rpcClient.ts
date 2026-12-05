@@ -1,4 +1,6 @@
 import { ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as readline from "node:readline";
 
 export interface RpcErrorPayload {
@@ -19,6 +21,59 @@ export interface HealthStatus {
   protocol_version: string;
   local_only: boolean;
   workspace_root: string;
+}
+
+export interface IndexStatusSummary {
+  file_count: number;
+  symbol_count: number;
+  edge_count: number;
+}
+
+export interface BinaryResolveOptions {
+  configuredPath?: string;
+  extensionPath?: string;
+  workspaceRoot: string;
+  platform?: NodeJS.Platform;
+  existsSync?: (p: string) => boolean;
+}
+
+export interface ConnectionInfo {
+  mode: "stdio-binary" | "http-daemon" | "offline";
+  binaryPath: string | null;
+  daemonUrl: string;
+  lastError: string | null;
+}
+
+/**
+ * Resolve a local TokenPilot CLI binary from explicit settings, bundled extension assets,
+ * workspace build directories, or null to trigger PATH / HTTP daemon fallback.
+ */
+export function resolveCoreBinaryPath(opts: BinaryResolveOptions): string | null {
+  const configured = opts.configuredPath?.trim();
+  if (configured) {
+    return configured;
+  }
+  const exists = opts.existsSync ?? fs.existsSync;
+  const plat = opts.platform ?? process.platform;
+  const exe = plat === "win32" ? "tokenpilot.exe" : "tokenpilot";
+
+  const candidates: string[] = [];
+  if (opts.extensionPath) {
+    candidates.push(path.join(opts.extensionPath, "bin", exe));
+  }
+  candidates.push(
+    path.join(opts.workspaceRoot, "crates", "target", "release", exe),
+    path.join(opts.workspaceRoot, "apps", "tokenpilot", "crates", "target", "release", exe),
+    path.join(opts.workspaceRoot, "crates", "target", "debug", exe),
+    path.join(opts.workspaceRoot, "apps", "tokenpilot", "crates", "target", "debug", exe),
+  );
+
+  for (const cand of candidates) {
+    if (exists(cand)) {
+      return cand;
+    }
+  }
+  return null;
 }
 
 /**
@@ -47,10 +102,19 @@ export class StdioRpcClient {
     if (!this.localOnly) {
       args.push("--allow-remote");
     }
-    this.proc = spawn(this.binaryPath, args, { stdio: ["pipe", "pipe", "pipe"] });
-    this.rl = readline.createInterface({ input: this.proc.stdout });
+    const proc = spawn(this.binaryPath, args, { stdio: ["pipe", "pipe", "pipe"] });
+    this.proc = proc;
+    this.rl = readline.createInterface({ input: proc.stdout });
     this.rl.on("line", (line) => this.handleLine(line));
-    this.proc.on("exit", (code) => {
+    proc.on("error", (err) => {
+      for (const [, waiter] of this.pending) {
+        clearTimeout(waiter.timer);
+        waiter.reject(err);
+      }
+      this.pending.clear();
+      this.proc = null;
+    });
+    proc.on("exit", (code) => {
       for (const [, waiter] of this.pending) {
         clearTimeout(waiter.timer);
         waiter.reject(new Error(`tokenpilot core exited with code ${code ?? -1}`));
@@ -128,5 +192,96 @@ export class StdioRpcClient {
       this.proc.kill();
       this.proc = null;
     }
+  }
+}
+
+/**
+ * Dual-transport RPC manager: prefers local `tokenpilot` stdio binary (auto-discovered
+ * from config, bundled extension bin, workspace target, or PATH) and falls back cleanly
+ * to the local `tokenpilot serve` HTTP RPC endpoint (`http://127.0.0.1:4173/rpc`).
+ */
+export class CoreClientManager {
+  private stdioClient: StdioRpcClient | null = null;
+  private mode: ConnectionInfo["mode"] = "offline";
+  private resolvedBin: string | null;
+  private nextHttpId = 1;
+  private lastError: string | null = null;
+
+  constructor(
+    private readonly binaryCandidate: string | null,
+    private readonly workspaceRoot: string,
+    private readonly localOnly: boolean,
+    private readonly daemonUrl = "http://127.0.0.1:4173/rpc",
+  ) {
+    this.resolvedBin = binaryCandidate;
+  }
+
+  getConnectionInfo(): ConnectionInfo {
+    return {
+      mode: this.mode,
+      binaryPath: this.resolvedBin,
+      daemonUrl: this.daemonUrl,
+      lastError: this.lastError,
+    };
+  }
+
+  private async callHttp<T>(method: string, params: Record<string, unknown>, timeoutMs: number): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(this.daemonUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: this.nextHttpId++, method, params }),
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status} from ${this.daemonUrl}`);
+      }
+      const parsed = (await resp.json()) as RpcResponse<T>;
+      if (parsed.error) {
+        throw new Error(`RPC ${parsed.error.code}: ${parsed.error.message}`);
+      }
+      this.mode = "http-daemon";
+      this.lastError = null;
+      return parsed.result as T;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async call<T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = 8000): Promise<T> {
+    const bin = this.resolvedBin ?? "tokenpilot";
+    if (!this.stdioClient) {
+      this.stdioClient = new StdioRpcClient(bin, this.workspaceRoot, this.localOnly);
+    }
+    try {
+      const res = await this.stdioClient.call<T>(method, params, timeoutMs);
+      this.mode = "stdio-binary";
+      this.resolvedBin = bin;
+      this.lastError = null;
+      return res;
+    } catch (stdioErr) {
+      this.stdioClient.stop();
+      this.stdioClient = null;
+      try {
+        return await this.callHttp<T>(method, params, timeoutMs);
+      } catch (httpErr) {
+        this.mode = "offline";
+        const sMsg = stdioErr instanceof Error ? stdioErr.message : String(stdioErr);
+        const hMsg = httpErr instanceof Error ? httpErr.message : String(httpErr);
+        this.lastError = `Binary ('${bin}') unavailable (${sMsg}); Daemon (${this.daemonUrl}) unreachable (${hMsg}).`;
+        throw new Error(this.lastError);
+      }
+    }
+  }
+
+  ping(): Promise<HealthStatus> {
+    return this.call<HealthStatus>("health.ping");
+  }
+
+  stop(): void {
+    this.stdioClient?.stop();
+    this.stdioClient = null;
   }
 }
