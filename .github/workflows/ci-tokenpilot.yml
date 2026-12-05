@@ -3,9 +3,9 @@ name: TokenPilot CI & Release
 on:
   push:
     branches: [main]
-    paths: ["apps/tokenpilot/**"]
+    paths: ["apps/tokenpilot/**", ".github/workflows/ci-tokenpilot.yml"]
   pull_request:
-    paths: ["apps/tokenpilot/**"]
+    paths: ["apps/tokenpilot/**", ".github/workflows/ci-tokenpilot.yml"]
   workflow_call:
     inputs:
       platforms:
@@ -73,6 +73,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-llvm-cov
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/tokenpilot/crates
@@ -86,16 +89,19 @@ jobs:
           cache-dependency-path: apps/tokenpilot/pnpm-lock.yaml
       - name: Secret scan
         run: uv run --no-project tooling/secret_scan.py --path apps/tokenpilot
-      - name: Rust tests, build & clippy
+      - name: Rust audit, tests, coverage (>90%), build & clippy
         working-directory: apps/tokenpilot/crates
         run: |
-          cargo test --all-targets
+          cargo audit
+          cargo llvm-cov --all-targets --json --summary-only --output-path coverage-rust.json
+          python3 -c "import json; d=json.load(open('coverage-rust.json')); pct=d['data'][0]['totals']['lines']['percent']; print(f'TokenPilot Rust line coverage: {pct:.2f}%'); assert pct >= 90.0"
           cargo build --bin tokenpilot
           cargo clippy -- -D warnings
-      - name: TypeScript & Svelte tests
+      - name: TypeScript & Svelte audit, tests & lint
         working-directory: apps/tokenpilot
         run: |
           pnpm install --frozen-lockfile
+          pnpm audit --prod
           pnpm test
           pnpm lint
 

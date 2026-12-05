@@ -3,9 +3,9 @@ name: Road Rush CI & Release
 on:
   push:
     branches: [main]
-    paths: ["apps/road-rush/**"]
+    paths: ["apps/road-rush/**", ".github/workflows/ci-road-rush.yml"]
   pull_request:
-    paths: ["apps/road-rush/**"]
+    paths: ["apps/road-rush/**", ".github/workflows/ci-road-rush.yml"]
   workflow_call:
     inputs:
       platforms:
@@ -77,6 +77,9 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: Secret scan
         run: uv run --no-project tooling/secret_scan.py --path apps/road-rush
+      - name: GDScript lint (gdlint)
+        working-directory: apps/road-rush
+        run: uv tool run --from gdtoolkit gdlint src/ tests/
       - name: Setup Godot 4 headless & run GUT suite
         uses: chickensoft-games/setup-godot@v2
         with:
