@@ -37,6 +37,7 @@ jobs:
           cargo llvm-cov --all-targets --json --summary-only --output-path coverage-rust.json
           python3 -c "import json; d=json.load(open('coverage-rust.json')); pct=d['data'][0]['totals']['lines']['percent']; print(f'Chrono Rust line coverage: {pct:.2f}%'); assert pct >= 90.0"
           cargo clippy -- -D warnings
+          cargo build --release
       - name: Flutter analyze, tests (>90% LCOV) & Web build
         run: |
           flutter analyze

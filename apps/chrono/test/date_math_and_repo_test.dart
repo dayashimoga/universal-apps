@@ -452,4 +452,55 @@ void main() {
       expect(data.brightness, spec.brightness);
     }
   });
+
+  test('Native loopback CalDAV transport and json fallback storage work without native DLL', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() async => server.close(force: true));
+    server.listen((req) async {
+      await req.drain<void>();
+      req.response
+        ..statusCode = 207
+        ..write('BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Loopback CalDAV\nDTSTART:20261231\nEND:VEVENT\nEND:VCALENDAR');
+      await req.response.close();
+    });
+
+    final repo = ChronoRepository();
+    final transport = createDefaultCalDavTransport();
+    final syncRes = await CalDavSyncEngine.sync(
+      config: CalDavConfig(
+        enabled: true,
+        serverUrl: 'http://${server.address.address}:${server.port}/cal/',
+        username: 'tester',
+      ),
+      password: 'loopback-password',
+      repository: repo,
+      transport: transport,
+    );
+    expect(syncRes.status, CalDavSyncStatus.success);
+    expect(syncRes.importedCount, 1);
+
+    final offlineRes = await CalDavSyncEngine.sync(
+      config: const CalDavConfig(enabled: true, serverUrl: 'http://127.0.0.1:1/cal/'),
+      repository: repo,
+      transport: transport,
+    );
+    expect(offlineRes.status, CalDavSyncStatus.offline);
+
+    final tmp = await Directory.systemTemp.createTemp('chrono_json_fb_');
+    addTearDown(() async => tmp.delete(recursive: true));
+    final fallbackBridge = ChronoNativeBridge(libraryPath: '${tmp.path}/missing_lib.so');
+    expect(fallbackBridge.isNativeLoaded, isFalse);
+    final jsonStore = IoChronoStorage(dbPath: '${tmp.path}/chrono.db', bridge: fallbackBridge);
+    expect(jsonStore.backendLabel, 'json-file');
+    jsonStore.replaceRecords([
+      {'id': 'fb-1', 'title': 'Fallback Event', 'date': '2026-12-31', 'kind': 'event'},
+    ]);
+    expect(jsonStore.loadRecords().length, 1);
+    jsonStore.upsertRecord({'id': 'fb-2', 'title': 'Second', 'date': '2026-12-31', 'kind': 'task'});
+    expect(jsonStore.loadRecords().length, 2);
+    jsonStore.deleteRecord('fb-2');
+    expect(jsonStore.loadRecords().length, 1);
+    jsonStore.setPref('theme', 'Aurora');
+    expect(jsonStore.loadPrefs()['theme'], 'Aurora');
+  });
 }
