@@ -18,6 +18,14 @@ func get_renderer_3d() -> RRRendererBridge3D:
 	return _bridge_3d
 
 
+func trigger_event(event_name: String) -> void:
+	_bridge_3d.trigger_event(event_name)
+
+
+func reset_fx() -> void:
+	_bridge_3d.reset_fx()
+
+
 func render_snapshot(snapshot: Dictionary) -> void:
 	_bridge_3d.reduced_shake = reduced_shake
 	_bridge_3d.reduced_flash = reduced_flash

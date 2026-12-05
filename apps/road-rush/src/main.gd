@@ -9,6 +9,7 @@ var _renderer: RRRendererBridge
 var _hud: RRHudController
 var _sfx: RRSfxEngine
 var _run_counter: int = 1
+var _slowmo_timer: float = 0.0
 var _best_replay_dict: Dictionary = {}
 var _settings: Dictionary = {
 	"graphics_quality": "high",
@@ -65,10 +66,18 @@ func _process(delta: float) -> void:
 		Input.is_action_pressed("brake")
 	)
 
+	var step_dt := delta
+	if _slowmo_timer > 0.0:
+		_slowmo_timer = maxf(0.0, _slowmo_timer - delta)
+		step_dt = delta * 0.35
+
 	var prev_state := sim.state
-	sim.step(delta, norm)
+	sim.step(step_dt, norm)
 	for ev in sim.pop_events():
 		_sfx.trigger_event(ev)
+		_renderer.trigger_event(ev)
+		if ev == "near_miss" and not _renderer.reduced_shake:
+			_slowmo_timer = 0.16
 
 	if prev_state == RRSimulation.PlayState.PLAYING and (
 		sim.state == RRSimulation.PlayState.CRASHED
@@ -97,6 +106,8 @@ func _on_start_requested(mode_id: String, ghost_enabled: bool) -> void:
 	else:
 		sim.set_ghost_trace([])
 
+	_slowmo_timer = 0.0
+	_renderer.reset_fx()
 	sim.start_run(run_seed, mode_id, garage.compute_effective_stats(), true)
 	var snap := sim.to_snapshot()
 	_renderer.render_snapshot(snap)

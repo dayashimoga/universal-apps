@@ -37,3 +37,8 @@ Append-only history for `apps/road-rush`.
 - Built dynamic biome & weather director (`src/render/environment_director_3d.gd`, `RREnvironmentDirector3D`) with 3 scrolling 3D roadside biomes: **Synthwave Canyon** (faceted glowing peaks, neon palms, highway portal arches), **Cyber Metropolis** (skyscrapers with cyan/magenta neon window strips & overhead hologram gantry bridges), and **Storm Overpass** (concrete viaduct piers, steel trusses, amber beacons & `reduced_flash`-gated lightning flashes).
 - Added real `GPUParticles3D` slanting neon rain (`RainGPUParticles`) and speed-gated tire road spray (`TireSprayGPUParticles`), plus smooth sky/fog transitions wired into `renderer_bridge_3d.gd`.
 - Verified `gdlint` clean, `8/8` GUT suites (`24/24` tests, `257` assertions via `test_renderer_3d.gd`), and GTX 1650 Ti GPU screenshots across all 3 biomes (`GPU_EXIT=0`).
+
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.1
+- Created `src/render/fx_director_3d.gd` (`RRFxDirector3D`) with `ImmediateMesh` curved 3D glowing neon tire/boost ribbons, peripheral speed lines (`>132 km/h`), directional near-miss gold spark bursts, shield hex-shatter bursts, crash debris bursts, pickup shimmer bursts, and safe OpenGL `_exit_tree()` cleanup.
+- Added spring-damped hero body roll & pitch and subtle horizon camera tilt (`reduced_shake`-gated) in `renderer_bridge_3d.gd`, `trigger_event`/`reset_fx` in `renderer_bridge.gd`, and `0.35x` near-miss slow-motion punch (`main.gd`).
+- Verified `gdlint` clean, `8/8` GUT suites (`25/25` tests, `266` assertions), and clean GTX 1650 Ti GPU capture (`GPU_EXIT=0`).

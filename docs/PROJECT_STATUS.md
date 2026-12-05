@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 13 → Phase 13.1 Complete` (`Subphase 13.1.3` DONE — **Awaiting Explicit Approval to Enter Stage 13 → Phase 13.2**)
-**Next Action:** Wait for user `"Proceed"` approval before starting `S13-P13.2-SP13.2.1` (Vehicle micro-animation spring roll/pitch, curved neon light ribbons, sparks & near-miss slow-mo cinematics).
+**Current Position:** `Stage 13 → Phase 13.2 → Subphase 13.2.1` (**Vehicle Micro-Animation, Curved Neon Ribbons & Near-Miss Cinematics Complete; Next: `S13-P13.2-SP13.2.2`**)
+**Next Action:** Implement `S13-P13.2-SP13.2.2` (5-sector `Levels` campaign, `Mission 1: Dual Control` escort/mirror mode, enhanced `Boss Escape` laser lock-on, `Neon Slalom` combo gates, and first-run Onboarding Tutorial).
 
 ## Stage Progress Overview
 
@@ -16,7 +16,7 @@
 | Stage 10 | Ecosystem Audit | `DONE` (Cross-app, CI, security & standalone sync @ `da04c55`) |
 | Stage 11 | V2 Foundation Hardening, Security & Live CI Proof | `DONE` (3 / 3 subphases complete) |
 | Stage 12 | TokenPilot v2 — Live Server, GitNexus Graph & Token Saver | `DONE` (6 / 6 subphases complete) |
-| Stage 13 | Road Rush v2 — Realistic 3D/Shaders, Vehicles & Juice | `IN_PROGRESS` (3 / 6 subphases complete) |
+| Stage 13 | Road Rush v2 — Realistic 3D/Shaders, Vehicles & Juice | `IN_PROGRESS` (4 / 6 subphases complete) |
 | Stage 14 | Chrono v2 — Luxury 8-Theme UI, 3-Pane Calendar & FFI/Store | `PENDING` (0 / 6 subphases complete) |
 | Stage 15 | V2 Ecosystem Visual Audit, CI Proof & Standalone Sync | `PENDING` (0 / 2 subphases complete) |
 
@@ -58,7 +58,8 @@
 | `S12-P12.2-SP12.2.3` | Opt-in Ollama/Provider HTTP bridge (`provider.rs` `measured_provider` SQLite logging), `AnalyticsPanel` SVG bar/donut charts, viewport-locked Graph UI & Playwright 6-tab E2E (`32/32` Rust **90.30%**, `17/17` Vitest, `65.48 KB` VSIX, `E2E_ERRORS: []`) | L | 14,000 | ~12,100 est. (provider exact telemetry unavailable) | `DONE` | `eafbe40` |
 | `S13-P13.1-SP13.1.1` | Godot 4 `Node3D` PBR renderer (`RRRendererBridge3D` behind `RRRendererBridge`, ACES + Glow/Bloom + Fog `WorldEnvironment`, `wet_asphalt.gdshader` puddles/grain/neon glow, curbs/guardrails/streetlamps; `8/8` GUT `22/22` tests/`226` asserts, `gdlint` clean, GTX 1650 Ti GPU captures) | XL | 22,000 | ~13,400 est. (provider exact telemetry unavailable) | `DONE` | `24d9dcb` |
 | `S13-P13.1-SP13.1.2` | Multi-part procedural 3D vehicles (`RRVehicleFactory3D`: supercar, sedan, coupe, tractor+trailer truck, transit bus, superbike, Boss Juggernaut w/ VTOL rotors, spinning wheels, `SpotLight3D`/cone headlights, brake glow; `8/8` GUT `23/23` tests/`246` asserts, `gdlint` clean, GPU lineup captures) | XL | 22,000 | ~12,600 est. (provider exact telemetry unavailable) | `DONE` | `e710abb` |
-| `S13-P13.1-SP13.1.3` | 3 dynamic 3D biomes (`RREnvironmentDirector3D`: Synthwave Canyon, Cyber Metropolis, Storm Overpass) + `GPUParticles3D` slanting rain & tire spray + dynamic sky/fog & `reduced_flash`-gated lightning (`8/8` GUT `24/24` tests/`257` asserts, `gdlint` clean, 3-biome GPU captures) | L | 14,000 | ~10,200 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S13-P13.1-SP13.1.3` | 3 dynamic 3D biomes (`RREnvironmentDirector3D`: Synthwave Canyon, Cyber Metropolis, Storm Overpass) + `GPUParticles3D` slanting rain & tire spray + dynamic sky/fog & `reduced_flash`-gated lightning (`8/8` GUT `24/24` tests/`257` asserts, `gdlint` clean, 3-biome GPU captures) | L | 14,000 | ~10,200 est. (provider exact telemetry unavailable) | `DONE` | `b25e228` |
+| `S13-P13.2-SP13.2.1` | Vehicle micro-animation (`RRFxDirector3D`: spring roll/pitch, camera horizon tilt, `ImmediateMesh` curved neon trails, `0.35x` near-miss slow-mo, sparks, shield shatter, debris, peripheral speed lines; `8/8` GUT `25/25` tests/`266` asserts, `gdlint` clean, `GPU_EXIT=0`) | L | 14,000 | ~11,200 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Notes (non-blocking — handled by GitHub Actions runners):** Godot 4.3 installed locally via WinGet; Flutter Android `cmdline-tools`, VS Desktop C++ workload, and Apple/Xcode toolchains run on GitHub Actions CI runners; Podman Hyper-V requires Hyper-V Admin privileges.

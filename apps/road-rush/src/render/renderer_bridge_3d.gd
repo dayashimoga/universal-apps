@@ -20,6 +20,10 @@ var _road_mat: ShaderMaterial
 var _horizon_sun: MeshInstance3D
 var _hazard_lanes: Array[MeshInstance3D] = []
 var _env_director: RREnvironmentDirector3D
+var _fx_director: RRFxDirector3D
+var _hero_roll: float = 0.0
+var _hero_pitch: float = 0.0
+var _prev_speed_kmh: float = 100.0
 
 var _lamps: Array[Dictionary] = []
 var _traffic_pools: Dictionary = {}
@@ -41,6 +45,20 @@ func _init() -> void:
 	_env_director = RREnvironmentDirector3D.new()
 	_env_director.name = "EnvironmentDirector3D"
 	add_child(_env_director)
+	_fx_director = RRFxDirector3D.new()
+	_fx_director.name = "FxDirector3D"
+	add_child(_fx_director)
+
+
+func trigger_event(event_name: String) -> void:
+	var hero_root: Node3D = _hero_rig["root"]
+	_fx_director.trigger_event(event_name, hero_root.position, graphics_quality, reduced_flash)
+
+
+func reset_fx() -> void:
+	_hero_roll = 0.0
+	_hero_pitch = 0.0
+	_fx_director.reset_trails()
 
 
 func render_snapshot(snapshot: Dictionary) -> void:
@@ -359,6 +377,8 @@ func _update_camera(snapshot: Dictionary) -> void:
 
 	var cam_pos := Vector3(px * 0.52, 3.25, 6.75) + shake
 	_camera.look_at_from_position(cam_pos, Vector3(px * 0.70, 1.05, -24.0), Vector3.UP)
+	var heading := float(player.get("heading_rad", 0.0))
+	_camera.rotation.z = 0.0 if reduced_shake else clampf(-heading * 0.18, -0.06, 0.06)
 
 
 func _update_streetlamps(snapshot: Dictionary, pal: Dictionary) -> void:
@@ -505,17 +525,27 @@ func _update_vehicles(snapshot: Dictionary, pal: Dictionary) -> void:
 	_shield_ring.visible = false
 	if not player.is_empty():
 		var px := float(player.get("x_m", 0.0))
+		var heading := float(player.get("heading_rad", 0.0))
+		var speed_kmh := float(snapshot.get("speed_kmh", 100.0))
+		var target_roll := clampf(-heading * 0.42, -0.14, 0.14)
+		var speed_delta := clampf((speed_kmh - _prev_speed_kmh) * 0.015, -0.05, 0.05)
+		_prev_speed_kmh = speed_kmh
+		_hero_roll = lerpf(_hero_roll, target_roll, 0.24)
+		_hero_pitch = lerpf(_hero_pitch, -speed_delta, 0.22)
+
 		var hero_hex := str(player.get("color", "#FF3B30"))
 		var hcol: Color = pal["hero"] if colorblind_palette != "default" else Color(hero_hex)
 		hero_root.position = Vector3(px, 0.0, 0.0)
-		hero_root.rotation = Vector3(0.0, -float(player.get("heading_rad", 0.0)), 0.0)
+		hero_root.rotation = Vector3(_hero_pitch, -heading, _hero_roll)
 		var pmat: StandardMaterial3D = _hero_rig["paint_mat"]
 		pmat.albedo_color = hcol
 		var bmat: StandardMaterial3D = _hero_rig["brake_mat"]
-		var speed_kmh := float(snapshot.get("speed_kmh", 100.0))
 		bmat.emission_energy_multiplier = 4.5 if speed_kmh < 90.0 else 2.2
 		_apply_rig_fx(_hero_rig, scroll, 1.0, high_fx)
+		_fx_director.update_trails(px, scroll, speed_kmh, pal["edge"], high_fx)
 
 		if int(snapshot.get("shield_charges", 0)) > 0:
 			_shield_ring.visible = true
 			_shield_ring.position = Vector3(px, 0.25, 0.0)
+	else:
+		_fx_director.update_trails(0.0, scroll, 0.0, pal["edge"], false)

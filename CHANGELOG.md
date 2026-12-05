@@ -201,6 +201,11 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Added real `GPUParticles3D` slanted rain streaks (`RainGPUParticles`) and speed-gated tire road spray (`TireSprayGPUParticles`), plus smooth sky/fog lighting transitions tied to weather, speed, and biome.
 - Verified `gdlint` clean, `8/8` GUT suites (`24/24` tests, `257` assertions via `test_renderer_3d.gd`), GTX 1650 Ti GPU screenshots across all 3 biomes (`GPU_EXIT=0`), and `secret_scan.py` clean.
 
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.1
+- Authored `apps/road-rush/src/render/fx_director_3d.gd` (`RRFxDirector3D`) with `ImmediateMesh` curved glowing 3D neon tire/boost ribbons, peripheral speed lines (`>132 km/h`), directional near-miss gold spark bursts, shield shatter crystal bursts, crash debris bursts, pickup shimmer bursts, and `_exit_tree()` GPU resource release.
+- Added spring-damped hero body roll & pitch and subtle horizon camera tilt in `renderer_bridge_3d.gd` (`reduced_shake`-gated), `trigger_event`/`reset_fx` in `renderer_bridge.gd`, and `0.35x` near-miss slow-mo punch in `main.gd`.
+- Verified `gdlint` clean, `8/8` GUT suites (`25/25` tests, `266` assertions via `test_renderer_3d.gd`), clean GTX 1650 Ti GPU capture (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
 ### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.1
 - Built Godot 4 `Node3D` PBR & HDR Bloom renderer (`apps/road-rush/src/render/renderer_bridge_3d.gd`, `src/render/shaders/wet_asphalt.gdshader`) behind `RRRendererBridge` (`renderer_bridge.gd`) and `Main.tscn` (`Node`), leaving deterministic simulation (`src/sim/`) 100% untouched.
 - Added `WorldEnvironment` (`TONE_MAPPER_ACES`, `glow_enabled`, `ProceduralSkyMaterial`, exponential fog), dynamic FOV `ChaseCamera3D`, procedural wet-asphalt PBR puddle/grain/neon-lane spatial shader, raised concrete curbs, metallic guardrails with neon trims, `OmniLight3D` streetlamp pools, and horizon sun.
@@ -215,3 +220,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Built 3D biome & weather director (`apps/road-rush/src/render/environment_director_3d.gd`, `RREnvironmentDirector3D`) wired into `renderer_bridge_3d.gd`: **Synthwave Canyon** (faceted neon mountains, stylized neon palms, tunnel arches), **Cyber Metropolis** (tall neon-window skyscrapers & overhead hologram gantry bridges), and **Storm Overpass** (concrete piers, steel trusses, amber beacons & `reduced_flash`-gated lightning flashes).
 - Added real `GPUParticles3D` slanted rain streaks (`RainGPUParticles`) and speed-gated tire road spray (`TireSprayGPUParticles`), plus smooth sky/fog lighting transitions tied to weather, speed, and biome.
 - Verified `gdlint` clean, `8/8` GUT suites (`24/24` tests, `257` assertions via `test_renderer_3d.gd`), GTX 1650 Ti GPU screenshots across all 3 biomes (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.1
+- Authored `apps/road-rush/src/render/fx_director_3d.gd` (`RRFxDirector3D`) with `ImmediateMesh` curved glowing 3D neon tire/boost ribbons, peripheral speed lines (`>132 km/h`), directional near-miss gold spark bursts, shield shatter crystal bursts, crash debris bursts, pickup shimmer bursts, and `_exit_tree()` GPU resource release.
+- Added spring-damped hero body roll & pitch and subtle horizon camera tilt in `renderer_bridge_3d.gd` (`reduced_shake`-gated), `trigger_event`/`reset_fx` in `renderer_bridge.gd`, and `0.35x` near-miss slow-mo punch in `main.gd`.
+- Verified `gdlint` clean, `8/8` GUT suites (`25/25` tests, `266` assertions via `test_renderer_3d.gd`), clean GTX 1650 Ti GPU capture (`GPU_EXIT=0`), and `secret_scan.py` clean.

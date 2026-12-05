@@ -336,8 +336,8 @@ func _setup_gpu_particles() -> void:
 	spray_pmat.gravity = Vector3(0.0, -5.0, 0.0)
 
 	var drop_mesh := BoxMesh.new()
-	drop_mesh.size = Vector3(0.09, 0.09, 0.18)
-	drop_mesh.material = _make_mat(Color(0.75, 0.94, 1.0, 0.45), 0.1, 0.2, Color("#22D3EE"), 0.9)
+	drop_mesh.size = Vector3(0.035, 0.035, 0.12)
+	drop_mesh.material = _make_mat(Color(0.75, 0.94, 1.0, 0.28), 0.1, 0.2, Color("#22D3EE"), 0.55)
 
 	_spray_particles = GPUParticles3D.new()
 	_spray_particles.name = "TireSprayGPUParticles"

@@ -177,3 +177,44 @@ func test_environment_director_cycles_three_biomes_and_gpu_particles() -> void:
 	assert_true((dir_node.get_node("RainGPUParticles") as GPUParticles3D).emitting)
 	assert_almost_eq(dir_node.get_lightning_intensity(), 0.0, 0.001)
 	bridge.free()
+
+
+func test_fx_director_ribbons_spring_roll_and_events() -> void:
+	var bridge := RRRendererBridge.new()
+	var r3d := bridge.get_renderer_3d()
+	var fx := r3d.get_node_or_null("FxDirector3D") as RRFxDirector3D
+	assert_true(fx != null, "FxDirector3D attached")
+
+	var snap := {
+		"weather": "clear",
+		"road_scroll_m": 0.0,
+		"speed_kmh": 155,
+		"player": {"archetype": "hero", "x_m": -2.0, "heading_rad": -0.22, "color": "#FF3B30"},
+		"traffic": [],
+		"pickups": [],
+		"ghost": {},
+	}
+	bridge.graphics_quality = "high"
+	for step_i in range(6):
+		snap["road_scroll_m"] = float(step_i) * 1.5
+		snap["player"]["x_m"] = -2.0 + float(step_i) * 0.45
+		bridge.render_snapshot(snap)
+
+	var hero_root: Node3D = r3d.get_node("HeroVehicleRoot")
+	assert_gt(absf(hero_root.rotation.z), 0.01, "Spring body roll engages during turn")
+	assert_gt(fx.get_trail_point_count(), 3, "Curved neon ribbon trail buffers hero path")
+	var speed_lines := fx.get_node("SpeedLines3D") as GPUParticles3D
+	assert_true(speed_lines.emitting, "Speed lines active above 132 km/h")
+
+	bridge.trigger_event("near_miss")
+	bridge.trigger_event("shield")
+	bridge.trigger_event("crash")
+	bridge.trigger_event("pickup")
+	assert_eq(fx.get_trigger_count("near_miss"), 1)
+	assert_eq(fx.get_trigger_count("shield"), 1)
+	assert_eq(fx.get_trigger_count("crash"), 1)
+	assert_eq(fx.get_trigger_count("pickup"), 1)
+
+	bridge.reset_fx()
+	assert_eq(fx.get_trail_point_count(), 0, "Trail clears on run reset")
+	bridge.free()
