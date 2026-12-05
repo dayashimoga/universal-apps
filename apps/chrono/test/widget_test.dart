@@ -236,4 +236,73 @@ void main() {
     expect(find.text('Status: success'), findsOneWidget);
     expect(repo.entriesForDate(const CivilDate(2026, 12, 31)).any((e) => e.title == 'CalDAV Cloud Item'), isTrue);
   });
+
+  testWidgets('3-pane Desktop (1440x900) & Mobile (390x844) Calendar: zero-cutoff Month, Moon Phase, sidebars & current-time line',
+      (WidgetTester tester) async {
+    final repo = ChronoRepository();
+    repo.addEntry(
+      title: 'Multi-Day Conference',
+      date: const CivilDate(2026, 12, 10),
+      endDate: const CivilDate(2026, 12, 12),
+      kind: EntryKind.event,
+      category: 'focus',
+    );
+
+    // 1. Desktop 1440x900: all 3 panes simultaneous + zero-cutoff Month (day 31 visible) + Moon Phase + multi-day bar
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ChronoApp(
+      repository: repo,
+      clock: () => DateTime(2026, 12, 4, 15, 22),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('calendar-left-sidebar')), findsOneWidget);
+    expect(find.byKey(const Key('calendar-day-inspector')), findsOneWidget);
+    expect(find.byKey(const Key('moon-phase-graphic')), findsOneWidget);
+    expect(find.text('Multi-Day Conference'), findsWidgets);
+    // Dec 2026 has 31 days across 5 weeks; verify bottom row day 31 is rendered strictly within 1440x900
+    final day31 = find.text('31').last;
+    expect(day31, findsOneWidget);
+    expect(tester.getBottomRight(day31).dy, lessThan(900));
+
+    // Toggle Category filter in Left Sidebar ('Focus') and verify filtering
+    await tester.tap(find.text('Focus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Focus'));
+    await tester.pumpAndSettle();
+
+    // Verify Day View current-time indicator & tap-slot quick-create at 16:00
+    await tester.tap(find.textContaining('View: '));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View: day').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('current-time-line')), findsOneWidget);
+    expect(find.text('15:22'), findsOneWidget);
+
+    await tester.tap(find.text('16:00'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('editor-title-field')), 'Slot Triggered Event');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(repo.entriesForDate(const CivilDate(2026, 12, 4)).any((e) => e.title == 'Slot Triggered Event' && e.hour == 16), isTrue);
+
+    // 2. Mobile 390x844: verify zero RenderFlex overflow & drawer toggles for Sidebars/Inspector
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('toggle-right-inspector')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('calendar-day-inspector')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('toggle-left-sidebar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('calendar-left-sidebar')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

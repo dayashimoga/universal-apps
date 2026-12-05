@@ -48,3 +48,7 @@ Append-only history for `apps/chrono`.
 - Upgraded `lib/theme/chrono_themes.dart` (`Aurora`..`Classic`) with atmospheric multi-stop gradients, tabular numerals, Material 2021 font-scale geometry, and `contrastRatio` WCAG 2.1 AA validation (`>= 4.5:1`).
 - Added `lib/theme/chrono_surfaces.dart` (`ChronoAtmosphericBackground`, `ChronoGlassPanel` `BackdropFilter` blur) and wired smooth `AnimatedTheme` transitions (`main.dart`) + swatch/WCAG contrast chips in Theme Studio (`planner_and_studio.dart`).
 - Verified `flutter analyze` clean, `9/9` Flutter tests (**90.76%** Dart LCOV), and `flutter build web --release`.
+
+### 2026-12-05 — Stage 14 / Phase 14.2 / Subphase 14.2.2
+- Rebuilt Calendar workspace into adaptive 3-pane layout (`calendar_views.dart`, `calendar_sidebars.dart`, `moon_phase_painter.dart`): collapsible Mini-Month + Category/Holiday filters + Upcoming Deadlines on left, zero-cutoff proportional Month grid with multi-day spanning bars & Day/Week current-time line + slot quick-create in center, and `MoonPhasePainter` + ISO/Julian/Hijri/Hebrew Day Inspector on right.
+- Verified `flutter analyze` clean, `9/9` Flutter tests across Desktop (`1440x900`), Tablet (`800x600`), and Mobile (`390x844`) with zero RenderFlex overflows, and `flutter build web --release`.

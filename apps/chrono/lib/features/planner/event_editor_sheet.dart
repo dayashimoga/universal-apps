@@ -17,17 +17,20 @@ class EventEditorSheet extends StatefulWidget {
     required this.anchorDate,
     this.existing,
     this.occurrenceDate,
+    this.initialHour,
   });
 
   final CivilDate anchorDate;
   final ChronoEntry? existing;
   final CivilDate? occurrenceDate;
+  final int? initialHour;
 
   static Future<EventEditorResult?> show(
     BuildContext context, {
     required CivilDate anchorDate,
     ChronoEntry? existing,
     CivilDate? occurrenceDate,
+    int? initialHour,
   }) {
     return showDialog<EventEditorResult>(
       context: context,
@@ -39,6 +42,7 @@ class EventEditorSheet extends StatefulWidget {
             anchorDate: anchorDate,
             existing: existing,
             occurrenceDate: occurrenceDate,
+            initialHour: initialHour,
           ),
         ),
       ),
@@ -87,9 +91,9 @@ class _EventEditorSheetState extends State<EventEditorSheet> {
 
     _kind = e?.kind ?? EntryKind.event;
     _category = e?.category ?? 'work';
-    _startHour = e?.hour ?? 9;
+    _startHour = e?.hour ?? widget.initialHour ?? 9;
     _startMinute = e?.minute ?? 0;
-    _endHour = e?.endHour ?? 10;
+    _endHour = e?.endHour ?? ((_startHour + 1).clamp(0, 23));
     _endMinute = e?.endMinute ?? 0;
     _allDay = e?.allDay ?? false;
     _reminderMinutes = e?.reminderMinutes;

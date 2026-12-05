@@ -135,7 +135,12 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
           children: [
             Icon(Icons.schedule, size: 20, color: widget.themeSpec.accent),
             const SizedBox(width: 8),
-            Text('Chrono · ${widget.themeSpec.name}'),
+            Flexible(
+              child: Text(
+                'Chrono · ${widget.themeSpec.name}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: [
@@ -196,6 +201,7 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
           onSearchChanged: (q) => setState(() => _searchQuery = q),
           onToggleComplete: (id) => setState(() => widget.repo.toggleTaskCompleted(id)),
           onAddQuickEntry: () => _openEditor(context),
+          onAddAtHour: (hr) => _openEditor(context, initialHour: hr),
           onEditEntry: (entry, occDate) => _openEditor(
             context,
             existing: entry,
@@ -204,6 +210,8 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
           onQuickNaturalAdd: (rawText) => setState(() {
             widget.repo.addQuickNaturalEntry(rawText, anchor: _selectedDate);
           }),
+          onRepositoryUpdated: () => setState(() {}),
+          clock: widget.clock,
         );
       case 1:
         return IntelligenceAndCalcView(
@@ -273,12 +281,14 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
     BuildContext shellContext, {
     ChronoEntry? existing,
     CivilDate? occurrenceDate,
+    int? initialHour,
   }) async {
     final res = await EventEditorSheet.show(
       shellContext,
       anchorDate: _selectedDate,
       existing: existing,
       occurrenceDate: occurrenceDate,
+      initialHour: initialHour,
     );
     if (res == null) return;
     setState(() {
