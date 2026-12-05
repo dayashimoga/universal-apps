@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 14 / Phase 14.1 / Subphase 14.1.2` DONE (`S14-P14.1-SP14.1.2` — **Awaiting Explicit Approval to Enter `S14-P14.1-SP14.1.3`**)
-**Next Action:** Wait for user `"Proceed"` approval before entering `S14-P14.1-SP14.1.3` (Chrono v2 local reminder banner queue, file `.ics`/`.json`/`.csv` I/O & opt-in CalDAV sync adapter).
+**Current Position:** `Stage 14 / Phase 14.1 Complete` (`S14-P14.1-SP14.1.3` DONE — **Phase 14.1 Complete; Awaiting Explicit Approval to Enter Phase 14.2 → `S14-P14.2-SP14.2.1`**)
+**Next Action:** Wait for user `"Proceed"` approval before entering Phase 14.2 / `S14-P14.2-SP14.2.1` (Upgrade 8-theme visual system Aurora..Classic gradients, glassmorphism, typography & WCAG AA checks).
 
 ## Stage Progress Overview
 
@@ -17,7 +17,7 @@
 | Stage 11 | V2 Foundation Hardening, Security & Live CI Proof | `DONE` (3 / 3 subphases complete) |
 | Stage 12 | TokenPilot v2 — Live Server, GitNexus Graph & Token Saver | `DONE` (6 / 6 subphases complete) |
 | Stage 13 | Road Rush v2 — Realistic 3D/Shaders, Vehicles & Juice | `DONE` (6 / 6 subphases complete) |
-| Stage 14 | Chrono v2 — Luxury 8-Theme UI, 3-Pane Calendar & FFI/Store | `IN_PROGRESS` (2 / 6 subphases complete) |
+| Stage 14 | Chrono v2 — Luxury 8-Theme UI, 3-Pane Calendar & FFI/Store | `IN_PROGRESS` (3 / 6 subphases complete; Phase 14.1 DONE) |
 | Stage 15 | V2 Ecosystem Visual Audit, CI Proof & Standalone Sync | `PENDING` (0 / 2 subphases complete) |
 
 ## Completion Ledger
@@ -63,7 +63,8 @@
 | `S13-P13.2-SP13.2.2` | 5-sector `Levels`, playable `Mission 1: Dual Control` wingman+tether, `Neon Slalom` gates, `Boss Escape` laser lock reticle/plasma beams & Onboarding Tutorial (`8/8` GUT `27/27` tests/`276` asserts, `gdlint` clean, Dual/Boss GPU captures) | XL | 22,000 | ~13,800 est. (provider exact telemetry unavailable) | `DONE` | `b39123e` |
 | `S13-P13.2-SP13.2.3` | Custom neon `StyleBoxFlat` HUD, radial speedometer, floating popups, live 3D Turntable Garage (`renderer_bridge_3d.gd`) & continuous RPM synth audio (`sfx_engine.gd`) (`8/8` GUT `28/28` tests/`283` asserts, `gdlint` clean, Title/Garage/Gameplay GPU captures) | L | 14,000 | ~11,600 est. (provider exact telemetry unavailable) | `DONE` | `22343f6` |
 | `S14-P14.1-SP14.1.1` | Live UTF-8 `package:ffi` marshaling (`chrono_ffi_native.dart`), cross-platform persistent `ChronoStorageBackend` (`sqlite-ffi`/`json-file`/`web-localstorage`) for events/tasks/prefs (`store.rs` `preferences`), & full RFC 5545 `RRULE`/`EXDATE`/`RDATE` engine (`91.62%` Rust cov, `93.22%` Dart LCOV, `5/5` Flutter tests, Web release build) | XL | 22,000 | ~13,500 est. (provider exact telemetry unavailable) | `DONE` | `17f98e3` |
-| `S14-P14.1-SP14.1.2` | Natural-language quick-add (`ChronoNlParser`), rich `EventEditorSheet` (times/all-day, color categories, visual `RRULE` builder, one-click `EXDATE` skip, reminders, location/notes), `ChronoHolidayPacks` (US/IN/UK/EU/JP/ISO) & `store.rs` `meta_json` (`91.60%` Rust cov, `92.06%` Dart LCOV, `6/6` Flutter tests, Web release build) | L | 14,000 | ~10,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S14-P14.1-SP14.1.2` | Natural-language quick-add (`ChronoNlParser`), rich `EventEditorSheet` (times/all-day, color categories, visual `RRULE` builder, one-click `EXDATE` skip, reminders, location/notes), `ChronoHolidayPacks` (US/IN/UK/EU/JP/ISO) & `store.rs` `meta_json` (`91.60%` Rust cov, `92.06%` Dart LCOV, `6/6` Flutter tests, Web release build) | L | 14,000 | ~10,400 est. (provider exact telemetry unavailable) | `DONE` | `00a24dc` |
+| `S14-P14.1-SP14.1.3` | Local reminder queue + in-app alert banner (`ChronoReminderEngine`), cross-platform `.ics`/`.json`/`.csv` file save/load (`ChronoFileService` IO + Web Blob), & honest opt-in `CalDavSyncEngine` (`idle`/`offline`/`error`/`success` states; `90.28%` Dart LCOV `8/8`, Web release build) | M | 8,000 | ~7,100 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Notes (non-blocking — handled by GitHub Actions runners):** Godot 4.3 installed locally via WinGet; Flutter Android `cmdline-tools`, VS Desktop C++ workload, and Apple/Xcode toolchains run on GitHub Actions CI runners; Podman Hyper-V requires Hyper-V Admin privileges.

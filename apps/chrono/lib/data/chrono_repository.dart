@@ -5,6 +5,7 @@ import '../core/holiday_packs.dart';
 import '../core/nl_parser.dart';
 import '../core/rrule_engine.dart';
 import '../theme/chrono_themes.dart';
+import 'caldav_adapter.dart';
 import 'chrono_storage.dart';
 
 enum EntryKind { event, task, deadline, milestone }
@@ -349,6 +350,27 @@ class ChronoRepository {
       current.add(upper);
     }
     saveEnabledHolidayPacks(current);
+  }
+
+  Set<String> loadDismissedReminders() {
+    final raw = _prefs['dismissedReminders'];
+    if (raw == null || raw.isEmpty) return <String>{};
+    return raw.split('|').where((e) => e.isNotEmpty).toSet();
+  }
+
+  void dismissReminderKey(String key) {
+    final set = loadDismissedReminders()..add(key);
+    final encoded = set.join('|');
+    _prefs['dismissedReminders'] = encoded;
+    _storage.setPref('dismissedReminders', encoded);
+  }
+
+  CalDavConfig loadCalDavConfig() => CalDavConfig.fromJsonStr(_prefs['caldavConfig']);
+
+  void saveCalDavConfig(CalDavConfig config) {
+    final encoded = jsonEncode(config.toJson());
+    _prefs['caldavConfig'] = encoded;
+    _storage.setPref('caldavConfig', encoded);
   }
 
   Set<CivilDate> holidayDateSetForYears(int startYear, int endYear) =>

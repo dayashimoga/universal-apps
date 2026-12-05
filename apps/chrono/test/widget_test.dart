@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:chrono/core/date_math.dart';
+import 'package:chrono/data/caldav_adapter.dart';
 import 'package:chrono/data/chrono_repository.dart';
 import 'package:chrono/data/chrono_storage.dart';
 import 'package:chrono/features/views/calendar_views.dart';
@@ -67,7 +68,7 @@ void main() {
     expect(find.textContaining('BEGIN:VCALENDAR'), findsOneWidget);
 
     // Import ICS, switch weekend/first-day prefs, and toggle back to Calendar Jump dialog
-    final icsField = find.byType(TextField).last;
+    final icsField = find.byKey(const Key('ics-import-field'));
     await tester.ensureVisible(icsField);
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -184,5 +185,51 @@ void main() {
     } finally {
       tempDir.deleteSync(recursive: true);
     }
+  });
+
+  testWidgets('ChronoApp renders & dismisses due Reminder Banner and syncs Opt-In CalDAV adapter',
+      (WidgetTester tester) async {
+    final repo = ChronoRepository();
+    repo.addEntry(
+      title: 'Upcoming Review Alert',
+      date: const CivilDate(2026, 12, 4),
+      kind: EntryKind.event,
+      hour: 11,
+      minute: 0,
+      reminderMinutes: 30,
+    );
+
+    await tester.pumpWidget(ChronoApp(
+      repository: repo,
+      clock: () => DateTime(2026, 12, 4, 10, 40),
+      calDavTransport: (_, _, _, _) async => const CalDavHttpResponse(
+        statusCode: 207,
+        body: 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:CalDAV Cloud Item\nDTSTART:20261231\nEND:VEVENT\nEND:VCALENDAR',
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('reminder-banner')), findsOneWidget);
+    expect(find.textContaining('Upcoming Review Alert'), findsWidgets);
+    await tester.tap(find.text('Dismiss'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reminder-banner')), findsNothing);
+
+    await tester.tap(find.text('Planner & Studio'));
+    await tester.pumpAndSettle();
+    final calSwitch = find.text('Enable CalDAV Sync');
+    await tester.ensureVisible(calSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(calSwitch);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('caldav-url-field')), 'https://caldav.example.com/calendars/');
+    final syncBtn = find.byKey(const Key('caldav-sync-btn'));
+    await tester.ensureVisible(syncBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(syncBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Status: success'), findsOneWidget);
+    expect(repo.entriesForDate(const CivilDate(2026, 12, 31)).any((e) => e.title == 'CalDAV Cloud Item'), isTrue);
   });
 }

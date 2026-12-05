@@ -3,7 +3,10 @@ import 'package:chrono/core/chrono_ffi.dart';
 import 'package:chrono/core/date_math.dart';
 import 'package:chrono/core/holiday_packs.dart';
 import 'package:chrono/core/nl_parser.dart';
+import 'package:chrono/core/reminder_queue.dart';
 import 'package:chrono/core/rrule_engine.dart';
+import 'package:chrono/data/caldav_adapter.dart';
+import 'package:chrono/data/chrono_file_io.dart';
 import 'package:chrono/data/chrono_repository.dart';
 import 'package:chrono/data/chrono_storage.dart';
 import 'package:chrono/data/chrono_storage_io.dart' show IoChronoStorage;
@@ -323,5 +326,107 @@ void main() {
     repo.skipOccurrence(nlEntry.id, const CivilDate(2026, 12, 8));
     expect(repo.entriesForDate(const CivilDate(2026, 12, 8)).any((e) => e.id == nlEntry.id), isFalse);
     expect(repo.entriesForDate(const CivilDate(2026, 12, 9)).any((e) => e.id == nlEntry.id), isTrue);
+  });
+
+  test('ChronoReminderEngine, ChronoFileService I/O & CalDavSyncEngine offline/error/success states', () async {
+    final repo = ChronoRepository();
+    final remEntry = repo.addEntry(
+      title: 'Budget Sign-Off',
+      date: const CivilDate(2026, 12, 4),
+      kind: EntryKind.event,
+      hour: 14,
+      minute: 0,
+      reminderMinutes: 30,
+      location: 'Boardroom A',
+    );
+    final due = ChronoReminderEngine.evaluateDueReminders(
+      repo: repo,
+      now: DateTime(2026, 12, 4, 13, 35),
+      dismissedKeys: repo.loadDismissedReminders(),
+    );
+    expect(due.single.entryId, remEntry.id);
+    expect(due.single.formattedEventTime, '14:00');
+    repo.dismissReminderKey(due.single.key);
+    expect(
+      ChronoReminderEngine.evaluateDueReminders(
+        repo: repo,
+        now: DateTime(2026, 12, 4, 13, 35),
+        dismissedKeys: repo.loadDismissedReminders(),
+      ),
+      isEmpty,
+    );
+
+    // Cross-platform file export & import roundtrip
+    final tmp = Directory.systemTemp.createTempSync('chrono_file_io_test_');
+    try {
+      final icsOut = await ChronoFileService.exportTextFile(
+        filename: 'team_calendar.ics',
+        content: repo.exportAsIcs(),
+        directoryOverride: tmp.path,
+      );
+      expect(icsOut.ok, isTrue);
+      final loaded = await ChronoFileService.importTextFile(filePath: icsOut.path);
+      expect(loaded.ok, isTrue);
+      expect(loaded.content, contains('Budget Sign-Off'));
+      final missing = await ChronoFileService.importTextFile(filePath: '${tmp.path}/missing.ics');
+      expect(missing.ok, isFalse);
+      expect((await ChronoFileService.importTextFile(filePath: '')).ok, isFalse);
+    } finally {
+      tmp.deleteSync(recursive: true);
+    }
+
+    // CalDAV Sync states (disabled/idle, invalid URL, offline, 401 auth error, 207 success)
+    expect(
+      (await CalDavSyncEngine.sync(
+        config: const CalDavConfig(enabled: false),
+        repository: repo,
+        transport: (_, _, _, _) async => const CalDavHttpResponse(statusCode: 207),
+      ))
+          .status,
+      CalDavSyncStatus.idle,
+    );
+    expect(
+      (await CalDavSyncEngine.sync(
+        config: const CalDavConfig(enabled: true, serverUrl: 'ftp://invalid'),
+        repository: repo,
+        transport: (_, _, _, _) async => const CalDavHttpResponse(statusCode: 207),
+      ))
+          .status,
+      CalDavSyncStatus.error,
+    );
+    expect(
+      (await CalDavSyncEngine.sync(
+        config: const CalDavConfig(enabled: true, serverUrl: 'https://caldav.example.com/u/'),
+        repository: repo,
+        transport: (_, _, _, _) async =>
+            const CalDavHttpResponse(statusCode: 0, isOffline: true, error: 'DNS unreachable'),
+      ))
+          .status,
+      CalDavSyncStatus.offline,
+    );
+    expect(
+      (await CalDavSyncEngine.sync(
+        config: const CalDavConfig(enabled: true, serverUrl: 'https://caldav.example.com/u/', username: 'alice'),
+        password: 'secret-value',
+        repository: repo,
+        transport: (_, _, headers, _) async {
+          expect(headers['Authorization'], startsWith('Basic '));
+          return const CalDavHttpResponse(statusCode: 401);
+        },
+      ))
+          .status,
+      CalDavSyncStatus.error,
+    );
+    final okSync = await CalDavSyncEngine.sync(
+      config: const CalDavConfig(enabled: true, serverUrl: 'https://caldav.example.com/u/'),
+      repository: repo,
+      transport: (_, _, _, _) async => const CalDavHttpResponse(
+        statusCode: 207,
+        body: 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Remote CalDAV Sync\nDTSTART:20261229\nEND:VEVENT\nEND:VCALENDAR',
+      ),
+    );
+    expect(okSync.status, CalDavSyncStatus.success);
+    expect(okSync.importedCount, 1);
+    expect(repo.entriesForDate(const CivilDate(2026, 12, 29)).any((e) => e.title == 'Remote CalDAV Sync'), isTrue);
   });
 }

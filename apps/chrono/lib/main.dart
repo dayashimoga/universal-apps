@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/date_math.dart';
+import 'core/reminder_queue.dart';
+import 'data/caldav_adapter.dart';
 import 'data/chrono_repository.dart';
 import 'features/calculators/intelligence_views.dart';
 import 'features/planner/event_editor_sheet.dart';
@@ -12,9 +14,16 @@ void main() {
 }
 
 class ChronoApp extends StatefulWidget {
-  const ChronoApp({super.key, this.repository});
+  const ChronoApp({
+    super.key,
+    this.repository,
+    this.clock,
+    this.calDavTransport,
+  });
 
   final ChronoRepository? repository;
+  final DateTime Function()? clock;
+  final CalDavTransport? calDavTransport;
 
   @override
   State<ChronoApp> createState() => _ChronoAppState();
@@ -53,6 +62,8 @@ class _ChronoAppState extends State<ChronoApp> {
           _repo.savePreferredFontScale(s);
           setState(() => _fontScale = s);
         },
+        clock: widget.clock,
+        calDavTransport: widget.calDavTransport,
       ),
     );
   }
@@ -65,6 +76,8 @@ class _ChronoHomeShell extends StatefulWidget {
     required this.fontScale,
     required this.onChangeTheme,
     required this.onChangeFontScale,
+    this.clock,
+    this.calDavTransport,
   });
 
   final ChronoRepository repo;
@@ -72,6 +85,8 @@ class _ChronoHomeShell extends StatefulWidget {
   final double fontScale;
   final ValueChanged<ChronoThemeId> onChangeTheme;
   final ValueChanged<double> onChangeFontScale;
+  final DateTime Function()? clock;
+  final CalDavTransport? calDavTransport;
 
   @override
   State<_ChronoHomeShell> createState() => _ChronoHomeShellState();
@@ -96,10 +111,27 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final now = (widget.clock ?? DateTime.now)();
+    final dueReminders = ChronoReminderEngine.evaluateDueReminders(
+      repo: widget.repo,
+      now: now,
+      dismissedKeys: widget.repo.loadDismissedReminders(),
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text('Chrono · ${widget.themeSpec.name}'),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Chip(
+              avatar: Icon(
+                dueReminders.isEmpty ? Icons.notifications_none : Icons.notifications_active,
+                size: 16,
+              ),
+              label: Text('${dueReminders.length}'),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(child: Text('${widget.repo.allEntries.length} items')),
@@ -108,7 +140,12 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
       ),
       body: Padding(
         padding: const EdgeInsets.all(8),
-        child: _buildBody(context),
+        child: Column(
+          children: [
+            if (dueReminders.isNotEmpty) _buildReminderBanner(dueReminders.first),
+            Expanded(child: _buildBody(context)),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _navIndex,
@@ -175,8 +212,44 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
             setState(() => _firstDay = d);
           },
           onRepositoryUpdated: () => setState(() {}),
+          calDavTransport: widget.calDavTransport,
         );
     }
+  }
+
+  Widget _buildReminderBanner(ReminderNotification r) {
+    return Card(
+      key: const Key('reminder-banner'),
+      color: widget.themeSpec.accent.withAlpha(36),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Icon(Icons.notifications_active, size: 18),
+            Text(
+              'Reminder (${r.minutesBefore}m prior): ${r.title} · ${r.occurrenceDate.toIso()} ${r.formattedEventTime}'
+              '${r.location.isNotEmpty ? ' @ ${r.location}' : ''}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                _selectedDate = r.occurrenceDate;
+                _navIndex = 0;
+              }),
+              child: const Text('View'),
+            ),
+            OutlinedButton(
+              onPressed: () => setState(() => widget.repo.dismissReminderKey(r.key)),
+              child: const Text('Dismiss'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _openEditor(

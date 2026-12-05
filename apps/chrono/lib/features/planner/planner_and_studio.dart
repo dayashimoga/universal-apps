@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/date_math.dart';
 import '../../core/holiday_packs.dart';
+import '../../data/caldav_adapter.dart';
+import '../../data/chrono_file_io.dart';
 import '../../data/chrono_repository.dart';
 import '../../theme/chrono_themes.dart';
 
@@ -18,6 +20,7 @@ class PlannerAndStudioView extends StatefulWidget {
     required this.onChangeWeekendDays,
     required this.onChangeFirstDay,
     required this.onRepositoryUpdated,
+    this.calDavTransport,
   });
 
   final CivilDate selectedDate;
@@ -31,6 +34,7 @@ class PlannerAndStudioView extends StatefulWidget {
   final ValueChanged<Set<int>> onChangeWeekendDays;
   final ValueChanged<int> onChangeFirstDay;
   final VoidCallback onRepositoryUpdated;
+  final CalDavTransport? calDavTransport;
 
   @override
   State<PlannerAndStudioView> createState() => _PlannerAndStudioViewState();
@@ -41,11 +45,88 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
   String _exportPreview = '';
   final _icsImportCtrl = TextEditingController();
   String _statusMsg = '';
+  late bool _calDavEnabled;
+  late final TextEditingController _calDavUrlCtrl;
+  late final TextEditingController _calDavUserCtrl;
+  final _calDavPassCtrl = TextEditingController();
+  CalDavSyncStatus _calDavStatus = CalDavSyncStatus.idle;
+  String _calDavMessage = 'Opt-in CalDAV disabled.';
+
+  @override
+  void initState() {
+    super.initState();
+    final cfg = widget.repository.loadCalDavConfig();
+    _calDavEnabled = cfg.enabled;
+    _calDavUrlCtrl = TextEditingController(text: cfg.serverUrl);
+    _calDavUserCtrl = TextEditingController(text: cfg.username);
+  }
 
   @override
   void dispose() {
     _icsImportCtrl.dispose();
+    _calDavUrlCtrl.dispose();
+    _calDavUserCtrl.dispose();
+    _calDavPassCtrl.dispose();
     super.dispose();
+  }
+
+  void _saveCalDavPrefs() {
+    widget.repository.saveCalDavConfig(CalDavConfig(
+      enabled: _calDavEnabled,
+      serverUrl: _calDavUrlCtrl.text.trim(),
+      username: _calDavUserCtrl.text.trim(),
+    ));
+  }
+
+  Future<void> _exportFile(String ext, String content, String mime) async {
+    final res = await ChronoFileService.exportTextFile(
+      filename: 'chrono_backup.$ext',
+      content: content,
+      mimeType: mime,
+    );
+    if (!mounted) return;
+    setState(() => _statusMsg = res.message);
+  }
+
+  Future<void> _pickAndImportFile() async {
+    final res = await ChronoFileService.importTextFile(filePath: _icsImportCtrl.text.trim());
+    if (!mounted) return;
+    if (!res.ok || res.content == null) {
+      setState(() => _statusMsg = res.message);
+      return;
+    }
+    final raw = res.content!;
+    if (raw.trimLeft().startsWith('[')) {
+      final restored = widget.repository.restoreFromJsonBackup(raw);
+      widget.onRepositoryUpdated();
+      setState(() => _statusMsg = 'Restored $restored entry(s) from JSON file.');
+    } else {
+      final imported = widget.repository.importFromIcs(raw);
+      widget.onRepositoryUpdated();
+      setState(() => _statusMsg = 'Imported $imported ICS event(s) from file.');
+    }
+  }
+
+  Future<void> _runCalDavSync() async {
+    _saveCalDavPrefs();
+    setState(() {
+      _calDavStatus = CalDavSyncStatus.connecting;
+      _calDavMessage = 'Connecting...';
+    });
+    final res = await CalDavSyncEngine.sync(
+      config: widget.repository.loadCalDavConfig(),
+      password: _calDavPassCtrl.text,
+      repository: widget.repository,
+      transport: widget.calDavTransport ?? createDefaultCalDavTransport(),
+    );
+    if (!mounted) return;
+    if (res.importedCount > 0) {
+      widget.onRepositoryUpdated();
+    }
+    setState(() {
+      _calDavStatus = res.status;
+      _calDavMessage = res.message;
+    });
   }
 
   @override
@@ -206,6 +287,7 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 6,
                     children: [
                       OutlinedButton(
                         onPressed: () => setState(() => _exportPreview = widget.repository.exportAsIcs()),
@@ -219,6 +301,18 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                         onPressed: () => setState(() => _exportPreview = widget.repository.exportAsCsv()),
                         child: const Text('Export CSV'),
                       ),
+                      FilledButton.tonal(
+                        onPressed: () => _exportFile('ics', widget.repository.exportAsIcs(), 'text/calendar'),
+                        child: const Text('Save .ICS'),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: () => _exportFile('json', widget.repository.exportAsJson(), 'application/json'),
+                        child: const Text('Save .JSON'),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: () => _exportFile('csv', widget.repository.exportAsCsv(), 'text/csv'),
+                        child: const Text('Save .CSV'),
+                      ),
                     ],
                   ),
                   if (_exportPreview.isNotEmpty) ...[
@@ -227,15 +321,19 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                   ],
                   const SizedBox(height: 8),
                   TextField(
+                    key: const Key('ics-import-field'),
                     controller: _icsImportCtrl,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'Paste RFC 5545 VCALENDAR / ICS to Import',
+                      labelText: 'Paste ICS/JSON Backup or Native File Path',
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       FilledButton(
                         onPressed: () {
@@ -245,8 +343,105 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                         },
                         child: const Text('Import ICS'),
                       ),
-                      const SizedBox(width: 12),
+                      OutlinedButton(
+                        onPressed: () {
+                          final count = widget.repository.restoreFromJsonBackup(_icsImportCtrl.text);
+                          widget.onRepositoryUpdated();
+                          setState(() => _statusMsg = 'Restored $count JSON entry(s).');
+                        },
+                        child: const Text('Restore JSON'),
+                      ),
+                      OutlinedButton(
+                        onPressed: _pickAndImportFile,
+                        child: const Text('Load File'),
+                      ),
                       if (_statusMsg.isNotEmpty) Text(_statusMsg),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Opt-In CalDAV Sync Adapter', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Chip(label: Text('Status: ${_calDavStatus.name}')),
+                    ],
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Enable CalDAV Sync'),
+                    value: _calDavEnabled,
+                    onChanged: (v) {
+                      setState(() => _calDavEnabled = v);
+                      _saveCalDavPrefs();
+                    },
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      SizedBox(
+                        width: 260,
+                        child: TextField(
+                          key: const Key('caldav-url-field'),
+                          controller: _calDavUrlCtrl,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            labelText: 'CalDAV URL (https://...)',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (_) => _saveCalDavPrefs(),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 170,
+                        child: TextField(
+                          key: const Key('caldav-user-field'),
+                          controller: _calDavUserCtrl,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            labelText: 'Username',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (_) => _saveCalDavPrefs(),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 170,
+                        child: TextField(
+                          controller: _calDavPassCtrl,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            labelText: 'App Password (session only)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton(
+                        key: const Key('caldav-sync-btn'),
+                        onPressed: _calDavStatus == CalDavSyncStatus.connecting ? null : _runCalDavSync,
+                        child: const Text('Test & Sync CalDAV'),
+                      ),
+                      Text(_calDavMessage),
                     ],
                   ),
                 ],

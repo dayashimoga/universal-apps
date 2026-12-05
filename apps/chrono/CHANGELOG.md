@@ -38,3 +38,8 @@ Append-only history for `apps/chrono`.
 - Added constrained rich `EventEditorSheet` (`lib/features/planner/event_editor_sheet.dart`) with start/end times, all-day toggle, color categories, visual `RRULE` builder, one-click `EXDATE` skip occurrence, reminders, and SQLite `meta_json` persistence (`store.rs`, `chrono_storage_io.dart`).
 - Added 6 toggleable Regional Holiday Packs (`lib/core/holiday_packs.dart`: `US`, `IN`, `UK`, `EU`, `JP`, `ISO`) wired into Calendar entries, Planner toggles, and Business Day calculations.
 - Verified `cargo audit` (0/40 CVEs), `cargo llvm-cov` (**91.60%**), `flutter analyze`, `flutter test --coverage` (`6/6`, **92.06%** LCOV), and `flutter build web --release`.
+
+### 2026-12-05 — Stage 14 / Phase 14.1 / Subphase 14.1.3 (Phase 14.1 Complete)
+- Added local reminder engine & interactive in-app Reminder Banner (`lib/core/reminder_queue.dart`, `main.dart`) with persistent dismissal keys (`chrono_repository.dart`).
+- Added cross-platform `.ics`/`.json`/`.csv` file save & load (`lib/data/chrono_file_io*.dart`) and opt-in CalDAV sync adapter (`lib/data/caldav_adapter*.dart`) with explicit `idle`/`offline`/`error`/`success` state handling and zero password persistence (`planner_and_studio.dart`).
+- Verified `flutter analyze` clean, `8/8` Flutter tests (**90.28%** Dart LCOV), and `flutter build web --release`.
