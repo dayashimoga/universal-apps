@@ -1,11 +1,40 @@
 import 'dart:convert';
 import '../core/chrono_ffi.dart';
 import '../core/date_math.dart';
+import '../core/holiday_packs.dart';
+import '../core/nl_parser.dart';
 import '../core/rrule_engine.dart';
 import '../theme/chrono_themes.dart';
 import 'chrono_storage.dart';
 
 enum EntryKind { event, task, deadline, milestone }
+
+class ChronoCategorySpec {
+  const ChronoCategorySpec({
+    required this.id,
+    required this.label,
+    required this.colorValue,
+  });
+
+  final String id;
+  final String label;
+  final int colorValue;
+}
+
+class ChronoCategories {
+  static const List<ChronoCategorySpec> catalog = [
+    ChronoCategorySpec(id: 'work', label: 'Work', colorValue: 0xFF38BDF8),
+    ChronoCategorySpec(id: 'personal', label: 'Personal', colorValue: 0xFFA855F7),
+    ChronoCategorySpec(id: 'holidays', label: 'Holidays', colorValue: 0xFFF59E0B),
+    ChronoCategorySpec(id: 'health', label: 'Health', colorValue: 0xFF10B981),
+    ChronoCategorySpec(id: 'focus', label: 'Focus', colorValue: 0xFFE11D8F),
+  ];
+
+  static ChronoCategorySpec byId(String id) => catalog.firstWhere(
+        (c) => c.id == id,
+        orElse: () => catalog.first,
+      );
+}
 
 class ChronoEntry {
   const ChronoEntry({
@@ -13,44 +42,85 @@ class ChronoEntry {
     required this.title,
     required this.date,
     required this.kind,
+    this.endDate,
     this.hour = 9,
+    this.minute = 0,
+    this.endHour = 10,
+    this.endMinute = 0,
+    this.allDay = false,
+    this.category = 'work',
+    this.location = '',
+    this.reminderMinutes,
     this.rrule,
     this.exdates = const [],
     this.rdates = const [],
     this.completed = false,
     this.notes = '',
+    this.isVirtualHoliday = false,
   });
 
   final String id;
   final String title;
   final CivilDate date;
+  final CivilDate? endDate;
   final EntryKind kind;
   final int hour;
+  final int minute;
+  final int endHour;
+  final int endMinute;
+  final bool allDay;
+  final String category;
+  final String location;
+  final int? reminderMinutes;
   final String? rrule;
   final List<CivilDate> exdates;
   final List<CivilDate> rdates;
   final bool completed;
   final String notes;
+  final bool isVirtualHoliday;
 
   ChronoEntry copyWith({
     bool? completed,
     String? title,
     CivilDate? date,
+    CivilDate? endDate,
+    bool clearEndDate = false,
+    EntryKind? kind,
+    int? hour,
+    int? minute,
+    int? endHour,
+    int? endMinute,
+    bool? allDay,
+    String? category,
+    String? location,
+    int? reminderMinutes,
+    bool clearReminder = false,
     String? rrule,
+    bool clearRrule = false,
     List<CivilDate>? exdates,
     List<CivilDate>? rdates,
+    String? notes,
   }) {
     return ChronoEntry(
       id: id,
       title: title ?? this.title,
       date: date ?? this.date,
-      kind: kind,
-      hour: hour,
-      rrule: rrule ?? this.rrule,
+      endDate: clearEndDate ? null : (endDate ?? this.endDate),
+      kind: kind ?? this.kind,
+      hour: hour ?? this.hour,
+      minute: minute ?? this.minute,
+      endHour: endHour ?? this.endHour,
+      endMinute: endMinute ?? this.endMinute,
+      allDay: allDay ?? this.allDay,
+      category: category ?? this.category,
+      location: location ?? this.location,
+      reminderMinutes: clearReminder ? null : (reminderMinutes ?? this.reminderMinutes),
+      rrule: clearRrule ? null : (rrule ?? this.rrule),
       exdates: exdates ?? this.exdates,
       rdates: rdates ?? this.rdates,
       completed: completed ?? this.completed,
-      notes: notes,
+      notes: notes ?? this.notes,
+      isVirtualHoliday: isVirtualHoliday,
     );
   }
 
@@ -58,8 +128,16 @@ class ChronoEntry {
         'id': id,
         'title': title,
         'date': date.toIso(),
+        'endDate': endDate?.toIso(),
         'kind': kind.name,
         'hour': hour,
+        'minute': minute,
+        'endHour': endHour,
+        'endMinute': endMinute,
+        'allDay': allDay,
+        'category': category,
+        'location': location,
+        'reminderMinutes': reminderMinutes,
         'rrule': rrule,
         'exdates': [for (final d in exdates) d.toIso()],
         'rdates': [for (final d in rdates) d.toIso()],
@@ -85,12 +163,21 @@ class ChronoEntry {
       (k) => k.name == kindStr,
       orElse: () => EntryKind.event,
     );
+    final hr = ((j['hour'] as num?)?.toInt() ?? 9).clamp(0, 23);
     return ChronoEntry(
       id: j['id']?.toString() ?? 'entry',
       title: j['title']?.toString() ?? 'Untitled',
       date: parsedDate,
+      endDate: CivilDate.tryParseIso(j['endDate']?.toString() ?? ''),
       kind: kind,
-      hour: (j['hour'] as num?)?.toInt() ?? 9,
+      hour: hr,
+      minute: ((j['minute'] as num?)?.toInt() ?? 0).clamp(0, 59),
+      endHour: ((j['endHour'] as num?)?.toInt() ?? ((hr + 1).clamp(0, 23))).clamp(0, 23),
+      endMinute: ((j['endMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),
+      allDay: j['allDay'] == true,
+      category: j['category']?.toString() ?? 'work',
+      location: j['location']?.toString() ?? '',
+      reminderMinutes: (j['reminderMinutes'] as num?)?.toInt(),
       rrule: j['rrule']?.toString(),
       exdates: _parseDateList(j['exdates']),
       rdates: _parseDateList(j['rdates']),
@@ -147,6 +234,7 @@ class ChronoRepository {
       date: const CivilDate(2026, 12, 4),
       kind: EntryKind.milestone,
       hour: 10,
+      category: 'focus',
       notes: 'Stage 7 verification checkpoint',
     );
     addEntry(
@@ -154,6 +242,7 @@ class ChronoRepository {
       date: const CivilDate(2026, 12, 7),
       kind: EntryKind.event,
       hour: 14,
+      category: 'work',
       rrule: 'FREQ=WEEKLY;COUNT=4',
     );
     addEntry(
@@ -161,6 +250,7 @@ class ChronoRepository {
       date: const CivilDate(2026, 12, 18),
       kind: EntryKind.deadline,
       hour: 17,
+      category: 'personal',
     );
   }
 
@@ -232,22 +322,71 @@ class ChronoRepository {
     _storage.setPref('altCalendar', kind.name);
   }
 
+  Set<String> loadEnabledHolidayPacks() {
+    final raw = _prefs['holidayPacks'];
+    if (raw == null) return {'US'};
+    if (raw.trim().isEmpty) return <String>{};
+    return raw
+        .split(',')
+        .map((e) => e.trim().toUpperCase())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+  }
+
+  void saveEnabledHolidayPacks(Set<String> packs) {
+    final sorted = packs.map((e) => e.toUpperCase()).toList()..sort();
+    final encoded = sorted.join(',');
+    _prefs['holidayPacks'] = encoded;
+    _storage.setPref('holidayPacks', encoded);
+  }
+
+  void toggleHolidayPack(String packId) {
+    final current = loadEnabledHolidayPacks();
+    final upper = packId.toUpperCase();
+    if (current.contains(upper)) {
+      current.remove(upper);
+    } else {
+      current.add(upper);
+    }
+    saveEnabledHolidayPacks(current);
+  }
+
+  Set<CivilDate> holidayDateSetForYears(int startYear, int endYear) =>
+      ChronoHolidayPacks.holidayDateSetForYears(startYear, endYear, loadEnabledHolidayPacks());
+
   ChronoEntry addEntry({
     required String title,
     required CivilDate date,
     required EntryKind kind,
+    CivilDate? endDate,
     int hour = 9,
+    int minute = 0,
+    int? endHour,
+    int endMinute = 0,
+    bool allDay = false,
+    String category = 'work',
+    String location = '',
+    int? reminderMinutes,
     String? rrule,
     List<CivilDate> exdates = const [],
     List<CivilDate> rdates = const [],
     String notes = '',
   }) {
+    final clampedHour = hour.clamp(0, 23);
     final entry = ChronoEntry(
       id: 'ch-${_nextSeq++}',
       title: title.trim().isEmpty ? 'Untitled' : title.trim(),
       date: date,
+      endDate: endDate,
       kind: kind,
-      hour: hour.clamp(0, 23),
+      hour: clampedHour,
+      minute: minute.clamp(0, 59),
+      endHour: (endHour ?? (clampedHour + 1).clamp(0, 23)).clamp(0, 23),
+      endMinute: endMinute.clamp(0, 59),
+      allDay: allDay,
+      category: category,
+      location: location.trim(),
+      reminderMinutes: reminderMinutes,
       rrule: rrule,
       exdates: List.unmodifiable(exdates),
       rdates: List.unmodifiable(rdates),
@@ -256,6 +395,43 @@ class ChronoRepository {
     _entries.add(entry);
     _storage.upsertRecord(entry.toJson());
     return entry;
+  }
+
+  ChronoEntry addQuickNaturalEntry(String rawText, {required CivilDate anchor}) {
+    final parsed = ChronoNlParser.parse(rawText, anchor: anchor);
+    return addEntry(
+      title: parsed.title,
+      date: parsed.date,
+      kind: parsed.kind,
+      hour: parsed.hour,
+      minute: parsed.minute,
+      endHour: parsed.endHour,
+      endMinute: parsed.endMinute,
+      allDay: parsed.allDay,
+      category: parsed.category,
+      location: parsed.location,
+      reminderMinutes: parsed.reminderMinutes,
+      rrule: parsed.rrule,
+    );
+  }
+
+  void updateEntry(ChronoEntry updated) {
+    if (updated.isVirtualHoliday) return;
+    final idx = _entries.indexWhere((e) => e.id == updated.id);
+    if (idx >= 0) {
+      _entries[idx] = updated;
+      _storage.upsertRecord(updated.toJson());
+    }
+  }
+
+  void skipOccurrence(String entryId, CivilDate occurrenceDate) {
+    final idx = _entries.indexWhere((e) => e.id == entryId);
+    if (idx < 0) return;
+    final current = _entries[idx];
+    if (current.exdates.contains(occurrenceDate)) return;
+    final updated = current.copyWith(exdates: [...current.exdates, occurrenceDate]);
+    _entries[idx] = updated;
+    _storage.upsertRecord(updated.toJson());
   }
 
   void toggleTaskCompleted(String id) {
@@ -286,12 +462,32 @@ class ChronoRepository {
     );
   }
 
-  List<ChronoEntry> entriesForDate(CivilDate date) {
+  List<ChronoEntry> entriesForDate(CivilDate date, {bool includeHolidays = true}) {
     final results = <ChronoEntry>[];
     for (final e in _entries) {
       final occurrences = expandEntryOccurrences(e);
       if (occurrences.contains(date)) {
         results.add(e.date == date ? e : e.copyWith(date: date));
+      } else if (e.rrule == null &&
+          e.endDate != null &&
+          date.compareTo(e.date) >= 0 &&
+          date.compareTo(e.endDate!) <= 0 &&
+          !e.exdates.contains(date)) {
+        results.add(e.copyWith(date: date));
+      }
+    }
+    if (includeHolidays) {
+      final holidays = ChronoHolidayPacks.holidaysForDate(date, loadEnabledHolidayPacks());
+      for (final h in holidays) {
+        results.add(ChronoEntry(
+          id: 'hol-${h.packId}-${h.date.toIso()}',
+          title: '${h.name} (${h.packId})',
+          date: h.date,
+          kind: EntryKind.milestone,
+          allDay: true,
+          category: 'holidays',
+          isVirtualHoliday: true,
+        ));
       }
     }
     return results;
@@ -304,7 +500,9 @@ class ChronoRepository {
         .where((e) =>
             e.title.toLowerCase().contains(q) ||
             e.date.toIso().contains(q) ||
-            e.kind.name.contains(q))
+            e.kind.name.contains(q) ||
+            e.category.toLowerCase().contains(q) ||
+            e.location.toLowerCase().contains(q))
         .toList();
   }
 
@@ -325,7 +523,10 @@ class ChronoRepository {
         ..writeln('BEGIN:VEVENT')
         ..writeln('UID:${e.id}')
         ..writeln('SUMMARY:${e.title.replaceAll(',', '\\,')}')
+        ..writeln('CATEGORIES:${e.category.toUpperCase()}')
         ..writeln('DTSTART;VALUE=DATE:${_formatCompactDate(e.date)}');
+      if (e.endDate != null) buf.writeln('DTEND;VALUE=DATE:${_formatCompactDate(e.endDate!)}');
+      if (e.location.isNotEmpty) buf.writeln('LOCATION:${e.location.replaceAll(',', '\\,')}');
       if (e.rrule != null) buf.writeln('RRULE:${e.rrule}');
       if (e.exdates.isNotEmpty) {
         buf.writeln('EXDATE;VALUE=DATE:${e.exdates.map(_formatCompactDate).join(',')}');
@@ -342,10 +543,10 @@ class ChronoRepository {
   String exportAsJson() => jsonEncode(_entries.map((e) => e.toJson()).toList());
 
   String exportAsCsv() {
-    final buf = StringBuffer()..writeln('id,date,kind,completed,title');
+    final buf = StringBuffer()..writeln('id,date,kind,category,completed,title');
     for (final e in _entries) {
       final safeTitle = e.title.replaceAll('"', '""');
-      buf.writeln('${e.id},${e.date.toIso()},${e.kind.name},${e.completed},"$safeTitle"');
+      buf.writeln('${e.id},${e.date.toIso()},${e.kind.name},${e.category},${e.completed},"$safeTitle"');
     }
     return buf.toString();
   }
@@ -354,7 +555,10 @@ class ChronoRepository {
     final lines = rawIcs.replaceAll('\r\n', '\n').split('\n');
     String? summary;
     CivilDate? dtstart;
+    CivilDate? dtend;
     String? rrule;
+    var location = '';
+    var category = 'work';
     var exdates = <CivilDate>[];
     var rdates = <CivilDate>[];
     var inEvent = false;
@@ -365,7 +569,10 @@ class ChronoRepository {
         inEvent = true;
         summary = null;
         dtstart = null;
+        dtend = null;
         rrule = null;
+        location = '';
+        category = 'work';
         exdates = <CivilDate>[];
         rdates = <CivilDate>[];
       } else if (line.trim() == 'END:VEVENT') {
@@ -373,7 +580,10 @@ class ChronoRepository {
           addEntry(
             title: summary ?? 'Imported Event',
             date: dtstart,
+            endDate: dtend,
             kind: EntryKind.event,
+            category: category,
+            location: location,
             rrule: rrule,
             exdates: exdates,
             rdates: rdates,
@@ -387,10 +597,19 @@ class ChronoRepository {
         final key = line.substring(0, idx).split(';').first.trim().toUpperCase();
         final val = line.substring(idx + 1).trim();
         if (key == 'SUMMARY') summary = val.replaceAll('\\,', ',');
+        if (key == 'LOCATION') location = val.replaceAll('\\,', ',');
+        if (key == 'CATEGORIES') {
+          final lower = val.split(',').first.trim().toLowerCase();
+          if (ChronoCategories.catalog.any((c) => c.id == lower)) category = lower;
+        }
         if (key == 'RRULE') rrule = val;
         if (key == 'DTSTART') {
           final cd = ChronoRRuleEngine.parseCompactDate(val);
           if (cd != null) dtstart = cd;
+        }
+        if (key == 'DTEND') {
+          final cd = ChronoRRuleEngine.parseCompactDate(val);
+          if (cd != null) dtend = cd;
         }
         if (key == 'EXDATE') {
           for (final tok in val.split(',')) {

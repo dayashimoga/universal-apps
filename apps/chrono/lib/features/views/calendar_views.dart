@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/date_math.dart';
+import '../../core/nl_parser.dart';
 import '../../data/chrono_repository.dart';
 
 enum CalendarViewMode {
@@ -14,7 +15,7 @@ enum CalendarViewMode {
   timeline,
 }
 
-class CalendarWorkspaceView extends StatelessWidget {
+class CalendarWorkspaceView extends StatefulWidget {
   const CalendarWorkspaceView({
     super.key,
     required this.selectedDate,
@@ -30,6 +31,8 @@ class CalendarWorkspaceView extends StatelessWidget {
     required this.onSearchChanged,
     required this.onToggleComplete,
     required this.onAddQuickEntry,
+    this.onEditEntry,
+    this.onQuickNaturalAdd,
   });
 
   final CivilDate selectedDate;
@@ -45,11 +48,34 @@ class CalendarWorkspaceView extends StatelessWidget {
   final ValueChanged<String> onSearchChanged;
   final ValueChanged<String> onToggleComplete;
   final VoidCallback onAddQuickEntry;
+  final void Function(ChronoEntry entry, CivilDate occurrenceDate)? onEditEntry;
+  final ValueChanged<String>? onQuickNaturalAdd;
+
+  @override
+  State<CalendarWorkspaceView> createState() => _CalendarWorkspaceViewState();
+}
+
+class _CalendarWorkspaceViewState extends State<CalendarWorkspaceView> {
+  final _nlCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _nlCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submitNaturalAdd() {
+    final text = _nlCtrl.text.trim();
+    if (text.isEmpty) return;
+    widget.onQuickNaturalAdd?.call(text);
+    _nlCtrl.clear();
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    final iso = ChronoMath.toIsoWeek(selectedDate);
-    final altText = ChronoMath.formatAltCalendar(selectedDate, altCalendar);
+    final iso = ChronoMath.toIsoWeek(widget.selectedDate);
+    final altText = ChronoMath.formatAltCalendar(widget.selectedDate, widget.altCalendar);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,68 +92,114 @@ class CalendarWorkspaceView extends StatelessWidget {
     ({int isoYear, int isoWeek, int isoWeekday}) iso,
     String altText,
   ) {
+    final nlText = _nlCtrl.text.trim();
+    final nlPreview = nlText.isEmpty
+        ? null
+        : ChronoNlParser.parse(nlText, anchor: widget.selectedDate);
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            IconButton(
-              tooltip: 'Previous period',
-              onPressed: () => onSelectDate(_stepPeriod(-1)),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Text(
-              '${ChronoMath.monthName(selectedDate.month)} ${selectedDate.day}, ${selectedDate.year} '
-              '(ISO ${iso.isoYear}-W${iso.isoWeek.toString().padLeft(2, '0')})',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            IconButton(
-              tooltip: 'Next period',
-              onPressed: () => onSelectDate(_stepPeriod(1)),
-              icon: const Icon(Icons.chevron_right),
-            ),
-            OutlinedButton(
-              onPressed: () => _openJumpDialog(context),
-              child: const Text('Jump Any Year'),
-            ),
-            FilledButton.icon(
-              onPressed: onAddQuickEntry,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('New Event'),
-            ),
-            DropdownButton<CalendarViewMode>(
-              value: viewMode,
-              onChanged: (v) {
-                if (v != null) onChangeViewMode(v);
-              },
-              items: CalendarViewMode.values
-                  .map((m) => DropdownMenuItem(value: m, child: Text('View: ${m.name}')))
-                  .toList(),
-            ),
-            DropdownButton<AltCalendarKind>(
-              value: altCalendar,
-              onChanged: (v) {
-                if (v != null) onChangeAltCalendar(v);
-              },
-              items: AltCalendarKind.values
-                  .map((c) => DropdownMenuItem(value: c, child: Text('Cal: ${c.name}')))
-                  .toList(),
-            ),
-            Chip(label: Text(altText)),
-            SizedBox(
-              width: 210,
-              child: TextField(
-                decoration: const InputDecoration(
-                  isDense: true,
-                  prefixIcon: Icon(Icons.search, size: 18),
-                  hintText: 'Search events/tasks...',
-                  border: OutlineInputBorder(),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Previous period',
+                  onPressed: () => widget.onSelectDate(_stepPeriod(-1)),
+                  icon: const Icon(Icons.chevron_left),
                 ),
-                onChanged: onSearchChanged,
-              ),
+                Text(
+                  '${ChronoMath.monthName(widget.selectedDate.month)} ${widget.selectedDate.day}, ${widget.selectedDate.year} '
+                  '(ISO ${iso.isoYear}-W${iso.isoWeek.toString().padLeft(2, '0')})',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                IconButton(
+                  tooltip: 'Next period',
+                  onPressed: () => widget.onSelectDate(_stepPeriod(1)),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+                OutlinedButton(
+                  onPressed: () => _openJumpDialog(context),
+                  child: const Text('Jump Any Year'),
+                ),
+                FilledButton.icon(
+                  onPressed: widget.onAddQuickEntry,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('New Event'),
+                ),
+                DropdownButton<CalendarViewMode>(
+                  value: widget.viewMode,
+                  onChanged: (v) {
+                    if (v != null) widget.onChangeViewMode(v);
+                  },
+                  items: CalendarViewMode.values
+                      .map((m) => DropdownMenuItem(value: m, child: Text('View: ${m.name}')))
+                      .toList(),
+                ),
+                DropdownButton<AltCalendarKind>(
+                  value: widget.altCalendar,
+                  onChanged: (v) {
+                    if (v != null) widget.onChangeAltCalendar(v);
+                  },
+                  items: AltCalendarKind.values
+                      .map((c) => DropdownMenuItem(value: c, child: Text('Cal: ${c.name}')))
+                      .toList(),
+                ),
+                Chip(label: Text(altText)),
+                SizedBox(
+                  width: 210,
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      hintText: 'Search events/tasks...',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: widget.onSearchChanged,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 340,
+                  child: TextField(
+                    key: const Key('nl-quick-add-field'),
+                    controller: _nlCtrl,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      prefixIcon: Icon(Icons.bolt, size: 18),
+                      hintText: 'Natural quick-add (e.g. Dentist tomorrow 2:30pm #personal)',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _submitNaturalAdd(),
+                  ),
+                ),
+                FilledButton.tonal(
+                  key: const Key('nl-quick-add-btn'),
+                  onPressed: nlText.isEmpty ? null : _submitNaturalAdd,
+                  child: const Text('Quick Add'),
+                ),
+                if (nlPreview != null)
+                  Chip(
+                    label: Text(
+                      '${nlPreview.title} · ${nlPreview.date.toIso()} '
+                      '${nlPreview.allDay ? 'All-day' : '${nlPreview.hour.toString().padLeft(2, '0')}:${nlPreview.minute.toString().padLeft(2, '0')}'} '
+                      '#${nlPreview.category}${nlPreview.rrule != null ? ' · ${nlPreview.rrule}' : ''}',
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
@@ -136,27 +208,27 @@ class CalendarWorkspaceView extends StatelessWidget {
   }
 
   CivilDate _stepPeriod(int dir) {
-    switch (viewMode) {
+    switch (widget.viewMode) {
       case CalendarViewMode.day:
-        return ChronoMath.addCalendarDelta(selectedDate, CalendarDelta(days: dir));
+        return ChronoMath.addCalendarDelta(widget.selectedDate, CalendarDelta(days: dir));
       case CalendarViewMode.week:
       case CalendarViewMode.workweek:
-        return ChronoMath.addCalendarDelta(selectedDate, CalendarDelta(days: 7 * dir));
+        return ChronoMath.addCalendarDelta(widget.selectedDate, CalendarDelta(days: 7 * dir));
       case CalendarViewMode.month:
       case CalendarViewMode.agenda:
       case CalendarViewMode.timeline:
-        return ChronoMath.addCalendarDelta(selectedDate, CalendarDelta(months: dir));
+        return ChronoMath.addCalendarDelta(widget.selectedDate, CalendarDelta(months: dir));
       case CalendarViewMode.quarter:
-        return ChronoMath.addCalendarDelta(selectedDate, CalendarDelta(months: 3 * dir));
+        return ChronoMath.addCalendarDelta(widget.selectedDate, CalendarDelta(months: 3 * dir));
       case CalendarViewMode.year:
-        return ChronoMath.addCalendarDelta(selectedDate, CalendarDelta(years: dir));
+        return ChronoMath.addCalendarDelta(widget.selectedDate, CalendarDelta(years: dir));
       case CalendarViewMode.multiYear:
-        return ChronoMath.addCalendarDelta(selectedDate, CalendarDelta(years: 4 * dir));
+        return ChronoMath.addCalendarDelta(widget.selectedDate, CalendarDelta(years: 4 * dir));
     }
   }
 
   Future<void> _openJumpDialog(BuildContext context) async {
-    final ctrl = TextEditingController(text: selectedDate.toIso());
+    final ctrl = TextEditingController(text: widget.selectedDate.toIso());
     final picked = await showDialog<CivilDate>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -174,11 +246,11 @@ class CalendarWorkspaceView extends StatelessWidget {
         ],
       ),
     );
-    if (picked != null) onSelectDate(picked);
+    if (picked != null) widget.onSelectDate(picked);
   }
 
   Widget _buildActiveView(BuildContext context) {
-    switch (viewMode) {
+    switch (widget.viewMode) {
       case CalendarViewMode.day:
         return _buildDayView();
       case CalendarViewMode.week:
@@ -186,11 +258,11 @@ class CalendarWorkspaceView extends StatelessWidget {
       case CalendarViewMode.workweek:
         return _buildWeekView(workweekOnly: true);
       case CalendarViewMode.month:
-        return _buildMonthGrid(selectedDate.year, selectedDate.month);
+        return _buildMonthGrid(widget.selectedDate.year, widget.selectedDate.month);
       case CalendarViewMode.quarter:
         return _buildQuarterView();
       case CalendarViewMode.year:
-        return _buildYearView(selectedDate.year);
+        return _buildYearView(widget.selectedDate.year);
       case CalendarViewMode.multiYear:
         return _buildMultiYearView();
       case CalendarViewMode.agenda:
@@ -201,12 +273,12 @@ class CalendarWorkspaceView extends StatelessWidget {
   }
 
   Widget _buildDayView() {
-    final dayEntries = repository.entriesForDate(selectedDate);
+    final dayEntries = widget.repository.entriesForDate(widget.selectedDate);
     return ListView.builder(
       itemCount: 14,
       itemBuilder: (_, idx) {
         final hr = idx + 7;
-        final matches = dayEntries.where((e) => e.hour == hr).toList();
+        final matches = dayEntries.where((e) => e.hour == hr || (e.allDay && hr == 7)).toList();
         return ListTile(
           dense: true,
           leading: Text('${hr.toString().padLeft(2, '0')}:00'),
@@ -214,9 +286,16 @@ class CalendarWorkspaceView extends StatelessWidget {
               ? const Text('—', style: TextStyle(color: Colors.grey))
               : Wrap(
                   spacing: 6,
-                  children: matches
-                      .map((e) => Chip(label: Text('${e.title} (${e.kind.name})')))
-                      .toList(),
+                  children: matches.map((e) {
+                    final catColor = Color(ChronoCategories.byId(e.category).colorValue);
+                    return ActionChip(
+                      avatar: CircleAvatar(backgroundColor: catColor, radius: 5),
+                      label: Text('${e.title} (${e.kind.name})'),
+                      onPressed: e.isVirtualHoliday
+                          ? null
+                          : () => widget.onEditEntry?.call(e, widget.selectedDate),
+                    );
+                  }).toList(),
                 ),
         );
       },
@@ -224,20 +303,20 @@ class CalendarWorkspaceView extends StatelessWidget {
   }
 
   Widget _buildWeekView({required bool workweekOnly}) {
-    final dow = ChronoMath.isoWeekday(selectedDate);
-    final offset = (dow - firstDayOfWeek + 7) % 7;
-    final weekStart = ChronoMath.addCalendarDelta(selectedDate, CalendarDelta(days: -offset));
+    final dow = ChronoMath.isoWeekday(widget.selectedDate);
+    final offset = (dow - widget.firstDayOfWeek + 7) % 7;
+    final weekStart = ChronoMath.addCalendarDelta(widget.selectedDate, CalendarDelta(days: -offset));
     final days = [
       for (var i = 0; i < 7; i++) ChronoMath.addCalendarDelta(weekStart, CalendarDelta(days: i)),
-    ].where((d) => !workweekOnly || !weekendDays.contains(ChronoMath.isoWeekday(d))).toList();
+    ].where((d) => !workweekOnly || !widget.weekendDays.contains(ChronoMath.isoWeekday(d))).toList();
 
     return Row(
       children: days.map((d) {
-        final entries = repository.entriesForDate(d);
-        final selected = d == selectedDate;
+        final entries = widget.repository.entriesForDate(d);
+        final selected = d == widget.selectedDate;
         return Expanded(
           child: InkWell(
-            onTap: () => onSelectDate(d),
+            onTap: () => widget.onSelectDate(d),
             child: Card(
               shape: RoundedRectangleBorder(
                 side: BorderSide(
@@ -266,7 +345,7 @@ class CalendarWorkspaceView extends StatelessWidget {
 
   Widget _buildMonthGrid(int year, int month, {bool compact = false}) {
     final first = CivilDate(year, month, 1);
-    final lead = (ChronoMath.isoWeekday(first) - firstDayOfWeek + 7) % 7;
+    final lead = (ChronoMath.isoWeekday(first) - widget.firstDayOfWeek + 7) % 7;
     final daysInM = ChronoMath.daysInMonth(year, month);
     final cells = lead + daysInM;
     final rows = (cells / 7).ceil();
@@ -276,7 +355,7 @@ class CalendarWorkspaceView extends StatelessWidget {
         if (!compact)
           Row(
             children: List.generate(7, (i) {
-              final iso = ((firstDayOfWeek - 1 + i) % 7) + 1;
+              final iso = ((widget.firstDayOfWeek - 1 + i) % 7) + 1;
               return Expanded(
                 child: Center(
                   child: Text(
@@ -298,17 +377,17 @@ class CalendarWorkspaceView extends StatelessWidget {
               final dayNum = idx - lead + 1;
               if (dayNum < 1 || dayNum > daysInM) return const SizedBox.shrink();
               final d = CivilDate(year, month, dayNum);
-              final isWknd = weekendDays.contains(ChronoMath.isoWeekday(d));
-              final items = compact ? const <ChronoEntry>[] : repository.entriesForDate(d);
+              final isWknd = widget.weekendDays.contains(ChronoMath.isoWeekday(d));
+              final items = compact ? const <ChronoEntry>[] : widget.repository.entriesForDate(d);
               return InkWell(
-                onTap: () => onSelectDate(d),
+                onTap: () => widget.onSelectDate(d),
                 child: Container(
                   margin: const EdgeInsets.all(2),
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: d == selectedDate ? const Color(0xFF2DD4BF) : Colors.grey.withAlpha(60),
+                      color: d == widget.selectedDate ? const Color(0xFF2DD4BF) : Colors.grey.withAlpha(60),
                     ),
                     color: isWknd ? Colors.grey.withAlpha(24) : null,
                   ),
@@ -341,7 +420,7 @@ class CalendarWorkspaceView extends StatelessWidget {
   }
 
   Widget _buildQuarterView() {
-    final qStartMonth = ((selectedDate.month - 1) ~/ 3) * 3 + 1;
+    final qStartMonth = ((widget.selectedDate.month - 1) ~/ 3) * 3 + 1;
     return Row(
       children: [
         for (var m = qStartMonth; m < qStartMonth + 3; m++)
@@ -351,8 +430,8 @@ class CalendarWorkspaceView extends StatelessWidget {
                 padding: const EdgeInsets.all(6),
                 child: Column(
                   children: [
-                    Text('${ChronoMath.monthName(m)} ${selectedDate.year}'),
-                    Expanded(child: _buildMonthGrid(selectedDate.year, m, compact: true)),
+                    Text('${ChronoMath.monthName(m)} ${widget.selectedDate.year}'),
+                    Expanded(child: _buildMonthGrid(widget.selectedDate.year, m, compact: true)),
                   ],
                 ),
               ),
@@ -373,8 +452,8 @@ class CalendarWorkspaceView extends StatelessWidget {
         final m = idx + 1;
         return InkWell(
           onTap: () {
-            onSelectDate(CivilDate(year, m, 1));
-            onChangeViewMode(CalendarViewMode.month);
+            widget.onSelectDate(CivilDate(year, m, 1));
+            widget.onChangeViewMode(CalendarViewMode.month);
           },
           child: Card(
             child: Center(
@@ -400,13 +479,13 @@ class CalendarWorkspaceView extends StatelessWidget {
         childAspectRatio: 2.0,
       ),
       itemBuilder: (_, idx) {
-        final y = selectedDate.year + idx;
+        final y = widget.selectedDate.year + idx;
         final leap = ChronoMath.isLeapYear(y);
         final fri13 = ChronoMath.findFridayThe13ths(y, y).length;
         return InkWell(
           onTap: () {
-            onSelectDate(CivilDate(y, 1, 1));
-            onChangeViewMode(CalendarViewMode.year);
+            widget.onSelectDate(CivilDate(y, 1, 1));
+            widget.onChangeViewMode(CalendarViewMode.year);
           },
           child: Card(
             child: Center(
@@ -426,7 +505,7 @@ class CalendarWorkspaceView extends StatelessWidget {
   }
 
   Widget _buildAgendaView() {
-    final items = repository.searchEntries(searchQuery);
+    final items = widget.repository.searchEntries(widget.searchQuery);
     if (items.isEmpty) {
       return const Center(child: Text('No events or tasks match your search.'));
     }
@@ -434,19 +513,31 @@ class CalendarWorkspaceView extends StatelessWidget {
       itemCount: items.length,
       itemBuilder: (_, idx) {
         final e = items[idx];
+        final cat = ChronoCategories.byId(e.category);
         return ListTile(
           leading: Checkbox(
             value: e.completed,
-            onChanged: (_) => onToggleComplete(e.id),
+            onChanged: (_) => widget.onToggleComplete(e.id),
           ),
-          title: Text(e.title),
+          title: Row(
+            children: [
+              CircleAvatar(backgroundColor: Color(cat.colorValue), radius: 5),
+              const SizedBox(width: 8),
+              Expanded(child: Text(e.title)),
+            ],
+          ),
           subtitle: Text(
-            '${e.date.toIso()} · ${e.kind.name}'
+            '${e.date.toIso()} · ${e.kind.name} · ${cat.label}'
             '${e.rrule != null ? ' · ${e.rrule}' : ''}'
             '${e.exdates.isNotEmpty ? ' · -${e.exdates.length} exdate' : ''}'
             '${e.rdates.isNotEmpty ? ' · +${e.rdates.length} rdate' : ''}',
           ),
-          onTap: () => onSelectDate(e.date),
+          trailing: IconButton(
+            tooltip: 'Edit item',
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            onPressed: () => widget.onEditEntry?.call(e, e.date),
+          ),
+          onTap: () => widget.onSelectDate(e.date),
         );
       },
     );
@@ -460,7 +551,7 @@ class CalendarWorkspaceView extends StatelessWidget {
       ('1972-01-01', 'UTC Leap Second Era Begins'),
       ('2000-02-29', '400-Year Leap Century Exception'),
     ];
-    final items = repository.allEntries.where((e) => e.kind == EntryKind.milestone).toList();
+    final items = widget.repository.allEntries.where((e) => e.kind == EntryKind.milestone).toList();
     return ListView(
       children: [
         const ListTile(title: Text('Verified Historical & Astronomical Milestones')),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/date_math.dart';
 import 'data/chrono_repository.dart';
 import 'features/calculators/intelligence_views.dart';
+import 'features/planner/event_editor_sheet.dart';
 import 'features/planner/planner_and_studio.dart';
 import 'features/views/calendar_views.dart';
 import 'theme/chrono_themes.dart';
@@ -140,10 +141,21 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
           },
           onSearchChanged: (q) => setState(() => _searchQuery = q),
           onToggleComplete: (id) => setState(() => widget.repo.toggleTaskCompleted(id)),
-          onAddQuickEntry: () => _openQuickAdd(context),
+          onAddQuickEntry: () => _openEditor(context),
+          onEditEntry: (entry, occDate) => _openEditor(
+            context,
+            existing: entry,
+            occurrenceDate: occDate,
+          ),
+          onQuickNaturalAdd: (rawText) => setState(() {
+            widget.repo.addQuickNaturalEntry(rawText, anchor: _selectedDate);
+          }),
         );
       case 1:
-        return IntelligenceAndCalcView(weekendDays: _weekendDays);
+        return IntelligenceAndCalcView(
+          weekendDays: _weekendDays,
+          holidays: widget.repo.holidayDateSetForYears(2020, 2030),
+        );
       default:
         return PlannerAndStudioView(
           selectedDate: _selectedDate,
@@ -167,61 +179,48 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
     }
   }
 
-  Future<void> _openQuickAdd(BuildContext shellContext) async {
-    final titleCtrl = TextEditingController();
-    var kind = EntryKind.event;
-    String? rrule;
-    const rulePresets = <String?, String>{
-      null: 'One-time',
-      'FREQ=DAILY;COUNT=10': 'Daily (10x)',
-      'FREQ=WEEKLY;COUNT=12': 'Weekly (12x)',
-      'FREQ=MONTHLY;COUNT=12': 'Monthly (12x)',
-      'FREQ=YEARLY;COUNT=5': 'Yearly (5x)',
-    };
-    await showDialog<void>(
-      context: shellContext,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: Text('Add Item (${_selectedDate.toIso()})'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
-              DropdownButton<EntryKind>(
-                value: kind,
-                onChanged: (v) => setDlg(() => kind = v ?? kind),
-                items: EntryKind.values
-                    .map((k) => DropdownMenuItem(value: k, child: Text(k.name)))
-                    .toList(),
-              ),
-              DropdownButton<String?>(
-                value: rrule,
-                onChanged: (v) => setDlg(() => rrule = v),
-                items: rulePresets.entries
-                    .map((e) => DropdownMenuItem<String?>(value: e.key, child: Text('Repeat: ${e.value}')))
-                    .toList(),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                setState(() {
-                  widget.repo.addEntry(
-                    title: titleCtrl.text,
-                    date: _selectedDate,
-                    kind: kind,
-                    rrule: rrule,
-                  );
-                });
-                Navigator.pop(ctx);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+  Future<void> _openEditor(
+    BuildContext shellContext, {
+    ChronoEntry? existing,
+    CivilDate? occurrenceDate,
+  }) async {
+    final res = await EventEditorSheet.show(
+      shellContext,
+      anchorDate: _selectedDate,
+      existing: existing,
+      occurrenceDate: occurrenceDate,
     );
+    if (res == null) return;
+    setState(() {
+      if (res.skipDate != null && existing != null) {
+        widget.repo.skipOccurrence(existing.id, res.skipDate!);
+      } else if (res.deletedId != null) {
+        widget.repo.deleteEntry(res.deletedId!);
+      } else if (res.savedEntry != null) {
+        final s = res.savedEntry!;
+        if (existing != null && !existing.isVirtualHoliday) {
+          widget.repo.updateEntry(s);
+        } else {
+          widget.repo.addEntry(
+            title: s.title,
+            date: s.date,
+            endDate: s.endDate,
+            kind: s.kind,
+            hour: s.hour,
+            minute: s.minute,
+            endHour: s.endHour,
+            endMinute: s.endMinute,
+            allDay: s.allDay,
+            category: s.category,
+            location: s.location,
+            reminderMinutes: s.reminderMinutes,
+            rrule: s.rrule,
+            exdates: s.exdates,
+            rdates: s.rdates,
+            notes: s.notes,
+          );
+        }
+      }
+    });
   }
 }

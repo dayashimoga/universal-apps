@@ -531,6 +531,7 @@ fn reference_sqlite_store_crud_and_ics_roundtrip() {
         rdates: vec![CivilDate::new(2026, 12, 18)],
         completed: false,
         notes: "Audit notes".into(),
+        meta: serde_json::json!({"category": "work", "minute": 30}),
     };
     store.upsert_record(&rec).unwrap();
     let list = store.list_records().unwrap();

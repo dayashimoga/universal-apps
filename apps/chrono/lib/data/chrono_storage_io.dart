@@ -118,7 +118,7 @@ class IoChronoStorage implements ChronoStorageBackend {
       'title': entry['title']?.toString() ?? 'Untitled',
       'kind': entry['kind']?.toString() ?? 'event',
       'start_date': _isoToCivilObj(entry['date']?.toString()) ?? {'year': 2026, 'month': 12, 'day': 4},
-      'end_date': null,
+      'end_date': _isoToCivilObj(entry['endDate']?.toString()),
       'tzid': null,
       'hour': (entry['hour'] as num?)?.toInt() ?? 9,
       'rrule': entry['rrule'],
@@ -126,6 +126,15 @@ class IoChronoStorage implements ChronoStorageBackend {
       'rdates': rList,
       'completed': entry['completed'] == true,
       'notes': entry['notes']?.toString() ?? '',
+      'meta': {
+        'minute': (entry['minute'] as num?)?.toInt() ?? 0,
+        'endHour': (entry['endHour'] as num?)?.toInt() ?? 10,
+        'endMinute': (entry['endMinute'] as num?)?.toInt() ?? 0,
+        'allDay': entry['allDay'] == true,
+        'category': entry['category']?.toString() ?? 'work',
+        'location': entry['location']?.toString() ?? '',
+        'reminderMinutes': entry['reminderMinutes'],
+      },
     };
   }
 
@@ -144,12 +153,23 @@ class IoChronoStorage implements ChronoStorageBackend {
         if (iso != null) rdates.add(iso);
       }
     }
+    final meta = rec['meta'] is Map<String, dynamic>
+        ? rec['meta'] as Map<String, dynamic>
+        : const <String, dynamic>{};
     return {
       'id': rec['id']?.toString() ?? 'entry',
       'title': rec['title']?.toString() ?? 'Untitled',
       'date': _civilObjToIso(rec['start_date']) ?? '2026-12-04',
+      'endDate': _civilObjToIso(rec['end_date']),
       'kind': rec['kind']?.toString() ?? 'event',
       'hour': (rec['hour'] as num?)?.toInt() ?? 9,
+      'minute': (meta['minute'] as num?)?.toInt() ?? 0,
+      'endHour': (meta['endHour'] as num?)?.toInt() ?? 10,
+      'endMinute': (meta['endMinute'] as num?)?.toInt() ?? 0,
+      'allDay': meta['allDay'] == true,
+      'category': meta['category']?.toString() ?? 'work',
+      'location': meta['location']?.toString() ?? '',
+      'reminderMinutes': meta['reminderMinutes'],
       'rrule': rec['rrule']?.toString(),
       'exdates': exdates,
       'rdates': rdates,

@@ -5,9 +5,11 @@ class IntelligenceAndCalcView extends StatefulWidget {
   const IntelligenceAndCalcView({
     super.key,
     required this.weekendDays,
+    this.holidays = const {},
   });
 
   final Set<int> weekendDays;
+  final Set<CivilDate> holidays;
 
   @override
   State<IntelligenceAndCalcView> createState() => _IntelligenceAndCalcViewState();
@@ -41,7 +43,13 @@ class _IntelligenceAndCalcViewState extends State<IntelligenceAndCalcView> {
     final d1 = CivilDate.tryParseIso(_startCtrl.text);
     final d2 = CivilDate.tryParseIso(_endCtrl.text);
     final diff = (d1 != null && d2 != null)
-        ? ChronoMath.diffDates(d1, d2, inclusive: _inclusive, weekendDays: widget.weekendDays)
+        ? ChronoMath.diffDates(
+            d1,
+            d2,
+            inclusive: _inclusive,
+            weekendDays: widget.weekendDays,
+            holidays: widget.holidays,
+          )
         : null;
 
     String offsetOutput;

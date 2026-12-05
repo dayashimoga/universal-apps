@@ -71,7 +71,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 
 ## Stage 14 — Chrono v2: Luxury 8-Theme UI, 3-Pane Calendar, Real Persistence & Live FFI
 - [x] `S14-P14.1-SP14.1.1` Complete live UTF-8 `dart:ffi`, persistent SQLite/web `ChronoRepository` & full `RRULE`/`EXDATE` expansion (2026-12-05)
-- [ ] `S14-P14.1-SP14.1.2` Add natural-language quick-add, rich Event/Task Editor & Regional Holiday Packs (US/IN/UK/EU/JP/ISO)
+- [x] `S14-P14.1-SP14.1.2` Add natural-language quick-add, rich Event/Task Editor & Regional Holiday Packs (US/IN/UK/EU/JP/ISO) (2026-12-05)
 - [ ] `S14-P14.1-SP14.1.3` Wire local reminder banner queue, file `.ics`/`.json`/`.csv` I/O & opt-in CalDAV sync adapter
 - [ ] `S14-P14.2-SP14.2.1` Upgrade 8-theme visual system (Aurora..Classic gradients, glassmorphism, typography & WCAG AA checks)
 - [ ] `S14-P14.2-SP14.2.2` Rebuild responsive 3-pane Calendar layout (Mini-Month, zero-cutoff 6-row Month, multi-day bars, Day Inspector)

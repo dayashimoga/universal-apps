@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/date_math.dart';
+import '../../core/holiday_packs.dart';
 import '../../data/chrono_repository.dart';
 import '../../theme/chrono_themes.dart';
 
@@ -157,6 +158,38 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                         onSelected: (_) => widget.onChangeFirstDay(7),
                       ),
                     ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Regional Holiday Packs (${widget.selectedDate.year})',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: ChronoHolidayPacks.catalog.map((pack) {
+                      final active = widget.repository.loadEnabledHolidayPacks().contains(pack.id);
+                      return FilterChip(
+                        selected: active,
+                        label: Text('${pack.label} · ${pack.regionName}'),
+                        onSelected: (_) {
+                          widget.repository.toggleHolidayPack(pack.id);
+                          widget.onRepositoryUpdated();
+                          setState(() {});
+                        },
+                      );
+                    }).toList(),
                   ),
                 ],
               ),

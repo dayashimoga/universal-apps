@@ -27,6 +27,8 @@ pub struct ChronoRecord {
     pub rdates: Vec<CivilDate>,
     pub completed: bool,
     pub notes: String,
+    #[serde(default)]
+    pub meta: serde_json::Value,
 }
 
 pub struct ChronoStore {
@@ -68,7 +70,8 @@ impl ChronoStore {
                     exdates_json TEXT NOT NULL,
                     rdates_json TEXT NOT NULL DEFAULT '[]',
                     completed INTEGER NOT NULL DEFAULT 0,
-                    notes TEXT NOT NULL DEFAULT ''
+                    notes TEXT NOT NULL DEFAULT '',
+                    meta_json TEXT NOT NULL DEFAULT '{}'
                 );
                 CREATE TABLE IF NOT EXISTS preferences (
                     key TEXT PRIMARY KEY,
@@ -80,6 +83,7 @@ impl ChronoStore {
         for ddl in [
             "ALTER TABLE records ADD COLUMN hour INTEGER NOT NULL DEFAULT 9",
             "ALTER TABLE records ADD COLUMN rdates_json TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE records ADD COLUMN meta_json TEXT NOT NULL DEFAULT '{}'",
         ] {
             let _ = self.conn.execute(ddl, []);
         }
@@ -93,15 +97,17 @@ impl ChronoStore {
             .map(|d| format!("{:04}-{:02}-{:02}", d.year, d.month, d.day));
         let ex_json = serde_json::to_string(&rec.exdates).map_err(|e| ChronoError(e.to_string()))?;
         let r_json = serde_json::to_string(&rec.rdates).map_err(|e| ChronoError(e.to_string()))?;
+        let meta_json = serde_json::to_string(&rec.meta).map_err(|e| ChronoError(e.to_string()))?;
         self.conn
             .execute(
-                "INSERT INTO records (id, title, kind, start_date, end_date, tzid, hour, rrule, exdates_json, rdates_json, completed, notes)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                "INSERT INTO records (id, title, kind, start_date, end_date, tzid, hour, rrule, exdates_json, rdates_json, completed, notes, meta_json)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
                  ON CONFLICT(id) DO UPDATE SET
                    title=excluded.title, kind=excluded.kind, start_date=excluded.start_date,
                    end_date=excluded.end_date, tzid=excluded.tzid, hour=excluded.hour,
                    rrule=excluded.rrule, exdates_json=excluded.exdates_json,
-                   rdates_json=excluded.rdates_json, completed=excluded.completed, notes=excluded.notes",
+                   rdates_json=excluded.rdates_json, completed=excluded.completed,
+                   notes=excluded.notes, meta_json=excluded.meta_json",
                 params![
                     rec.id,
                     rec.title,
@@ -115,6 +121,7 @@ impl ChronoStore {
                     r_json,
                     if rec.completed { 1 } else { 0 },
                     rec.notes,
+                    meta_json,
                 ],
             )
             .map_err(|e| ChronoError(e.to_string()))?;
@@ -125,7 +132,7 @@ impl ChronoStore {
         let mut stmt = self
             .conn
             .prepare(
-                "SELECT id, title, kind, start_date, end_date, tzid, hour, rrule, exdates_json, rdates_json, completed, notes
+                "SELECT id, title, kind, start_date, end_date, tzid, hour, rrule, exdates_json, rdates_json, completed, notes, meta_json
                  FROM records ORDER BY start_date ASC, id ASC",
             )
             .map_err(|e| ChronoError(e.to_string()))?;
@@ -137,6 +144,7 @@ impl ChronoStore {
                 let ex_json: String = row.get(8)?;
                 let r_json: String = row.get(9)?;
                 let comp_i: i64 = row.get(10)?;
+                let meta_s: String = row.get(12)?;
                 Ok(ChronoRecord {
                     id: row.get(0)?,
                     title: row.get(1)?,
@@ -150,6 +158,7 @@ impl ChronoStore {
                     rdates: serde_json::from_str(&r_json).unwrap_or_default(),
                     completed: comp_i != 0,
                     notes: row.get(11)?,
+                    meta: serde_json::from_str(&meta_s).unwrap_or(serde_json::Value::Null),
                 })
             })
             .map_err(|e| ChronoError(e.to_string()))?;
@@ -238,6 +247,7 @@ impl ChronoStore {
                 rdates: vec![],
                 completed: false,
                 notes: ev.description.unwrap_or_default(),
+                meta: serde_json::Value::Null,
             })?;
         }
         Ok(count)

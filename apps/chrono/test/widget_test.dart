@@ -30,13 +30,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Add a new event through the real modal dialog
+    // Add a new event through the real EventEditorSheet
     await tester.tap(find.text('New Event'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Widget Verified Event');
+    await tester.enterText(find.byKey(const Key('editor-title-field')), 'Widget Verified Event');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('4 items'), findsOneWidget);
+
+    // Quick-add via Natural Language bar & test Holiday Pack toggle
+    await tester.enterText(find.byKey(const Key('nl-quick-add-field')), 'Dentist tomorrow 2:30pm #personal');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2026-12-05'), findsWidgets);
+    await tester.tap(find.byKey(const Key('nl-quick-add-btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('5 items'), findsOneWidget);
 
     // Switch to Calculators tab
     await tester.tap(find.text('Calculators'));
@@ -72,6 +80,13 @@ void main() {
     await tester.tap(impBtn);
     await tester.pumpAndSettle();
     expect(find.textContaining('Imported 1 ICS event'), findsOneWidget);
+
+    final inPackChip = find.textContaining('India');
+    await tester.ensureVisible(inPackChip);
+    await tester.pumpAndSettle();
+    await tester.tap(inPackChip);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Holiday Packs'), findsOneWidget);
 
     final wkndBtn = find.text('Weekend: Fri–Sat');
     await tester.ensureVisible(wkndBtn);
@@ -109,17 +124,36 @@ void main() {
       await tester.pumpWidget(ChronoApp(repository: repo1));
       await tester.pumpAndSettle();
 
-      // Add a recurring Monthly item from modal dialog
+      // Add a recurring Monthly item from EventEditorSheet with reminder + category + Skip EXDATE test
       await tester.tap(find.text('New Event'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'Monthly Audit');
-      await tester.tap(find.text('Repeat: One-time'));
+      await tester.enterText(find.byKey(const Key('editor-title-field')), 'Monthly Audit');
+      await tester.tap(find.text('Personal'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Repeat: Monthly (12x)').last);
+      final repDrop = find.text('Repeat: One-time');
+      await tester.ensureVisible(repDrop);
+      await tester.pumpAndSettle();
+      await tester.tap(repDrop);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Repeat: MONTHLY').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('4 items'), findsOneWidget);
+
+      // Edit existing recurring item via Day view ActionChip & skip 2026-12-04 (EXDATE)
+      await tester.tap(find.textContaining('View: '));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View: day').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Monthly Audit (event)'));
+      await tester.pumpAndSettle();
+      final skipBtn = find.textContaining('Skip 2026-12-04');
+      await tester.ensureVisible(skipBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(skipBtn);
+      await tester.pumpAndSettle();
+      expect(repo1.entriesForDate(const CivilDate(2026, 12, 4)).any((e) => e.title == 'Monthly Audit'), isFalse);
 
       // Change theme and alt calendar / first day
       await tester.tap(find.textContaining('Cal: '));

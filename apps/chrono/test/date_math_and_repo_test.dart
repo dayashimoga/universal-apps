@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:chrono/core/chrono_ffi.dart';
 import 'package:chrono/core/date_math.dart';
+import 'package:chrono/core/holiday_packs.dart';
+import 'package:chrono/core/nl_parser.dart';
 import 'package:chrono/core/rrule_engine.dart';
 import 'package:chrono/data/chrono_repository.dart';
 import 'package:chrono/data/chrono_storage.dart';
@@ -261,5 +263,65 @@ void main() {
     } finally {
       tempDir.deleteSync(recursive: true);
     }
+  });
+
+  test('Natural-language quick-add parser & 6 Regional Holiday Packs (US/IN/UK/EU/JP/ISO)', () {
+    const anchor = CivilDate(2026, 12, 4); // Friday
+
+    final p1 = ChronoNlParser.parse('Dentist tomorrow 2:30pm #personal @City Clinic !30m for 45m', anchor: anchor);
+    expect(p1.title, 'Dentist');
+    expect(p1.date, const CivilDate(2026, 12, 5));
+    expect(p1.hour, 14);
+    expect(p1.minute, 30);
+    expect(p1.endHour, 15);
+    expect(p1.endMinute, 15);
+    expect(p1.category, 'personal');
+    expect(p1.location, 'City Clinic');
+    expect(p1.reminderMinutes, 30);
+
+    final p2 = ChronoNlParser.parse('Sprint retro every 2 weeks on fri 10am #work', anchor: anchor);
+    expect(p2.title, 'Sprint retro');
+    expect(p2.hour, 10);
+    expect(p2.rrule, 'FREQ=WEEKLY;INTERVAL=2;BYDAY=FR');
+    expect(p2.category, 'work');
+
+    final p3 = ChronoNlParser.parse('task: Deep Focus every weekday all day #focus !1h', anchor: anchor);
+    expect(p3.kind, EntryKind.task);
+    expect(p3.allDay, isTrue);
+    expect(p3.category, 'focus');
+    expect(p3.rrule, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
+    expect(p3.reminderMinutes, 60);
+
+    final p4 = ChronoNlParser.parse('deadline: Q1 Filings dec 28 16:45', anchor: anchor);
+    expect(p4.kind, EntryKind.deadline);
+    expect(p4.date, const CivilDate(2026, 12, 28));
+    expect(p4.hour, 16);
+    expect(p4.minute, 45);
+
+    // Regional holiday packs across all 6 regions
+    expect(ChronoHolidayPacks.catalog.length, 6);
+    for (final pack in ChronoHolidayPacks.catalog) {
+      expect(ChronoHolidayPacks.holidaysForPackYear(pack.id, 2026), isNotEmpty);
+    }
+    expect(ChronoHolidayPacks.holidaysForPackYear('ISO', 2024).any((h) => h.date == const CivilDate(2024, 2, 29)), isTrue);
+    expect(ChronoHolidayPacks.holidaysForPackYear('US', 2026).any((h) => h.name == 'Thanksgiving Day'), isTrue);
+    expect(ChronoHolidayPacks.holidaysForPackYear('IN', 2026).any((h) => h.date == const CivilDate(2026, 8, 15)), isTrue);
+    expect(ChronoHolidayPacks.holidaysForPackYear('JP', 2026).any((h) => h.date == const CivilDate(2026, 5, 5)), isTrue);
+
+    final repo = ChronoRepository();
+    repo.toggleHolidayPack('IN');
+    expect(repo.loadEnabledHolidayPacks(), {'US', 'IN'});
+    expect(repo.entriesForDate(const CivilDate(2026, 8, 15)).any((e) => e.isVirtualHoliday && e.title.contains('Independence Day')), isTrue);
+
+    final nlEntry = repo.addQuickNaturalEntry('Team standup next mon 9:15am daily #health', anchor: anchor);
+    expect(nlEntry.date, const CivilDate(2026, 12, 7));
+    expect(nlEntry.hour, 9);
+    expect(nlEntry.minute, 15);
+    expect(nlEntry.rrule, 'FREQ=DAILY');
+    expect(nlEntry.category, 'health');
+
+    repo.skipOccurrence(nlEntry.id, const CivilDate(2026, 12, 8));
+    expect(repo.entriesForDate(const CivilDate(2026, 12, 8)).any((e) => e.id == nlEntry.id), isFalse);
+    expect(repo.entriesForDate(const CivilDate(2026, 12, 9)).any((e) => e.id == nlEntry.id), isTrue);
   });
 }
