@@ -4,6 +4,7 @@ import '../../core/holiday_packs.dart';
 import '../../data/caldav_adapter.dart';
 import '../../data/chrono_file_io.dart';
 import '../../data/chrono_repository.dart';
+import '../../theme/chrono_surfaces.dart';
 import '../../theme/chrono_themes.dart';
 
 class PlannerAndStudioView extends StatefulWidget {
@@ -173,9 +174,12 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
             ),
           ),
           const SizedBox(height: 10),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
+          Builder(builder: (context) {
+            final activeSpec = ChronoThemes.byId(widget.themeId);
+            final primaryRatio = ChronoThemes.contrastRatio(activeSpec.textPrimary, activeSpec.surface);
+            final secondaryRatio = ChronoThemes.contrastRatio(activeSpec.textSecondary, activeSpec.surface);
+            return ChronoGlassPanel(
+              spec: activeSpec,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -186,14 +190,22 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                     children: [
                       const Text('8 Curated Themes & Layout Studio', style: TextStyle(fontWeight: FontWeight.bold)),
                       Chip(label: Text('Storage: ${widget.repository.storage.backendLabel}')),
+                      Chip(
+                        label: Text(
+                          'WCAG AA ${primaryRatio.toStringAsFixed(1)}:1 / ${secondaryRatio.toStringAsFixed(1)}:1',
+                        ),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  Text('${activeSpec.name} — ${activeSpec.tagline}', style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
                     children: ChronoThemes.catalog.map((t) {
                       return ChoiceChip(
+                        avatar: CircleAvatar(backgroundColor: t.accent, radius: 6),
                         selected: widget.themeId == t.id,
                         label: Text(t.name),
                         onSelected: (_) => widget.onChangeTheme(t.id),
@@ -242,8 +254,8 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
                   ),
                 ],
               ),
-            ),
-          ),
+            );
+          }),
           const SizedBox(height: 10),
           Card(
             child: Padding(

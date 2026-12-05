@@ -7,6 +7,7 @@ import 'features/calculators/intelligence_views.dart';
 import 'features/planner/event_editor_sheet.dart';
 import 'features/planner/planner_and_studio.dart';
 import 'features/views/calendar_views.dart';
+import 'theme/chrono_surfaces.dart';
 import 'theme/chrono_themes.dart';
 
 void main() {
@@ -46,24 +47,33 @@ class _ChronoAppState extends State<ChronoApp> {
   @override
   Widget build(BuildContext context) {
     final spec = ChronoThemes.byId(_themeId);
+    final themeData = spec.toThemeData(fontScale: _fontScale);
     return MaterialApp(
       title: 'Chrono',
       debugShowCheckedModeBanner: false,
-      theme: spec.toThemeData(fontScale: _fontScale),
-      home: _ChronoHomeShell(
-        repo: _repo,
-        themeSpec: spec,
-        fontScale: _fontScale,
-        onChangeTheme: (id) {
-          _repo.savePreferredTheme(id);
-          setState(() => _themeId = id);
-        },
-        onChangeFontScale: (s) {
-          _repo.savePreferredFontScale(s);
-          setState(() => _fontScale = s);
-        },
-        clock: widget.clock,
-        calDavTransport: widget.calDavTransport,
+      theme: themeData,
+      home: AnimatedTheme(
+        data: themeData,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        child: ChronoAtmosphericBackground(
+          spec: spec,
+          child: _ChronoHomeShell(
+            repo: _repo,
+            themeSpec: spec,
+            fontScale: _fontScale,
+            onChangeTheme: (id) {
+              _repo.savePreferredTheme(id);
+              setState(() => _themeId = id);
+            },
+            onChangeFontScale: (s) {
+              _repo.savePreferredFontScale(s);
+              setState(() => _fontScale = s);
+            },
+            clock: widget.clock,
+            calDavTransport: widget.calDavTransport,
+          ),
+        ),
       ),
     );
   }
@@ -119,8 +129,15 @@ class _ChronoHomeShellState extends State<_ChronoHomeShell> {
     );
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Text('Chrono · ${widget.themeSpec.name}'),
+        title: Row(
+          children: [
+            Icon(Icons.schedule, size: 20, color: widget.themeSpec.accent),
+            const SizedBox(width: 8),
+            Text('Chrono · ${widget.themeSpec.name}'),
+          ],
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 6),

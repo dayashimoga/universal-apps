@@ -55,7 +55,11 @@ void main() {
     // Switch to Planner & Studio tab and switch live theme to Neon
     await tester.tap(find.text('Planner & Studio'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Neon'));
+    expect(find.textContaining('WCAG AA '), findsOneWidget);
+    final neonBtn = find.text('Neon');
+    await tester.ensureVisible(neonBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(neonBtn);
     await tester.pumpAndSettle();
     expect(find.textContaining('Chrono · Neon'), findsOneWidget);
 

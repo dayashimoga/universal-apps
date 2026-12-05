@@ -43,3 +43,8 @@ Append-only history for `apps/chrono`.
 - Added local reminder engine & interactive in-app Reminder Banner (`lib/core/reminder_queue.dart`, `main.dart`) with persistent dismissal keys (`chrono_repository.dart`).
 - Added cross-platform `.ics`/`.json`/`.csv` file save & load (`lib/data/chrono_file_io*.dart`) and opt-in CalDAV sync adapter (`lib/data/caldav_adapter*.dart`) with explicit `idle`/`offline`/`error`/`success` state handling and zero password persistence (`planner_and_studio.dart`).
 - Verified `flutter analyze` clean, `8/8` Flutter tests (**90.28%** Dart LCOV), and `flutter build web --release`.
+
+### 2026-12-05 — Stage 14 / Phase 14.2 / Subphase 14.2.1
+- Upgraded `lib/theme/chrono_themes.dart` (`Aurora`..`Classic`) with atmospheric multi-stop gradients, tabular numerals, Material 2021 font-scale geometry, and `contrastRatio` WCAG 2.1 AA validation (`>= 4.5:1`).
+- Added `lib/theme/chrono_surfaces.dart` (`ChronoAtmosphericBackground`, `ChronoGlassPanel` `BackdropFilter` blur) and wired smooth `AnimatedTheme` transitions (`main.dart`) + swatch/WCAG contrast chips in Theme Studio (`planner_and_studio.dart`).
+- Verified `flutter analyze` clean, `9/9` Flutter tests (**90.76%** Dart LCOV), and `flutter build web --release`.

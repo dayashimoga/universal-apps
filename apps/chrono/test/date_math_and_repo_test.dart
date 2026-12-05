@@ -429,4 +429,27 @@ void main() {
     expect(okSync.importedCount, 1);
     expect(repo.entriesForDate(const CivilDate(2026, 12, 29)).any((e) => e.title == 'Remote CalDAV Sync'), isTrue);
   });
+
+  test('All 8 Chrono themes satisfy WCAG AA (>=4.5:1) contrast, atmospheric gradients & distinct ThemeData', () {
+    expect(ChronoThemes.catalog.length, 8);
+    final seenNames = <String>{};
+    for (final spec in ChronoThemes.catalog) {
+      expect(seenNames.add(spec.name), isTrue);
+      expect(spec.backgroundGradient.length, greaterThanOrEqualTo(3));
+      expect(spec.tagline, isNotEmpty);
+
+      final primaryOnSurface = ChronoThemes.contrastRatio(spec.textPrimary, spec.surface);
+      final primaryOnCanvas = ChronoThemes.contrastRatio(spec.textPrimary, spec.canvas);
+      final secondaryOnSurface = ChronoThemes.contrastRatio(spec.textSecondary, spec.surface);
+      final onAccentRatio = ChronoThemes.contrastRatio(spec.onAccent, spec.accent);
+
+      expect(primaryOnSurface, greaterThanOrEqualTo(4.5), reason: '${spec.name} primary/surface');
+      expect(primaryOnCanvas, greaterThanOrEqualTo(4.5), reason: '${spec.name} primary/canvas');
+      expect(secondaryOnSurface, greaterThanOrEqualTo(4.5), reason: '${spec.name} secondary/surface');
+      expect(onAccentRatio, greaterThanOrEqualTo(4.5), reason: '${spec.name} onAccent/accent');
+
+      final data = spec.toThemeData(fontScale: 1.1);
+      expect(data.brightness, spec.brightness);
+    }
+  });
 }
