@@ -47,4 +47,4 @@ jobs:
           pnpm audit --prod
           pnpm test
           pnpm lint
-          pnpm run package -- --out dist/tokenpilot.vsix
+          pnpm run package
