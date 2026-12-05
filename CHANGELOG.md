@@ -132,3 +132,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Upgraded `rusqlite` from `0.32` to `0.43` (`libsqlite3-sys v0.40.0`) in both TokenPilot (`apps/tokenpilot/crates`) and Chrono (`apps/chrono/rust`), eliminating CVE-2026-119375 / `RUSTSEC-2026-0459`.
 - Migrated `apps/chrono/rust/chrono-core/src/tz.rs` from unmaintained `chrono` + `chrono-tz` to `jiff v1.1.0` (`tzdb-bundle-always`), eliminating `RUSTSEC-2026-0543` and `RUSTSEC-2026-0555`.
 - Verified `cargo audit` exits `0` (`0` vulnerabilities, `0` warnings across 81 TokenPilot and 40 Chrono dependencies), `clippy` clean, TokenPilot `24/24` Rust tests (**91.41%** `llvm-cov`), Chrono `7/7` Rust tests (**90.18%** `llvm-cov`), and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.2
+- Enforced automated CI security and coverage gates in `.github/workflows/ci-tokenpilot.yml` (`cargo audit`, `cargo llvm-cov >= 90%`, `pnpm audit --prod`), `.github/workflows/ci-chrono.yml` (`cargo audit`, `cargo llvm-cov >= 90%`, Dart LCOV `>= 90%`), and `.github/workflows/ci-road-rush.yml` (`gdlint`, JDK 17 + `editor_settings-4.3.tres` Android SDK/keystore, ASTC compression in `apps/road-rush/project.godot`, unsigned iOS `--export-pack` fallback).
+- Added workflow self-trigger paths so per-app CI workflow edits automatically validate on push/PR.
+- Lifted `apps/chrono/rust/chrono-core` coverage headroom to **92.37%** (`reference_vectors.rs`: DST `ShiftBackward`/`StrictError`, moon-phase cycle, filtered `RRULE` & `lib.rs` edge cases).
+- Verified live multi-platform GitHub Actions green runs: `TokenPilot CI & Release` (`1bbc6b2`), `Road Rush CI & Release` across `linux`/`windows`/`macos`/`android`/`ios` (`551442b`), `Chrono CI & Release` across `web`/`linux`/`windows`/`macos`/`android`/`ios` (`777f0ff`), `CI Platform & Governance` (`777f0ff`), and `Publish Standalone Repositories` (`777f0ff`).

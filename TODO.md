@@ -50,7 +50,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 
 ## Stage 11 — Foundation Hardening, Security & Live CI Proof (V2)
 - [x] `S11-P11.1-SP11.1.1` Patch `RUSTSEC-2026-0459` (`libsqlite3-sys >= 0.39.0`), audit crates & author `ADR-0003` (`chrono`/`chrono-tz` -> `jiff`) (2026-12-05)
-- [ ] `S11-P11.1-SP11.1.2` Add `cargo audit`, `pnpm audit --prod`, & coverage gates in CI; verify live multi-platform GitHub Actions green runs
+- [x] `S11-P11.1-SP11.1.2` Add `cargo audit`, `pnpm audit --prod`, & coverage gates in CI; verify live multi-platform GitHub Actions green runs (2026-12-05)
 - [ ] `S11-P11.1-SP11.1.3` Add standalone app CI workflow templates & sync `PROJECT_STATUS.md` commit SHAs
 
 ## Stage 12 — TokenPilot v2: Live Server, GitNexus Graph & End-to-End Token Saver

@@ -16,3 +16,6 @@ Append-only history for `apps/road-rush`.
 - Implemented functional Vehicle Garage & upgrades (`src/sim/garage.gd`: 4 unlockable neon cars, 5 stat upgrades backed by `accel`/`handling`/`boost`/`shield`/`magnet` mechanics + roadside pickups & shield collision absorption).
 - Added deterministic replay & Ghost Racer trace playback (`src/sim/replay.gd`), SHA-256 checksum-enveloped save persistence (`src/persistence/save_store.gd`), synthesized audio + haptic trigger bridge (`src/audio/sfx_engine.gd`), dynamic weather (`clear`, `neon_rain`, `cyber_fog`), graphics quality tiers, and colorblind/reduced-shake/reduced-flash settings (`src/render/renderer_bridge.gd`, `src/ui/hud_controller.gd`, `src/main.gd`).
 - Added GUT suites (`test_modes_and_boss.gd`, `test_garage_and_pickups.gd`, `test_replay_and_save_store.gd`, and 60 FPS simulation frame budget check): 7/7 suites (`20/20` tests, `gdlint` clean).
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.2
+- Enabled `textures/vram_compression/import_etc2_astc=true` in `project.godot` for macOS/mobile exports; verified `20/20` GUT (`213` asserts), `gdlint` clean, and live green GitHub Actions matrix across `linux`, `windows`, `macos`, `android`, and `ios` (`551442b`).

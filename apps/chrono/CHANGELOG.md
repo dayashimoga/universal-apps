@@ -19,3 +19,7 @@ Append-only history for `apps/chrono`.
 ### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.1
 - Upgraded `rusqlite` to `0.43` (`libsqlite3-sys v0.40.0`) resolving `RUSTSEC-2026-0459` and migrated `chrono-core/src/tz.rs` from `chrono`/`chrono-tz` to `jiff v1.1.0` (`tzdb-bundle-always`), resolving `RUSTSEC-2026-0543`/`0555`.
 - Verified `cargo audit` clean (`0` vulnerabilities, `0` warnings), `clippy` clean, and `7/7` Rust tests (**90.18%** line coverage).
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.2
+- Expanded `chrono-core/tests/reference_vectors.rs` (DST `ShiftBackward`/`StrictError`, full moon-phase cycle, `RRULE` filters, and `lib.rs` JSON dispatcher edge cases), lifting Rust line coverage to **92.37%**.
+- Verified `cargo audit`, `clippy`, `llvm-cov >= 90%`, Dart LCOV `>= 90%`, and live green GitHub Actions builds across `web`, `linux`, `windows`, `macos`, `android`, and `ios` (`777f0ff`).

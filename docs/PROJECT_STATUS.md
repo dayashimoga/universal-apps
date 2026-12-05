@@ -1,7 +1,7 @@
 # Project Status Ledger
 
-**Current Position:** `Stage 11 → Phase 11.1 → Subphase 11.1.1` (**V2 Security & Supply-Chain Hardening Complete; Next: `S11-P11.1-SP11.1.2`**)
-**Next Action:** Implement `S11-P11.1-SP11.1.2` (CI `cargo audit`/`pnpm audit`/coverage gates + live GitHub Actions matrix verification) and `S11-P11.1-SP11.1.3` to complete Phase 11.1 before Stage 12 approval.
+**Current Position:** `Stage 11 → Phase 11.1 → Subphase 11.1.2` (**CI Audit/Coverage Gates & Live Multi-Platform Matrix Complete; Next: `S11-P11.1-SP11.1.3`**)
+**Next Action:** Implement `S11-P11.1-SP11.1.3` (standalone app CI workflow templates & final Stage 11 Phase 11.1 ledger sync) before requesting Stage 12 approval.
 
 ## Stage Progress Overview
 
@@ -14,7 +14,7 @@
 | Stage 4–6 | Road Rush | `DONE` (Foundation, Gameplay & Release checks complete) |
 | Stage 7–9 | Chrono | `DONE` (Date Engine, UI/Themes & Productivity complete) |
 | Stage 10 | Ecosystem Audit | `DONE` (Cross-app, CI, security & standalone sync @ `da04c55`) |
-| Stage 11 | V2 Foundation Hardening, Security & Live CI Proof | `IN_PROGRESS` (1 / 3 subphases complete) |
+| Stage 11 | V2 Foundation Hardening, Security & Live CI Proof | `IN_PROGRESS` (2 / 3 subphases complete) |
 | Stage 12 | TokenPilot v2 — Live Server, GitNexus Graph & Token Saver | `PENDING` (0 / 6 subphases complete) |
 | Stage 13 | Road Rush v2 — Realistic 3D/Shaders, Vehicles & Juice | `PENDING` (0 / 6 subphases complete) |
 | Stage 14 | Chrono v2 — Luxury 8-Theme UI, 3-Pane Calendar & FFI/Store | `PENDING` (0 / 6 subphases complete) |
@@ -47,7 +47,8 @@
 | `S7-P7.1-SP7.1.1` | Chrono Date Engine Foundation: Flutter + Rust `chrono-core` (91.30% cov), multi-calendars, DST, RRULE/ICS | XL | 22,000 | ~16,800 est. (provider exact telemetry unavailable) | `DONE` | `1471c1c` |
 | `S7-P7.2-SP7.2.1` | Chrono App/Release: `store.rs` SQLite, 9 views, 8 themes, calcs, TZ/ICS & Web (`90.88%` Rust / `91.13%` Dart) | XL | 22,000 | ~17,400 est. (provider exact telemetry unavailable) | `DONE` | `9b28c80` |
 | `S10-P10.1-SP10.1.1` | Ecosystem Audit: cross-app isolation, `ci-road-rush.yml` `4.3.0` fix, standalone dry-run & full suite | L | 14,000 | ~9,600 est. (provider exact telemetry unavailable) | `DONE` | `67adc7e` |
-| `S11-P11.1-SP11.1.1` | Patch `RUSTSEC-2026-0459` (`rusqlite` `0.43`/`libsqlite3-sys` `0.40`), migrate `tz.rs` to `jiff` `1.1`, `ADR-0003` & `cargo audit` = 0 | M | 8,000 | ~5,400 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
+| `S11-P11.1-SP11.1.1` | Patch `RUSTSEC-2026-0459` (`rusqlite` `0.43`/`libsqlite3-sys` `0.40`), migrate `tz.rs` to `jiff` `1.1`, `ADR-0003` & `cargo audit` = 0 | M | 8,000 | ~5,400 est. (provider exact telemetry unavailable) | `DONE` | `232d166` |
+| `S11-P11.1-SP11.1.2` | CI `cargo audit`, `pnpm audit --prod`, `>90%` coverage & `gdlint` gates; live green GitHub Actions matrix across all 3 apps (`1bbc6b2`/`551442b`/`777f0ff`) | M | 8,000 | ~7,200 est. (provider exact telemetry unavailable) | `DONE` | Pending commit |
 
 ## Open Blockers / Decisions
 1. **Local Toolchain Notes (non-blocking — handled by GitHub Actions runners):** Godot 4.3 installed locally via WinGet; Flutter Android `cmdline-tools`, VS Desktop C++ workload, and Apple/Xcode toolchains run on GitHub Actions CI runners; Podman Hyper-V requires Hyper-V Admin privileges.
