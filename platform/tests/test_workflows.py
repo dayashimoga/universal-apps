@@ -79,3 +79,17 @@ def test_validator_detect_cli(capsys) -> None:
     assert validator.main(["--detect", "README.md"]) == 0
     out2 = json.loads(capsys.readouterr().out)
     assert out2 == {"affected": [], "has_changes": False}
+
+
+def test_standalone_app_workflows_valid_yaml_and_self_contained() -> None:
+    for app in ("road-rush", "chrono", "tokenpilot"):
+        wf_path = REPO_ROOT / "apps" / app / ".github" / "workflows" / "ci.yml"
+        assert wf_path.is_file(), f"Missing standalone CI workflow: {wf_path}"
+        raw = wf_path.read_text(encoding="utf-8")
+        assert f"apps/{app}" not in raw, f"Standalone workflow {app} must not reference monorepo path"
+        data = yaml.safe_load(raw)
+        triggers = data.get("on") if "on" in data else data.get(True)
+        assert isinstance(triggers, dict) and "push" in triggers and "workflow_dispatch" in triggers
+        assert data.get("permissions") == {"contents": "read"}
+        assert "concurrency" in data
+        assert isinstance(data.get("jobs"), dict) and data["jobs"]

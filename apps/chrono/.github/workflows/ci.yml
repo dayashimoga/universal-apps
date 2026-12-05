@@ -1,0 +1,45 @@
+name: Chrono Standalone CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-chrono-standalone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-llvm-cov
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.4"
+          channel: stable
+          cache: true
+      - name: Rust audit, coverage (>90%) & clippy
+        working-directory: rust
+        run: |
+          cargo audit
+          cargo llvm-cov --all-targets --json --summary-only --output-path coverage-rust.json
+          python3 -c "import json; d=json.load(open('coverage-rust.json')); pct=d['data'][0]['totals']['lines']['percent']; print(f'Chrono Rust line coverage: {pct:.2f}%'); assert pct >= 90.0"
+          cargo clippy -- -D warnings
+      - name: Flutter analyze, tests (>90% LCOV) & Web build
+        run: |
+          flutter analyze
+          flutter test --coverage
+          python3 -c "lines=open('coverage/lcov.info').read().splitlines(); lf=sum(int(l[3:]) for l in lines if l.startswith('LF:')); lh=sum(int(l[3:]) for l in lines if l.startswith('LH:')); pct=(lh/lf*100.0) if lf else 0.0; print(f'Chrono Dart LCOV coverage: {pct:.2f}% ({lh}/{lf})'); assert pct >= 90.0"
+          flutter build web --release

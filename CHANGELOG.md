@@ -138,3 +138,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Added workflow self-trigger paths so per-app CI workflow edits automatically validate on push/PR.
 - Lifted `apps/chrono/rust/chrono-core` coverage headroom to **92.37%** (`reference_vectors.rs`: DST `ShiftBackward`/`StrictError`, moon-phase cycle, filtered `RRULE` & `lib.rs` edge cases).
 - Verified live multi-platform GitHub Actions green runs: `TokenPilot CI & Release` (`1bbc6b2`), `Road Rush CI & Release` across `linux`/`windows`/`macos`/`android`/`ios` (`551442b`), `Chrono CI & Release` across `web`/`linux`/`windows`/`macos`/`android`/`ios` (`777f0ff`), `CI Platform & Governance` (`777f0ff`), and `Publish Standalone Repositories` (`777f0ff`).
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.3 (Stage 11 Complete)
+- Added self-contained standalone CI workflows (`apps/tokenpilot/.github/workflows/ci.yml`, `apps/road-rush/.github/workflows/ci.yml`, `apps/chrono/.github/workflows/ci.yml`) so standalone subtree repositories run security audits, lint, >90% coverage checks, and build verification out-of-the-box without monorepo dependencies.
+- Extended `platform/app-scaffolder/scaffolder.py` to generate `.github/workflows/ci.yml` on `scaffold_app`, and added `test_standalone_app_workflows_valid_yaml_and_self_contained` to `platform/tests/test_workflows.py` (`15/15` pytest passed, `91%` coverage).
+- Synced `docs/PROJECT_STATUS.md` commit SHAs, `docs/V2_PRODUCTION_UPGRADE_PLAN.md`, `TODO.md`, per-app `CHANGELOG.md`, and `tooling/token_ledger.jsonl`, completing **Stage 11**.

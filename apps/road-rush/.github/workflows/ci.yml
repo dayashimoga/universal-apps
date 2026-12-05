@@ -1,0 +1,35 @@
+name: Road Rush Standalone CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-road-rush-standalone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: "4.3.0"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: GDScript lint (gdlint)
+        run: uv tool run --from gdtoolkit gdlint src/ tests/
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+      - name: Run headless GUT tests
+        run: |
+          set -o pipefail
+          godot --headless --path . --import
+          godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit

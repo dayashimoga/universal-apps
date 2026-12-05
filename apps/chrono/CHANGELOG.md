@@ -23,3 +23,6 @@ Append-only history for `apps/chrono`.
 ### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.2
 - Expanded `chrono-core/tests/reference_vectors.rs` (DST `ShiftBackward`/`StrictError`, full moon-phase cycle, `RRULE` filters, and `lib.rs` JSON dispatcher edge cases), lifting Rust line coverage to **92.37%**.
 - Verified `cargo audit`, `clippy`, `llvm-cov >= 90%`, Dart LCOV `>= 90%`, and live green GitHub Actions builds across `web`, `linux`, `windows`, `macos`, `android`, and `ios` (`777f0ff`).
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.3
+- Added self-contained standalone `.github/workflows/ci.yml` (`cargo audit`, `cargo llvm-cov >= 90%`, `clippy`, `flutter analyze`, Dart `lcov >= 90%`, Web release build).

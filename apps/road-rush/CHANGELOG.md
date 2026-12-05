@@ -19,3 +19,6 @@ Append-only history for `apps/road-rush`.
 
 ### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.2
 - Enabled `textures/vram_compression/import_etc2_astc=true` in `project.godot` for macOS/mobile exports; verified `20/20` GUT (`213` asserts), `gdlint` clean, and live green GitHub Actions matrix across `linux`, `windows`, `macos`, `android`, and `ios` (`551442b`).
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.3
+- Added self-contained standalone `.github/workflows/ci.yml` (`gdlint`, Godot `4.3.0` `--import` & headless GUT suite).

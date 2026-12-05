@@ -49,3 +49,6 @@ Append-only history for `apps/tokenpilot`.
 
 ### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.1
 - Upgraded `rusqlite` to `0.43` (`libsqlite3-sys v0.40.0`) resolving `RUSTSEC-2026-0459`; verified `cargo audit` clean (`0` vulnerabilities), `clippy` clean, and `24/24` Rust tests (**91.41%** line coverage).
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.3
+- Added self-contained standalone `.github/workflows/ci.yml` (`cargo audit`, `cargo llvm-cov >= 90%`, `clippy`, `pnpm audit --prod`, `pnpm test`, `pnpm lint`, `.vsix` packaging).

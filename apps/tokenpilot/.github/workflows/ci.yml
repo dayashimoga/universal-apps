@@ -1,0 +1,50 @@
+name: TokenPilot Standalone CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-tokenpilot-standalone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-llvm-cov
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.23.0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Rust audit, tests, coverage (>90%) & clippy
+        working-directory: crates
+        run: |
+          cargo audit
+          cargo llvm-cov --all-targets --json --summary-only --output-path coverage-rust.json
+          python3 -c "import json; d=json.load(open('coverage-rust.json')); pct=d['data'][0]['totals']['lines']['percent']; print(f'TokenPilot Rust line coverage: {pct:.2f}%'); assert pct >= 90.0"
+          cargo clippy -- -D warnings
+          cargo build --release --bin tokenpilot
+      - name: TypeScript & Svelte audit, tests, lint & VSIX
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm audit --prod
+          pnpm test
+          pnpm lint
+          pnpm run package -- --out dist/tokenpilot.vsix

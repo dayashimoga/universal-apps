@@ -186,6 +186,7 @@ def test_scaffold_and_remove_roundtrip(tmp_path: Path) -> None:
     )
     assert entry["id"] == "demo-widget"
     assert (tmp_path / "apps" / "demo-widget" / "VERSION").read_text(encoding="utf-8").strip() == "0.1.0"
+    assert (tmp_path / "apps" / "demo-widget" / ".github" / "workflows" / "ci.yml").is_file()
 
     reloaded = validator.load_registry(reg_file)
     enabled = validator.validate_registry(reloaded, repo_root=tmp_path, check_dirs=True)

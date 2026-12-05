@@ -46,6 +46,32 @@ STACK_COMMANDS: dict[str, dict[str, str]] = {
 }
 
 
+def _standalone_ci_workflow(app_id: str, name: str, stack: str) -> str:
+    cmds = STACK_COMMANDS.get(stack, STACK_COMMANDS["generic"])
+    return (
+        f"name: {name} Standalone CI\n\n"
+        "on:\n"
+        "  push:\n"
+        "    branches: [main]\n"
+        "  pull_request:\n"
+        "  workflow_dispatch:\n\n"
+        "permissions:\n"
+        "  contents: read\n\n"
+        "concurrency:\n"
+        f"  group: ci-{app_id}-standalone-${{{{ github.ref }}}}\n"
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\n"
+        "jobs:\n"
+        "  verify:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - uses: actions/checkout@v4\n"
+        "      - name: Lint & Test\n"
+        "        run: |\n"
+        f"          {cmds['lint']}\n"
+        f"          {cmds['test']}\n"
+    )
+
+
 def scaffold_app(
     repo_root: Path,
     registry_path: Path,
@@ -84,11 +110,15 @@ def scaffold_app(
     try:
         (app_dir / "docs").mkdir(parents=True, exist_ok=True)
         (app_dir / "tests").mkdir(parents=True, exist_ok=True)
+        (app_dir / ".github" / "workflows").mkdir(parents=True, exist_ok=True)
         (app_dir / "VERSION").write_text("0.1.0\n", encoding="utf-8")
         (app_dir / "README.md").write_text(f"# {name}\n\n{entry['description']}\n", encoding="utf-8")
         (app_dir / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n- Initial scaffold.\n", encoding="utf-8")
         (app_dir / "docs" / "README.md").write_text(f"# {name} Documentation\n", encoding="utf-8")
         (app_dir / "tests" / "README.md").write_text(f"# {name} Test Suite\n", encoding="utf-8")
+        (app_dir / ".github" / "workflows" / "ci.yml").write_text(
+            _standalone_ci_workflow(app_id, name, stack), encoding="utf-8"
+        )
         registry_path.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
     except Exception:
         shutil.rmtree(app_dir, ignore_errors=True)

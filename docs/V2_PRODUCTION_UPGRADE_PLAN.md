@@ -42,8 +42,8 @@ The Stage 0–10 baseline proved the underlying algorithms, tests, and monorepo/
 
 | Stage | Theme | Phases | Subphases | Status |
 |---|---|---:|---:|---|
-| **Stage 11** | Security, Supply Chain & CI Hardening | 1 | 3 | `IN_PROGRESS` |
-| **Stage 12** | TokenPilot v2 — Live Server, GitNexus Graph & End-to-End Token Saver | 2 | 6 | `PENDING` |
+| **Stage 11** | Security, Supply Chain & CI Hardening | 1 | 3 | `DONE` |
+| **Stage 12** | TokenPilot v2 — Live Server, GitNexus Graph & End-to-End Token Saver | 2 | 6 | `NEXT (Awaiting Phase 12.1 Approval)` |
 | **Stage 13** | Road Rush v2 — Realistic 3D/Shaders, Sculpted Cars, Environments & Juice | 2 | 6 | `PENDING` |
 | **Stage 14** | Chrono v2 — Luxury 8-Theme UI, 3-Pane Calendar, Real Persistence & FFI | 2 | 6 | `PENDING` |
 | **Stage 15** | V2 Ecosystem Visual Audit, Multi-Platform CI Proof & Standalone Sync | 1 | 2 | `PENDING` |
