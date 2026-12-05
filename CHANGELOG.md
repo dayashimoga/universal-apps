@@ -211,6 +211,11 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Upgraded `renderer_bridge_3d.gd` with 3D Dual Control escort & tether beam, Neon Slalom pylons/gates flipping cyan to emerald when cleared, and Boss Escape rotating laser lock reticle + crimson plasma strike beams + HUD caution alert.
 - Verified `gdlint` clean, `8/8` GUT suites (`27/27` tests, `276` assertions), GTX 1650 Ti GPU captures (`GPU_EXIT=0`), and `secret_scan.py` clean.
 
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.3 (Phase 13.2 & Stage 13 Complete)
+- Styled custom neon arcade HUD (`apps/road-rush/src/ui/hud_theme.gd`, `hud_controller.gd`) with `StyleBoxFlat` glowing borders, radial Speedometer dial, `MISSION`/`SECTOR` pills, RAGE boost gauge, rounded touch steer pads, and animated floating popups.
+- Added live 3D rotating Turntable Garage showcase (`renderer_bridge_3d.gd`, `main.gd`) and continuous speed-linked dual-harmonic engine-RPM synthesizer (`sfx_engine.gd`).
+- Verified `gdlint` clean, `8/8` GUT suites (`28/28` tests, `283` assertions via `test_renderer_3d.gd`), GTX 1650 Ti GPU screenshots across Title, 3D Turntable Garage, and Gameplay (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
 ### 2026-12-05 — Stage 13 / Phase 13.1 / Subphase 13.1.1
 - Built Godot 4 `Node3D` PBR & HDR Bloom renderer (`apps/road-rush/src/render/renderer_bridge_3d.gd`, `src/render/shaders/wet_asphalt.gdshader`) behind `RRRendererBridge` (`renderer_bridge.gd`) and `Main.tscn` (`Node`), leaving deterministic simulation (`src/sim/`) 100% untouched.
 - Added `WorldEnvironment` (`TONE_MAPPER_ACES`, `glow_enabled`, `ProceduralSkyMaterial`, exponential fog), dynamic FOV `ChaseCamera3D`, procedural wet-asphalt PBR puddle/grain/neon-lane spatial shader, raised concrete curbs, metallic guardrails with neon trims, `OmniLight3D` streetlamp pools, and horizon sun.
@@ -235,3 +240,8 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Implemented 5-sector `Levels` campaign (`LEVEL_SECTORS`), playable `Mission 1: Dual Control` (mirrored escort wingman with neon quantum tether), `Neon Slalom` illuminated combo gates (`+250 * combo` + combo multiplier), and persistent first-run Onboarding Tutorial (`src/sim/{modes,simulation}.gd`, `src/ui/hud_controller.gd`, `src/main.gd`).
 - Upgraded `renderer_bridge_3d.gd` with 3D Dual Control escort & tether beam, Neon Slalom pylons/gates flipping cyan to emerald when cleared, and Boss Escape rotating laser lock reticle + crimson plasma strike beams + HUD caution alert.
 - Verified `gdlint` clean, `8/8` GUT suites (`27/27` tests, `276` assertions), GTX 1650 Ti GPU captures (`GPU_EXIT=0`), and `secret_scan.py` clean.
+
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.3 (Phase 13.2 & Stage 13 Complete)
+- Styled custom neon arcade HUD (`apps/road-rush/src/ui/hud_theme.gd`, `hud_controller.gd`) with `StyleBoxFlat` glowing borders, radial Speedometer dial, `MISSION`/`SECTOR` pills, RAGE boost gauge, rounded touch steer pads, and animated floating popups.
+- Added live 3D rotating Turntable Garage showcase (`renderer_bridge_3d.gd`, `main.gd`) and continuous speed-linked dual-harmonic engine-RPM synthesizer (`sfx_engine.gd`).
+- Verified `gdlint` clean, `8/8` GUT suites (`28/28` tests, `283` assertions via `test_renderer_3d.gd`), GTX 1650 Ti GPU screenshots across Title, 3D Turntable Garage, and Gameplay (`GPU_EXIT=0`), and `secret_scan.py` clean.

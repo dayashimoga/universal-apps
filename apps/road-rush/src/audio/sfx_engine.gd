@@ -5,6 +5,10 @@ var muted: bool = false
 var haptics_enabled: bool = true
 var _player: AudioStreamPlayer = null
 var _playback: AudioStreamGeneratorPlayback = null
+var _engine_player: AudioStreamPlayer = null
+var _engine_playback: AudioStreamGeneratorPlayback = null
+var _engine_phase: float = 0.0
+var _last_rpm_hz: float = 0.0
 
 
 func _ready() -> void:
@@ -19,6 +23,16 @@ func _ready() -> void:
 	add_child(_player)
 	_player.play()
 	_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+	var eng := AudioStreamGenerator.new()
+	eng.mix_rate = 22050.0
+	eng.buffer_length = 0.18
+	_engine_player = AudioStreamPlayer.new()
+	_engine_player.stream = eng
+	_engine_player.volume_db = -21.0
+	add_child(_engine_player)
+	_engine_player.play()
+	_engine_playback = _engine_player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 
 func trigger_event(event_kind: String) -> void:
@@ -39,6 +53,25 @@ func trigger_event(event_kind: String) -> void:
 		_emit_tone(260.0, 140.0, 0.18, 0.35)
 	elif event_kind == "crash":
 		_emit_tone(140.0, 48.0, 0.24, 0.45)
+
+
+func get_last_rpm_hz() -> float:
+	return _last_rpm_hz
+
+
+func update_engine_rpm(speed_kmh: float, is_playing: bool, dt: float) -> void:
+	var norm := clampf((speed_kmh - 60.0) / 140.0, 0.0, 1.0)
+	_last_rpm_hz = lerpf(56.0, 168.0, norm) if is_playing else 42.0
+	if muted or not is_playing or _engine_playback == null:
+		return
+	var rate := 22050.0
+	var want := mini(_engine_playback.get_frames_available(), int(rate * clampf(dt, 0.004, 0.05)))
+	for _i in range(want):
+		_engine_phase = fmod(_engine_phase + (_last_rpm_hz / rate), 1.0)
+		var saw := _engine_phase * 2.0 - 1.0
+		var sub := sin(_engine_phase * TAU * 0.5)
+		var sample := (saw * 0.45 + sub * 0.55) * 0.16
+		_engine_playback.push_frame(Vector2(sample, sample))
 
 
 func _emit_tone(freq_start: float, freq_end: float, dur_s: float, amp: float) -> void:

@@ -47,3 +47,8 @@ Append-only history for `apps/road-rush`.
 - Expanded `src/sim/modes.gd` and `src/sim/simulation.gd` with a 5-sector `Levels` campaign (`LEVEL_SECTORS`), playable `Mission 1: Dual Control` (mirrored escort coupe connected via quantum tether collecting pickups symmetrically), `Neon Slalom` illuminated combo gates (`+250 * combo` score + combo increment), and interactive variant/sector selection + Onboarding Tutorial (`src/ui/hud_controller.gd`, `main.gd`).
 - Rendered 3D Dual Control wingman & tether beam, Neon Slalom gates flipping cyan->emerald when cleared, and Boss Escape crimson laser lock-on reticle & plasma strike beams + HUD caution alert (`renderer_bridge_3d.gd`, `hud_controller.gd`).
 - Verified `gdlint` clean, `8/8` GUT suites (`27/27` tests, `276` assertions), and GTX 1650 Ti GPU captures (`GPU_EXIT=0`).
+
+### 2026-12-05 — Stage 13 / Phase 13.2 / Subphase 13.2.3 (Phase 13.2 & Stage 13 Complete)
+- Styled custom obsidian/neon arcade HUD (`src/ui/hud_theme.gd`, `hud_controller.gd`) with glowing `StyleBoxFlat` borders, circular translucent steer pads, `MISSION`/`SECTOR` status pill, dynamic radial speedometer dial, magenta/cyan RAGE boost gauge, and floating animated combo popups (`+480 NEAR MISS!`).
+- Built live **3D Rotating Turntable Garage** showroom (`renderer_bridge_3d.gd`, `main.gd`) previewing metallic liveries and underglow at an orbital 3/4 camera angle, plus continuous speed-linked dual-harmonic engine-RPM synthesizer (`src/audio/sfx_engine.gd`).
+- Verified `gdlint` clean, `8/8` GUT suites (`28/28` tests, `283` assertions via `test_renderer_3d.gd`), and GTX 1650 Ti GPU captures across Title, 3D Garage Turntable, Gameplay, Boss, Biomes & Effects (`GPU_EXIT=0`).

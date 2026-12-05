@@ -7,12 +7,17 @@ signal touch_steer_changed(left_pressed: bool, right_pressed: bool)
 signal settings_changed(new_settings: Dictionary)
 signal garage_buy_vehicle(vehicle_id: String)
 signal garage_buy_upgrade(stat_key: String)
+signal garage_panel_toggled(is_open: bool)
 
 var _distance_lbl: Label
 var _score_lbl: Label
 var _status_lbl: Label
+var _mission_pill: Label
 var _speed_lbl: Label
+var _speedometer: Control
 var _boost_bar: ProgressBar
+var _popup_lbl: Label
+var _popup_timer: float = 0.0
 
 var _overlay: PanelContainer
 var _overlay_title: Label
@@ -59,6 +64,24 @@ func _ready() -> void:
 	_build_hud()
 
 
+func _process(delta: float) -> void:
+	if _popup_timer > 0.0:
+		_popup_timer = maxf(0.0, _popup_timer - delta)
+		_popup_lbl.modulate.a = clampf(_popup_timer * 1.4, 0.0, 1.0)
+		if _popup_timer <= 0.0:
+			_popup_lbl.visible = false
+
+
+func trigger_popup(msg: String, col: Color = Color("#FACC15")) -> void:
+	if _popup_lbl == null:
+		return
+	_popup_lbl.text = msg
+	_popup_lbl.add_theme_color_override("font_color", col)
+	_popup_lbl.visible = true
+	_popup_lbl.modulate.a = 1.0
+	_popup_timer = 1.15
+
+
 func _build_hud() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,22 +107,41 @@ func _build_hud() -> void:
 	_build_tutorial_panel(stack)
 	_build_garage_panel(stack)
 	_build_settings_panel(stack)
+
+	_popup_lbl = Label.new()
+	_popup_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_popup_lbl.visible = false
+	_popup_lbl.add_theme_font_size_override("font_size", 22)
+	root_vbox.add_child(_popup_lbl)
+
 	_caution_lbl = Label.new()
 	_caution_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caution_lbl.visible = false
+	_caution_lbl.add_theme_color_override("font_color", Color("#FF3B30"))
+	_caution_lbl.add_theme_font_size_override("font_size", 18)
 	root_vbox.add_child(_caution_lbl)
 	_build_touch_row(root_vbox)
 
 
 func _build_top_bar(parent: VBoxContainer) -> void:
+	var bar_panel := PanelContainer.new()
+	bar_panel.add_theme_stylebox_override("panel", RRHudTheme.make_panel_style(Color("#22D3EE"), 10))
+	parent.add_child(bar_panel)
+
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
-	parent.add_child(top)
+	bar_panel.add_child(top)
 
 	var pause_btn := Button.new()
 	pause_btn.text = "II / Menu"
 	pause_btn.pressed.connect(func() -> void: pause_requested.emit())
+	RRHudTheme.style_button(pause_btn, Color("#22D3EE"))
 	top.add_child(pause_btn)
+
+	_mission_pill = Label.new()
+	_mission_pill.text = "ENDLESS"
+	_mission_pill.add_theme_color_override("font_color", Color("#FACC15"))
+	top.add_child(_mission_pill)
 
 	_distance_lbl = Label.new()
 	_distance_lbl.text = "0 m"
@@ -109,27 +151,35 @@ func _build_top_bar(parent: VBoxContainer) -> void:
 	_score_lbl = Label.new()
 	_score_lbl.text = "SCORE 0 | x1"
 	_score_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_score_lbl.add_theme_color_override("font_color", Color("#E0F2FE"))
 	top.add_child(_score_lbl)
 
 	_status_lbl = Label.new()
 	_status_lbl.text = "SHD 0 | 0 CR"
+	_status_lbl.add_theme_color_override("font_color", Color("#10B981"))
 	top.add_child(_status_lbl)
+
+	_speedometer = RRHudTheme.build_speedometer()
+	top.add_child(_speedometer)
 
 	_speed_lbl = Label.new()
 	_speed_lbl.text = "100 KM/H"
+	_speed_lbl.add_theme_color_override("font_color", Color("#22D3EE"))
 	top.add_child(_speed_lbl)
 
 	_boost_bar = ProgressBar.new()
-	_boost_bar.custom_minimum_size = Vector2(120, 18)
+	_boost_bar.custom_minimum_size = Vector2(124, 18)
 	_boost_bar.max_value = 100.0
 	_boost_bar.value = 100.0
 	_boost_bar.show_percentage = false
+	RRHudTheme.style_boost_bar(_boost_bar)
 	top.add_child(_boost_bar)
 
 
 func _build_main_overlay(parent: VBoxContainer) -> void:
 	_overlay = PanelContainer.new()
-	_overlay.custom_minimum_size = Vector2(460, 250)
+	_overlay.custom_minimum_size = Vector2(480, 270)
+	_overlay.add_theme_stylebox_override("panel", RRHudTheme.make_panel_style(Color("#E11D8F"), 14))
 	parent.add_child(_overlay)
 
 	var box := VBoxContainer.new()
@@ -139,6 +189,8 @@ func _build_main_overlay(parent: VBoxContainer) -> void:
 	_overlay_title = Label.new()
 	_overlay_title.text = "ROAD RUSH"
 	_overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overlay_title.add_theme_font_size_override("font_size", 22)
+	_overlay_title.add_theme_color_override("font_color", Color("#22D3EE"))
 	box.add_child(_overlay_title)
 
 	_overlay_body = Label.new()
@@ -148,10 +200,12 @@ func _build_main_overlay(parent: VBoxContainer) -> void:
 
 	_mode_btn = Button.new()
 	_mode_btn.pressed.connect(_cycle_mode)
+	RRHudTheme.style_button(_mode_btn, Color("#E11D8F"))
 	box.add_child(_mode_btn)
 
 	_variant_btn = Button.new()
 	_variant_btn.pressed.connect(_cycle_variant)
+	RRHudTheme.style_button(_variant_btn, Color("#FACC15"))
 	box.add_child(_variant_btn)
 	_refresh_mode_label()
 
@@ -167,16 +221,19 @@ func _build_main_overlay(parent: VBoxContainer) -> void:
 	var garage_btn := Button.new()
 	garage_btn.text = "Garage & Upgrades"
 	garage_btn.pressed.connect(func() -> void: _show_subpanel("garage"))
+	RRHudTheme.style_button(garage_btn, Color("#22D3EE"))
 	nav_row.add_child(garage_btn)
 
 	var cfg_btn := Button.new()
 	cfg_btn.text = "Settings & A11y"
 	cfg_btn.pressed.connect(func() -> void: _show_subpanel("settings"))
+	RRHudTheme.style_button(cfg_btn, Color("#A855F7"))
 	nav_row.add_child(cfg_btn)
 
 	var tut_btn := Button.new()
 	tut_btn.text = "Tutorial"
 	tut_btn.pressed.connect(func() -> void: _show_subpanel("tutorial"))
+	RRHudTheme.style_button(tut_btn, Color("#10B981"))
 	nav_row.add_child(tut_btn)
 
 	_start_btn = Button.new()
@@ -185,6 +242,7 @@ func _build_main_overlay(parent: VBoxContainer) -> void:
 		var ids := RRModes.list_ids()
 		start_requested.emit(ids[_mode_idx], _ghost_toggle.button_pressed)
 	)
+	RRHudTheme.style_button(_start_btn, Color("#10B981"))
 	box.add_child(_start_btn)
 
 
@@ -192,6 +250,8 @@ func _build_garage_panel(parent: VBoxContainer) -> void:
 	_garage_panel = PanelContainer.new()
 	_garage_panel.visible = false
 	_garage_panel.custom_minimum_size = Vector2(520, 320)
+	var gar_sb := RRHudTheme.make_panel_style(Color("#22D3EE"), 14)
+	_garage_panel.add_theme_stylebox_override("panel", gar_sb)
 	parent.add_child(_garage_panel)
 
 	var box := VBoxContainer.new()
@@ -200,23 +260,27 @@ func _build_garage_panel(parent: VBoxContainer) -> void:
 
 	_garage_credits_lbl = Label.new()
 	_garage_credits_lbl.text = "GARAGE | 0 CR"
+	_garage_credits_lbl.add_theme_color_override("font_color", Color("#FACC15"))
 	box.add_child(_garage_credits_lbl)
 
 	for vid in RRGarage.vehicle_ids():
 		var btn := Button.new()
 		btn.pressed.connect(func() -> void: garage_buy_vehicle.emit(vid))
+		RRHudTheme.style_button(btn, Color("#22D3EE"))
 		box.add_child(btn)
 		_garage_vehicle_btns[vid] = btn
 
 	for stat in ["accel", "handling", "boost", "shield", "magnet"]:
 		var ubtn := Button.new()
 		ubtn.pressed.connect(func() -> void: garage_buy_upgrade.emit(stat))
+		RRHudTheme.style_button(ubtn, Color("#E11D8F"))
 		box.add_child(ubtn)
 		_garage_upgrade_btns[stat] = ubtn
 
 	var close_btn := Button.new()
 	close_btn.text = "Back"
 	close_btn.pressed.connect(func() -> void: _show_subpanel("main"))
+	RRHudTheme.style_button(close_btn, Color("#F8FAFC"))
 	box.add_child(close_btn)
 
 
@@ -224,6 +288,8 @@ func _build_settings_panel(parent: VBoxContainer) -> void:
 	_settings_panel = PanelContainer.new()
 	_settings_panel.visible = false
 	_settings_panel.custom_minimum_size = Vector2(460, 300)
+	var set_sb := RRHudTheme.make_panel_style(Color("#A855F7"), 14)
+	_settings_panel.add_theme_stylebox_override("panel", set_sb)
 	parent.add_child(_settings_panel)
 
 	var box := VBoxContainer.new()
@@ -232,10 +298,12 @@ func _build_settings_panel(parent: VBoxContainer) -> void:
 
 	_quality_btn = Button.new()
 	_quality_btn.pressed.connect(_cycle_quality)
+	RRHudTheme.style_button(_quality_btn, Color("#22D3EE"))
 	box.add_child(_quality_btn)
 
 	_palette_btn = Button.new()
 	_palette_btn.pressed.connect(_cycle_palette)
+	RRHudTheme.style_button(_palette_btn, Color("#A855F7"))
 	box.add_child(_palette_btn)
 
 	_shake_toggle = CheckButton.new()
@@ -261,6 +329,7 @@ func _build_settings_panel(parent: VBoxContainer) -> void:
 	var back_btn := Button.new()
 	back_btn.text = "Back"
 	back_btn.pressed.connect(func() -> void: _show_subpanel("main"))
+	RRHudTheme.style_button(back_btn, Color("#F8FAFC"))
 	box.add_child(back_btn)
 	apply_settings_ui(_settings)
 
@@ -269,6 +338,8 @@ func _build_tutorial_panel(parent: VBoxContainer) -> void:
 	_tutorial_panel = PanelContainer.new()
 	_tutorial_panel.visible = false
 	_tutorial_panel.custom_minimum_size = Vector2(480, 260)
+	var tut_sb := RRHudTheme.make_panel_style(Color("#10B981"), 14)
+	_tutorial_panel.add_theme_stylebox_override("panel", tut_sb)
 	parent.add_child(_tutorial_panel)
 
 	var box := VBoxContainer.new()
@@ -278,6 +349,7 @@ func _build_tutorial_panel(parent: VBoxContainer) -> void:
 	var title := Label.new()
 	title.text = "HOW TO PLAY ROAD RUSH"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", Color("#10B981"))
 	box.add_child(title)
 
 	var guide := Label.new()
@@ -296,28 +368,32 @@ func _build_tutorial_panel(parent: VBoxContainer) -> void:
 		_set_cfg("onboarding_done", true)
 		_show_subpanel("main")
 	)
+	RRHudTheme.style_button(ok_btn, Color("#10B981"))
 	box.add_child(ok_btn)
 
 
 func _build_touch_row(parent: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 40)
 	parent.add_child(row)
 
 	var left_btn := Button.new()
-	left_btn.text = "< STEER LEFT"
-	left_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_btn.modulate = Color(1, 1, 1, 0.36)
+	left_btn.text = "<  STEER"
+	left_btn.custom_minimum_size = Vector2(180, 44)
+	left_btn.modulate = Color(1, 1, 1, 0.72)
 	left_btn.button_down.connect(func() -> void: _set_touch(true, _right_held))
 	left_btn.button_up.connect(func() -> void: _set_touch(false, _right_held))
+	RRHudTheme.style_button(left_btn, Color("#22D3EE"), 22)
 	row.add_child(left_btn)
 
 	var right_btn := Button.new()
-	right_btn.text = "STEER RIGHT >"
-	right_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_btn.modulate = Color(1, 1, 1, 0.36)
+	right_btn.text = "STEER  >"
+	right_btn.custom_minimum_size = Vector2(180, 44)
+	right_btn.modulate = Color(1, 1, 1, 0.72)
 	right_btn.button_down.connect(func() -> void: _set_touch(_left_held, true))
 	right_btn.button_up.connect(func() -> void: _set_touch(_left_held, false))
+	RRHudTheme.style_button(right_btn, Color("#E11D8F"), 22)
 	row.add_child(right_btn)
 
 
@@ -326,6 +402,7 @@ func _show_subpanel(which: String) -> void:
 	_tutorial_panel.visible = (which == "tutorial")
 	_garage_panel.visible = (which == "garage")
 	_settings_panel.visible = (which == "settings")
+	garage_panel_toggled.emit(which == "garage")
 
 
 func get_selected_variant() -> Variant:
@@ -458,7 +535,10 @@ func update_from_snapshot(snap: Dictionary, total_credits: int) -> void:
 		int(snap.get("best_score", 0)),
 	]
 	_status_lbl.text = "SHD %d | %d CR" % [int(snap.get("shield_charges", 0)), total_credits]
-	_speed_lbl.text = "%d KM/H" % int(snap.get("speed_kmh", 0))
+	_mission_pill.text = str(snap.get("sector_title", str(snap.get("mode_id", "endless")))).to_upper()
+	var kmh := float(snap.get("speed_kmh", 0))
+	_speed_lbl.text = "%d KM/H" % int(kmh)
+	_speedometer.set_speed(kmh)
 	_boost_bar.value = float(snap.get("boost_meter", 1.0)) * 100.0
 
 	var st: int = int(snap.get("state", RRSimulation.PlayState.READY))

@@ -10,6 +10,7 @@ var _hud: RRHudController
 var _sfx: RRSfxEngine
 var _run_counter: int = 1
 var _slowmo_timer: float = 0.0
+var _garage_open: bool = false
 var _best_replay_dict: Dictionary = {}
 var _settings: Dictionary = {
 	"graphics_quality": "high",
@@ -36,11 +37,15 @@ func _ready() -> void:
 	_hud.settings_changed.connect(_on_settings_changed)
 	_hud.garage_buy_vehicle.connect(_on_buy_vehicle)
 	_hud.garage_buy_upgrade.connect(_on_buy_upgrade)
+	_hud.garage_panel_toggled.connect(_on_garage_toggled)
 
 	_load_save()
 	_apply_settings()
 	_hud.refresh_garage_ui(garage)
 	var snap := sim.to_snapshot()
+	if _garage_open:
+		snap["garage_preview"] = true
+		snap["garage_color"] = str(garage.compute_effective_stats().get("color", "#FF3B30"))
 	_renderer.render_snapshot(snap)
 	_hud.update_from_snapshot(snap, garage.credits)
 
@@ -76,8 +81,18 @@ func _process(delta: float) -> void:
 	for ev in sim.pop_events():
 		_sfx.trigger_event(ev)
 		_renderer.trigger_event(ev)
-		if ev == "near_miss" and not _renderer.reduced_shake:
-			_slowmo_timer = 0.16
+		if ev == "near_miss":
+			_hud.trigger_popup("+%d NEAR MISS!" % (120 * sim.combo), Color("#FACC15"))
+			if not _renderer.reduced_shake:
+				_slowmo_timer = 0.16
+		elif ev == "shield":
+			_hud.trigger_popup("SHIELD ABSORBED!", Color("#22D3EE"))
+		elif ev == "victory":
+			_hud.trigger_popup("SECTOR CLEARED!", Color("#10B981"))
+
+	_sfx.update_engine_rpm(
+		sim.speed_mps * 3.6, sim.state == RRSimulation.PlayState.PLAYING, delta
+	)
 
 	if prev_state == RRSimulation.PlayState.PLAYING and (
 		sim.state == RRSimulation.PlayState.CRASHED
@@ -90,6 +105,9 @@ func _process(delta: float) -> void:
 		_save_state()
 
 	var snap := sim.to_snapshot()
+	if _garage_open:
+		snap["garage_preview"] = true
+		snap["garage_color"] = str(garage.compute_effective_stats().get("color", "#FF3B30"))
 	_renderer.render_snapshot(snap)
 	_hud.update_from_snapshot(snap, garage.credits)
 
@@ -111,6 +129,9 @@ func _on_start_requested(mode_id: String, ghost_enabled: bool) -> void:
 	var variant_arg: Variant = _hud.get_selected_variant()
 	sim.start_run(run_seed, mode_id, garage.compute_effective_stats(), true, variant_arg)
 	var snap := sim.to_snapshot()
+	if _garage_open:
+		snap["garage_preview"] = true
+		snap["garage_color"] = str(garage.compute_effective_stats().get("color", "#FF3B30"))
 	_renderer.render_snapshot(snap)
 	_hud.update_from_snapshot(snap, garage.credits)
 
@@ -131,8 +152,14 @@ func _on_settings_changed(new_cfg: Dictionary) -> void:
 	_save_state()
 
 
+func _on_garage_toggled(is_open: bool) -> void:
+	_garage_open = is_open
+
+
 func _on_buy_vehicle(vehicle_id: String) -> void:
 	if garage.unlock_or_select(vehicle_id):
+		var stats := garage.compute_effective_stats()
+		sim.player.color_hex = str(stats.get("color", "#FF3B30"))
 		_hud.refresh_garage_ui(garage)
 		_hud.update_from_snapshot(sim.to_snapshot(), garage.credits)
 		_save_state()

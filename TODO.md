@@ -67,7 +67,7 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 - [x] `S13-P13.1-SP13.1.3` Add 3 dynamic roadside biomes (Canyon, Cyber Metropolis, Storm Overpass) & `GPUParticles3D` weather (2026-12-05)
 - [x] `S13-P13.2-SP13.2.1` Add spring body roll/pitch, curved 3D light ribbons, sparks, near-miss slow-mo & shield shatter (2026-12-05)
 - [x] `S13-P13.2-SP13.2.2` Implement 5-sector Levels, Dual Control mission, Boss Escape lock-on, Neon Slalom & onboarding tutorial (2026-12-05)
-- [ ] `S13-P13.2-SP13.2.3` Build custom neon arcade HUD, 3D turntable Garage, RPM synth audio & GPU visual verification
+- [x] `S13-P13.2-SP13.2.3` Build custom neon arcade HUD, 3D turntable Garage, RPM synth audio & GPU visual verification (2026-12-05)
 
 ## Stage 14 — Chrono v2: Luxury 8-Theme UI, 3-Pane Calendar, Real Persistence & Live FFI
 - [ ] `S14-P14.1-SP14.1.1` Complete live UTF-8 `dart:ffi`, persistent SQLite/web `ChronoRepository` & full `RRULE`/`EXDATE` expansion

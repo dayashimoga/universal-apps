@@ -24,6 +24,8 @@ var _boss_lock_reticle: Node3D
 var _slalom_pool: Array[Dictionary] = []
 var _escort_rig: Dictionary = {}
 var _tether_beam: MeshInstance3D
+var _turntable_disc: MeshInstance3D
+var _garage_spin_rad: float = 0.45
 var _env_director: RREnvironmentDirector3D
 var _fx_director: RRFxDirector3D
 var _hero_roll: float = 0.0
@@ -365,6 +367,26 @@ func _setup_hero_and_pools() -> void:
 	_tether_beam.visible = false
 	add_child(_tether_beam)
 
+	var disc_mesh := CylinderMesh.new()
+	disc_mesh.top_radius = 2.95
+	disc_mesh.bottom_radius = 3.15
+	disc_mesh.height = 0.22
+	disc_mesh.radial_segments = 28
+	var disc_mat := StandardMaterial3D.new()
+	disc_mat.albedo_color = Color("#0F172A")
+	disc_mat.metallic = 0.88
+	disc_mat.roughness = 0.18
+	disc_mat.emission_enabled = true
+	disc_mat.emission = Color("#22D3EE")
+	disc_mat.emission_energy_multiplier = 0.9
+	_turntable_disc = MeshInstance3D.new()
+	_turntable_disc.name = "GarageTurntable"
+	_turntable_disc.mesh = disc_mesh
+	_turntable_disc.material_override = disc_mat
+	_turntable_disc.position = Vector3(0.0, 0.08, 0.0)
+	_turntable_disc.visible = false
+	add_child(_turntable_disc)
+
 
 func _make_emissive_node(mesh_res: Mesh, col: Color, strength: float) -> MeshInstance3D:
 	var mat := StandardMaterial3D.new()
@@ -401,6 +423,11 @@ func _update_environment_and_shader(snapshot: Dictionary, pal: Dictionary) -> vo
 
 
 func _update_camera(snapshot: Dictionary) -> void:
+	if bool(snapshot.get("garage_preview", false)):
+		_camera.fov = 52.0
+		_camera.look_at_from_position(Vector3(3.8, 2.05, 4.35), Vector3(0.0, 0.72, 0.0), Vector3.UP)
+		_camera.rotation.z = 0.0
+		return
 	var player: Dictionary = snapshot.get("player", {})
 	var px := float(player.get("x_m", 0.0))
 	var speed_kmh := float(snapshot.get("speed_kmh", 100.0))
@@ -630,6 +657,20 @@ func _update_vehicles(snapshot: Dictionary, pal: Dictionary) -> void:
 	var hero_root: Node3D = _hero_rig["root"]
 	hero_root.visible = not player.is_empty()
 	_shield_ring.visible = false
+	var garage_on := bool(snapshot.get("garage_preview", false))
+	_turntable_disc.visible = garage_on
+	if garage_on:
+		_garage_spin_rad += 0.035
+		hero_root.visible = true
+		hero_root.position = Vector3(0.0, 0.20, 0.0)
+		hero_root.rotation = Vector3(0.0, _garage_spin_rad, 0.0)
+		var gcol := Color(str(snapshot.get("garage_color", "#FF3B30")))
+		(_hero_rig["paint_mat"] as StandardMaterial3D).albedo_color = gcol
+		(_hero_rig["under_mat"] as StandardMaterial3D).emission = gcol.lerp(Color("#22D3EE"), 0.5)
+		_apply_rig_fx(_hero_rig, 0.0, 0.0, true)
+		_fx_director.update_trails(0.0, scroll, 0.0, pal["edge"], false)
+		return
+
 	if not player.is_empty():
 		var px := float(player.get("x_m", 0.0))
 		var escort_data: Dictionary = snapshot.get("escort", {})

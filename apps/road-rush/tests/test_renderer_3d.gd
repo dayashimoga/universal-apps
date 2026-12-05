@@ -242,3 +242,39 @@ func test_renderer_3d_draws_dual_control_slalom_gates_and_boss_laser() -> void:
 	bridge.render_snapshot(snap)
 	assert_true((r3d.get_node("EscortWingmanRoot") as Node3D).visible, "Escort visible in 3D")
 	bridge.free()
+
+
+func test_garage_turntable_hud_theme_and_rpm_audio() -> void:
+	var panel_sb := RRHudTheme.make_panel_style(Color("#22D3EE"))
+	assert_eq(panel_sb.border_width_left, 2)
+	var speedo := RRHudTheme.build_speedometer()
+	assert_true(speedo != null, "Custom radial speedometer builds cleanly")
+	speedo.free()
+
+	var sfx := RRSfxEngine.new()
+	sfx.update_engine_rpm(170.0, true, 0.016)
+	assert_gt(sfx.get_last_rpm_hz(), 120.0, "High speed lifts engine RPM frequency")
+	sfx.update_engine_rpm(80.0, false, 0.016)
+	assert_almost_eq(sfx.get_last_rpm_hz(), 42.0, 0.1)
+	sfx.free()
+
+	var bridge := RRRendererBridge.new()
+	var r3d := bridge.get_renderer_3d()
+	var snap := {
+		"garage_preview": true,
+		"garage_color": "#22D3EE",
+		"player": {},
+		"traffic": [],
+		"pickups": [],
+		"ghost": {},
+	}
+	bridge.render_snapshot(snap)
+	var disc := r3d.get_node("GarageTurntable") as MeshInstance3D
+	var hero_root := r3d.get_node("HeroVehicleRoot") as Node3D
+	var cam := r3d.get_node("ChaseCamera3D") as Camera3D
+	assert_true(disc.visible, "Garage turntable disc visible")
+	assert_almost_eq(cam.fov, 52.0, 0.05)
+	var yaw_a := hero_root.rotation.y
+	bridge.render_snapshot(snap)
+	assert_ne(yaw_a, hero_root.rotation.y, "Garage vehicle rotates smoothly")
+	bridge.free()
