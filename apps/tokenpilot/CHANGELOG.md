@@ -46,3 +46,6 @@ Append-only history for `apps/tokenpilot`.
 - Exposed all 8 Development Intelligence tools in `packages/tp-mcp/src/server.ts` (`tp_explain`, `tp_impact`, `tp_rca`, `tp_review`, `tp_select_tests`, `tp_decompose`, `tp_templates`, `tp_route_model` — 16 tools total) with updated contract tests in `packages/tp-mcp/test/server.test.ts` and `packages/tp-extension/test/webviewHost.test.ts`.
 - Built Svelte 5 `IntelligencePanel.svelte` and integrated the `intelligence` workbench tab + prompt-template handoff in `App.svelte`.
 - Fixed build ordering in `package.json` (`tp-webview` before workspace copy) and `-o tokenpilot.vsix` packaging output (`17 files, 44.58 KB`), synced `README.md`, `docs/TECHNICAL_ARCHITECTURE.md`, and `docs/UI_SPEC.md`, and verified `7/7` Vitest tests, `tsc --noEmit`, `secret_scan.py`, and zero broken/escaping standalone markdown links.
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.1
+- Upgraded `rusqlite` to `0.43` (`libsqlite3-sys v0.40.0`) resolving `RUSTSEC-2026-0459`; verified `cargo audit` clean (`0` vulnerabilities), `clippy` clean, and `24/24` Rust tests (**91.41%** line coverage).

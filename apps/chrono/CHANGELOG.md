@@ -15,3 +15,7 @@ Append-only history for `apps/chrono`.
 - Built pure-Dart parity engine (`lib/core/date_math.dart`), conditional C-ABI FFI bridge (`lib/core/chrono_ffi*.dart`), reactive productivity repository (`lib/data/chrono_repository.dart`), and 8 WCAG-AA curated themes + typography scaling (`lib/theme/chrono_themes.dart`).
 - Built interactive Flutter UI covering all 9 calendar views (`calendar_views.dart`), calculators & pattern insights (`intelligence_views.dart`), multi-TZ planner, ICS/JSON/CSV import/export & Theme Studio (`planner_and_studio.dart`, `main.dart`).
 - Verified `7/7` Rust tests (**90.88%** line coverage via `cargo llvm-cov`), `0` clippy warnings, `flutter analyze` clean, `3/3` Flutter tests (**91.13%** Dart LCOV coverage), and `flutter build web --release`.
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.1
+- Upgraded `rusqlite` to `0.43` (`libsqlite3-sys v0.40.0`) resolving `RUSTSEC-2026-0459` and migrated `chrono-core/src/tz.rs` from `chrono`/`chrono-tz` to `jiff v1.1.0` (`tzdb-bundle-always`), resolving `RUSTSEC-2026-0543`/`0555`.
+- Verified `cargo audit` clean (`0` vulnerabilities, `0` warnings), `clippy` clean, and `7/7` Rust tests (**90.18%** line coverage).

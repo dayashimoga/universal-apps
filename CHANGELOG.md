@@ -126,3 +126,9 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 - Executed full ecosystem isolation audit across `apps/road-rush`, `apps/chrono`, and `apps/tokenpilot` (`0` cross-app imports, `0` broken/escaping markdown links across `57` `.md` files), `publisher.py --owner dayashimoga` dry-run across all 3 apps, and `secret_scan.py --path .`.
 - Verified all test, lint, coverage, and build gates across TokenPilot, Road Rush, Chrono, and `platform/` after final edits, marking `UX-01`, `UX-02`, `PLT-02` `VERIFIED`.
 - Executed live standalone repository subtree push (`publisher.py --owner dayashimoga --execute`) to `dayashimoga/road-rush` (`73f00c7`), `dayashimoga/chrono` (`0c33646`), and `dayashimoga/tokenpilot` (`7fd24f1`), and verified second-pass idempotency (`skipped-unchanged` across all 3).
+
+### 2026-12-05 — Stage 11 / Phase 11.1 / Subphase 11.1.1
+- Authored [`docs/V2_PRODUCTION_UPGRADE_PLAN.md`](docs/V2_PRODUCTION_UPGRADE_PLAN.md) and [`docs/adr/ADR-0003-chrono-tz-modernization.md`](docs/adr/ADR-0003-chrono-tz-modernization.md).
+- Upgraded `rusqlite` from `0.32` to `0.43` (`libsqlite3-sys v0.40.0`) in both TokenPilot (`apps/tokenpilot/crates`) and Chrono (`apps/chrono/rust`), eliminating CVE-2026-119375 / `RUSTSEC-2026-0459`.
+- Migrated `apps/chrono/rust/chrono-core/src/tz.rs` from unmaintained `chrono` + `chrono-tz` to `jiff v1.1.0` (`tzdb-bundle-always`), eliminating `RUSTSEC-2026-0543` and `RUSTSEC-2026-0555`.
+- Verified `cargo audit` exits `0` (`0` vulnerabilities, `0` warnings across 81 TokenPilot and 40 Chrono dependencies), `clippy` clean, TokenPilot `24/24` Rust tests (**91.41%** `llvm-cov`), Chrono `7/7` Rust tests (**90.18%** `llvm-cov`), and `secret_scan.py` clean.
