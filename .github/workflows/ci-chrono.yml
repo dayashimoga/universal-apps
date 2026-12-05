@@ -86,13 +86,17 @@ jobs:
           cache: true
       - name: Secret scan
         run: uv run --no-project tooling/secret_scan.py --path apps/chrono
-      - name: Rust audit, tests, coverage (>90%) & clippy
+      - name: Rust dependency audit
+        working-directory: apps/chrono/rust
+        run: cargo audit
+      - name: Rust tests & coverage (>90%)
         working-directory: apps/chrono/rust
         run: |
-          cargo audit
           cargo llvm-cov --all-targets --json --summary-only --output-path coverage-rust.json
           python3 -c "import json; d=json.load(open('coverage-rust.json')); pct=d['data'][0]['totals']['lines']['percent']; print(f'Chrono Rust line coverage: {pct:.2f}%'); assert pct >= 90.0"
-          cargo clippy -- -D warnings
+      - name: Rust clippy lint
+        working-directory: apps/chrono/rust
+        run: cargo clippy -- -D warnings
       - name: Flutter analyze, tests & coverage (>90%)
         working-directory: apps/chrono
         run: |

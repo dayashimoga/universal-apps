@@ -118,6 +118,12 @@ fn reference_multicalendar_julian_hijri_hebrew_and_lunar() {
     let moon = lunar_info_from_jdn(gregorian_to_jdn(CivilDate::new(2000, 1, 6)).unwrap());
     assert!(moon.is_approximate);
     assert!(moon.illumination_pct < 5.0);
+    let mut phases = std::collections::HashSet::new();
+    let j_new = gregorian_to_jdn(CivilDate::new(2000, 1, 6)).unwrap();
+    for off in 0..30 {
+        phases.insert(lunar_info_from_jdn(j_new + off).phase_name);
+    }
+    assert!(phases.len() >= 7);
 }
 
 #[test]
@@ -484,6 +490,26 @@ fn reference_rrule_all_frequencies_workday_edges_and_dispatcher_ops() {
     )
     .unwrap();
     assert_eq!(mo_until, vec![CivilDate::new(2026, 3, 15), CivilDate::new(2026, 4, 15)]);
+    let mo_byday = expand_rrule(
+        CivilDate::new(2026, 3, 16),
+        "FREQ=MONTHLY;BYDAY=MO;BYMONTH=3,4;COUNT=2",
+        &[],
+        &[],
+        10,
+    )
+    .unwrap();
+    assert_eq!(mo_byday.len(), 2);
+    let mo_default = expand_rrule(CivilDate::new(2026, 1, 15), "FREQ=MONTHLY;COUNT=2", &[], &[], 10).unwrap();
+    assert_eq!(mo_default, vec![CivilDate::new(2026, 1, 15), CivilDate::new(2026, 2, 15)]);
+    let yr_filter = expand_rrule(
+        CivilDate::new(2024, 6, 1),
+        "FREQ=YEARLY;BYMONTH=7;UNTIL=20260101",
+        &[],
+        &[],
+        5,
+    )
+    .unwrap();
+    assert!(yr_filter.is_empty());
     assert!(expand_rrule(CivilDate::new(2026, 1, 1), "INTERVAL=1", &[], &[], 5).is_err());
     assert!(expand_rrule(CivilDate::new(2026, 1, 1), "FREQ=DAILY;COUNT=abc", &[], &[], 5).is_err());
     assert!(expand_rrule(CivilDate::new(2026, 1, 1), "FREQ=DAILY;UNTIL=bad", &[], &[], 5).is_err());
