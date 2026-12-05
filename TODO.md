@@ -79,4 +79,4 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 
 ## Stage 15 — V2 Production Readiness, Visual Sign-Off & Standalone Sync
 - [x] `S15-P15.1-SP15.1.1` Full V2 security (`0` audit vulns), >90% coverage, cross-app isolation & visual screenshot audit (2026-12-05)
-- [ ] `S15-P15.1-SP15.1.2` Live multi-platform CI proof, V2 standalone subtree publish & doc synchronization
+- [x] `S15-P15.1-SP15.1.2` Live multi-platform CI proof, V2 standalone subtree publish & doc synchronization (2026-12-05)
