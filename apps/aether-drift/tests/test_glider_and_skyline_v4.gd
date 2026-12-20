@@ -7,7 +7,7 @@ func test_city_windows_shader_exists_with_uniforms() -> void:
 	)
 	assert_true(txt.contains("window_color"))
 	assert_true(txt.contains("fog_color"))
-	assert_true(txt.contains("INSTANCE_ID"))
+	assert_true(txt.contains("INSTANCE_CUSTOM"))
 	assert_true(txt.contains("lit_density"))
 
 

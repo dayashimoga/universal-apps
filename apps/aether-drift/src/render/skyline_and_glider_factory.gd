@@ -82,6 +82,7 @@ static func build_skyline_layer(layer_idx: int, mat: ShaderMaterial) -> MultiMes
 
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
 	mm.instance_count = TOWERS_PER_LAYER
 
 	var unit_box: BoxMesh = BoxMesh.new()
@@ -99,6 +100,7 @@ static func build_skyline_layer(layer_idx: int, mat: ShaderMaterial) -> MultiMes
 		var z_jitter: float = rng.next_range(-0.6, 0.6)
 		var b: Basis = Basis.IDENTITY.scaled(Vector3(w, h, d))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(x, y, z_jitter)))
+		mm.set_instance_custom_data(i, Color(float(i), float(layer_idx), 0.0, 1.0))
 
 	mmi.multimesh = mm
 	mmi.material_override = mat

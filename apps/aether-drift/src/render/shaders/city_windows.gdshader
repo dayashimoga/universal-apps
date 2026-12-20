@@ -10,7 +10,7 @@ uniform float fog_mix = 0.18;
 uniform float lit_density = 0.56;
 
 varying vec3 v_obj_pos;
-varying flat float v_inst_seed;
+varying float v_inst_seed;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 64.0);
@@ -19,7 +19,7 @@ float hash21(vec2 p) {
 
 void vertex() {
 	v_obj_pos = VERTEX;
-	v_inst_seed = floor(float(INSTANCE_ID) + 0.5) + floor(layer_seed + 0.5) * 31.0;
+	v_inst_seed = floor(INSTANCE_CUSTOM.r + 0.5) + floor(INSTANCE_CUSTOM.g + 0.5) * 31.0;
 }
 
 void fragment() {

@@ -137,11 +137,18 @@ jobs:
             mkdir -p "$OUT_DIR"
             godot --headless --path "${{ inputs.app_path }}" --import
             xvfb-run -a -s "-screen 0 1280x720x24" godot --path "${{ inputs.app_path }}" --rendering-driver opengl3 -s res://tests/visual/capture_baselines.gd -- --out "$OUT_DIR"
-            uv run --no-project --with scikit-image --with pillow python tooling/visual_ssim_check.py \
+            if ! uv run --no-project --with scikit-image --with pillow python tooling/visual_ssim_check.py \
               --golden "${{ inputs.app_path }}/tests/visual/golden" \
               --current "$OUT_DIR" \
               --threshold 0.97 \
-              --diff-dir "$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/diffs"
+              --diff-dir "$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/diffs" \
+              > "$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/ssim.json"; then
+              cat "$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/ssim.json"
+              SUMMARY=$(tr -d '\r\n' < "$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/ssim.json")
+              echo "::error::SSIM_FAIL:${SUMMARY}"
+              exit 1
+            fi
+            cat "$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/ssim.json"
           else
             echo "::notice::SSIM capture script or checker not present yet for ${{ inputs.app_id }}; skipping."
           fi
