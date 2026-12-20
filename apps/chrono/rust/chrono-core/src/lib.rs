@@ -285,3 +285,11 @@ pub unsafe extern "C" fn chrono_free_string(ptr: *mut c_char) {
         drop(unsafe { CString::from_raw(ptr) });
     }
 }
+
+/// Evaluates a JSON request via `wasm-bindgen` for Flutter Web WASM builds, reusing the exact
+/// dispatcher exposed by C-ABI FFI (`chrono_dispatch_json`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn chrono_dispatch_json_wasm(req: &str) -> String {
+    dispatch_json_command(req)
+}

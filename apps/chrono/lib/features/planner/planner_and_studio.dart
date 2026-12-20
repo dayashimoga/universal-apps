@@ -270,6 +270,53 @@ class _PlannerAndStudioViewState extends State<PlannerAndStudioView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        'Background Notifications',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Chip(
+                        label: Text(
+                          'Permission: ${widget.repository.notifier.permissionState.name}',
+                        ),
+                      ),
+                      Chip(
+                        label: Text(
+                          'Scheduled: ${widget.repository.notifier.scheduled.length}',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.notifications_active_outlined, size: 16),
+                        label: const Text('Request Permission'),
+                        onPressed: () async {
+                          await widget.repository.notifier.requestPermission();
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
                     'Regional Holiday Packs (${widget.selectedDate.year})',
                     style: const TextStyle(fontWeight: FontWeight.bold),

@@ -1,0 +1,59 @@
+name: Orbital Foundry CI & Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/orbital-foundry/**", ".github/workflows/ci-orbital-foundry.yml", ".github/workflows/_reusable-godot-game.yml"]
+  pull_request:
+    paths: ["apps/orbital-foundry/**", ".github/workflows/ci-orbital-foundry.yml", ".github/workflows/_reusable-godot-game.yml"]
+  workflow_call:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: string
+        default: development
+      version:
+        type: string
+        default: ""
+      validation:
+        type: string
+        default: standard
+  workflow_dispatch:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: choice
+        default: development
+        options: [development, release]
+      version:
+        type: string
+        default: ""
+      validation:
+        type: choice
+        default: standard
+        options: [standard, full]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-orbital-foundry-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  orbital-foundry:
+    uses: ./.github/workflows/_reusable-godot-game.yml
+    secrets: inherit
+    with:
+      app_id: orbital-foundry
+      app_path: apps/orbital-foundry
+      godot_version: "4.3.0"
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+      enable_visual_ssim: false

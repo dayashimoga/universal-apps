@@ -5,11 +5,21 @@ const WET_ASPHALT_SHADER := preload("res://src/render/shaders/wet_asphalt.gdshad
 const ROAD_LEN_M := 200.0
 const LAMP_SPACING_M := 24.0
 const LAMP_COUNT := 8
+const SPRING_STIFFNESS := 180.0
+const SPRING_DAMPING := 22.0
+const MAX_ROLL_RAD := 0.244346 # 14.0 deg
+const BOOST_PITCH_RAD := -0.0785398 # -4.5 deg
+const DRS_SCALES := [1.0, 0.85, 0.75]
+const DRS_TRIGGER_P95_MS := 15.0
 
 var reduced_shake: bool = false
 var reduced_flash: bool = false
 var graphics_quality: String = "high"
 var colorblind_palette: String = "default"
+var drs_scale: float = 1.0
+var drs_particle_ratio: float = 1.0
+var drs_step_index: int = 0
+var perf_profiler: RRPerfProfiler = RRPerfProfiler.new()
 
 var _world_env: WorldEnvironment
 var _env: Environment
@@ -29,7 +39,9 @@ var _garage_spin_rad: float = 0.45
 var _env_director: RREnvironmentDirector3D
 var _fx_director: RRFxDirector3D
 var _hero_roll: float = 0.0
+var _hero_roll_vel: float = 0.0
 var _hero_pitch: float = 0.0
+var _hero_pitch_vel: float = 0.0
 var _prev_speed_kmh: float = 100.0
 
 var _lamps: Array[Dictionary] = []
@@ -64,7 +76,56 @@ func trigger_event(event_name: String) -> void:
 
 func reset_fx() -> void:
 	_hero_roll = 0.0
+	_hero_roll_vel = 0.0
 	_hero_pitch = 0.0
+	_hero_pitch_vel = 0.0
+	_prev_speed_kmh = 100.0
+	_fx_director.reset_trails()
+
+
+func get_hero_roll_deg() -> float:
+	return rad_to_deg(_hero_roll)
+
+
+func get_hero_pitch_deg() -> float:
+	return rad_to_deg(_hero_pitch)
+
+
+func get_drs_state() -> Dictionary:
+	return {
+		"scale": drs_scale,
+		"particle_ratio": drs_particle_ratio,
+		"step_index": drs_step_index,
+		"p95_ms": float(perf_profiler.get_percentiles()["p95_ms"]),
+	}
+
+
+func evaluate_drs(viewport: Viewport = null) -> Dictionary:
+	var stats: Dictionary = perf_profiler.get_percentiles()
+	if float(stats["p95_ms"]) > DRS_TRIGGER_P95_MS and drs_step_index < DRS_SCALES.size() - 1:
+		drs_step_index += 1
+		drs_scale = float(DRS_SCALES[drs_step_index])
+		drs_particle_ratio = maxf(0.25, drs_particle_ratio * 0.5)
+		if viewport != null:
+			viewport.scaling_3d_scale = drs_scale
+		_apply_particle_ratio(self, drs_particle_ratio)
+	return get_drs_state()
+
+
+func reset_drs(viewport: Viewport = null) -> void:
+	drs_step_index = 0
+	drs_scale = 1.0
+	drs_particle_ratio = 1.0
+	if viewport != null:
+		viewport.scaling_3d_scale = 1.0
+	_apply_particle_ratio(self, 1.0)
+
+
+func _apply_particle_ratio(node: Node, ratio: float) -> void:
+	if node is GPUParticles3D:
+		(node as GPUParticles3D).amount_ratio = ratio
+	for child in node.get_children():
+		_apply_particle_ratio(child, ratio)
 	_fx_director.reset_trails()
 
 
@@ -687,11 +748,25 @@ func _update_vehicles(snapshot: Dictionary, pal: Dictionary) -> void:
 			_tether_beam.scale = Vector3(maxf(0.4, absf(px - ex)), 1.0, 1.0)
 		var heading := float(player.get("heading_rad", 0.0))
 		var speed_kmh := float(snapshot.get("speed_kmh", 100.0))
-		var target_roll := clampf(-heading * 0.42, -0.14, 0.14)
-		var speed_delta := clampf((speed_kmh - _prev_speed_kmh) * 0.015, -0.05, 0.05)
+		var boosting := bool(snapshot.get("boosting", false)) or (speed_kmh - _prev_speed_kmh) > 1.2
+		var target_roll := clampf(-heading * 1.1, -MAX_ROLL_RAD, MAX_ROLL_RAD)
+		var target_pitch := BOOST_PITCH_RAD if boosting else clampf(
+			-(speed_kmh - _prev_speed_kmh) * 0.02, -0.04, 0.04
+		)
 		_prev_speed_kmh = speed_kmh
-		_hero_roll = lerpf(_hero_roll, target_roll, 0.24)
-		_hero_pitch = lerpf(_hero_pitch, -speed_delta, 0.22)
+
+		var dt_spring := clampf(float(snapshot.get("dt", 1.0 / 60.0)), 0.004, 0.05)
+		var roll_acc := (target_roll - _hero_roll) * SPRING_STIFFNESS - _hero_roll_vel * SPRING_DAMPING
+		_hero_roll_vel += roll_acc * dt_spring
+		_hero_roll = clampf(_hero_roll + _hero_roll_vel * dt_spring, -MAX_ROLL_RAD, MAX_ROLL_RAD)
+
+		var pitch_acc := (
+			(target_pitch - _hero_pitch) * SPRING_STIFFNESS - _hero_pitch_vel * SPRING_DAMPING
+		)
+		_hero_pitch_vel += pitch_acc * dt_spring
+		_hero_pitch = clampf(
+			_hero_pitch + _hero_pitch_vel * dt_spring, BOOST_PITCH_RAD, absf(BOOST_PITCH_RAD)
+		)
 
 		var hero_hex := str(player.get("color", "#FF3B30"))
 		var hcol: Color = pal["hero"] if colorblind_palette != "default" else Color(hero_hex)

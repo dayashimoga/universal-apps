@@ -142,6 +142,69 @@ jobs:
           path: dist/tokenpilot-vscode-extension/
           retention-days: 30
 
+  build-vsix-targets:
+    needs: [check-ready, test-and-security]
+    if: needs.check-ready.outputs.ready == 'true' && (inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'vscode-extension'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: win32-x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            bin: tokenpilot.exe
+          - target: linux-x64
+            os: ubuntu-latest
+            rust_target: x86_64-unknown-linux-gnu
+            bin: tokenpilot
+          - target: darwin-arm64
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            bin: tokenpilot
+          - target: darwin-x64
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            bin: tokenpilot
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.23.0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: apps/tokenpilot/pnpm-lock.yaml
+      - name: Build bundled Rust binary & package target VSIX
+        working-directory: apps/tokenpilot
+        shell: bash
+        run: |
+          ART_DIR="$GITHUB_WORKSPACE/dist/tokenpilot-vsix-${{ matrix.target }}"
+          mkdir -p "$ART_DIR"
+          cargo build --release --manifest-path crates/Cargo.toml --target "${{ matrix.rust_target }}" --bin tokenpilot 2>&1 | tee "$ART_DIR/build.log"
+          pnpm install --frozen-lockfile
+          pnpm --filter tokenpilot-extension run package:target -- --target "${{ matrix.target }}" --binary "crates/target/${{ matrix.rust_target }}/release/${{ matrix.bin }}" 2>&1 | tee -a "$ART_DIR/build.log"
+          cp "packages/tp-extension/tokenpilot-${{ matrix.target }}.vsix" "$ART_DIR/"
+      - uses: ./.github/actions/emit-artifact-metadata
+        with:
+          artifact_dir: dist/tokenpilot-vsix-${{ matrix.target }}
+          app_id: tokenpilot
+          version: ${{ needs.check-ready.outputs.version }}
+          platform: vsix-${{ matrix.target }}
+          commit_sha: ${{ github.sha }}
+          build_mode: ${{ inputs.mode || 'development' }}
+          signing_status: unsigned
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tokenpilot-vsix-${{ matrix.target }}-${{ inputs.mode || 'development' }}
+          path: dist/tokenpilot-vsix-${{ matrix.target }}/
+          retention-days: 30
+
   build-cli:
     needs: [check-ready, test-and-security]
     if: needs.check-ready.outputs.ready == 'true'

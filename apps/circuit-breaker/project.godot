@@ -1,0 +1,19 @@
+; Engine configuration file.
+; Best edited using the editor UI and not directly.
+
+config_version=5
+
+[application]
+
+config/name="Circuit Breaker"
+config/version="0.1.0"
+config/description="Isometric turn-based cyber-tactics roguelike built with Godot 4.3 and GDScript."
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"

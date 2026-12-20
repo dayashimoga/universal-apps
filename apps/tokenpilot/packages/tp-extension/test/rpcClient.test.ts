@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
-import { CoreClientManager, resolveCoreBinaryPath, StdioRpcClient } from "../src/rpcClient.js";
+import {
+  CoreClientManager,
+  ensureBinaryExecutable,
+  resolveCoreBinaryPath,
+  StdioRpcClient,
+} from "../src/rpcClient.js";
 
 function findCompiledTokenPilotBinary(): string {
   const cratesDir = path.resolve(__dirname, "../../../crates");
@@ -23,7 +28,7 @@ describe("StdioRpcClient & CoreClientManager auto-discovery + HTTP fallback", ()
     try {
       const health = await client.ping();
       expect(health.status).toBe("ok");
-      expect(health.core_version).toBe("0.1.0");
+      expect(health.core_version).toBe("0.2.0");
       expect(health.protocol_version).toBe("1.0.0");
       expect(health.local_only).toBe(true);
       expect(health.workspace_root).toBe(workspaceRoot);
@@ -87,7 +92,7 @@ describe("StdioRpcClient & CoreClientManager auto-discovery + HTTP fallback", ()
             id: parsed.id,
             result: {
               status: "ok",
-              core_version: "0.1.0",
+              core_version: "0.2.0",
               protocol_version: "1.0.0",
               local_only: true,
               workspace_root: "H:\\appsuite",
@@ -135,5 +140,40 @@ describe("StdioRpcClient & CoreClientManager auto-discovery + HTTP fallback", ()
     } finally {
       client.stop();
     }
+  });
+
+  it("applies chmod 0o755 to non-executable POSIX bundled binaries before spawn", () => {
+    let chmodApplied: number | null = null;
+    const changed = ensureBinaryExecutable("/ext/bin/tokenpilot", "linux", {
+      existsSync: () => true,
+      statSync: () => ({ mode: 0o644 }),
+      chmodSync: (_p, mode) => {
+        chmodApplied = mode;
+      },
+    });
+    expect(changed).toBe(true);
+    expect(chmodApplied).toBe(0o755);
+
+    let winCalled = false;
+    expect(
+      ensureBinaryExecutable("C:\\ext\\bin\\tokenpilot.exe", "win32", {
+        existsSync: () => true,
+        statSync: () => ({ mode: 0o644 }),
+        chmodSync: () => {
+          winCalled = true;
+        },
+      }),
+    ).toBe(false);
+    expect(winCalled).toBe(false);
+
+    expect(
+      ensureBinaryExecutable("/ext/bin/tokenpilot", "darwin", {
+        existsSync: () => true,
+        statSync: () => ({ mode: 0o755 }),
+        chmodSync: () => {
+          throw new Error("should not chmod already executable binary");
+        },
+      }),
+    ).toBe(false);
   });
 });

@@ -2,6 +2,9 @@ class_name RRFxDirector3D
 extends Node3D
 
 const TRAIL_POINTS := 22
+const HITSTOP_DURATION_S := 0.05
+const HITSTOP_TIME_SCALE := 0.35
+const HITSTOP_RAMP_S := 0.18
 
 var _trail_history: Array[Dictionary] = []
 var _trail_mesh_res: ImmediateMesh
@@ -14,11 +17,14 @@ var _debris_particles: GPUParticles3D
 var _pickup_particles: GPUParticles3D
 var _speed_lines: GPUParticles3D
 var _speed_lines_r: GPUParticles3D
+var _hitstop_remaining_s: float = 0.0
+var _hitstop_tween: Tween = null
 var _trigger_counts: Dictionary = {
 	"near_miss": 0,
 	"shield": 0,
 	"crash": 0,
 	"pickup": 0,
+	"hitstop": 0,
 }
 
 
@@ -45,8 +51,48 @@ func get_trail_point_count() -> int:
 
 func reset_trails() -> void:
 	_trail_history.clear()
+	reset_hitstop()
 	if _trail_mesh_res != null:
 		_trail_mesh_res.clear_surfaces()
+
+
+func is_hitstop_active() -> bool:
+	return _hitstop_remaining_s > 0.0
+
+
+func get_hitstop_remaining_s() -> float:
+	return _hitstop_remaining_s
+
+
+func trigger_hitstop() -> void:
+	_trigger_counts["hitstop"] = int(_trigger_counts.get("hitstop", 0)) + 1
+	_hitstop_remaining_s = HITSTOP_DURATION_S
+	Engine.time_scale = HITSTOP_TIME_SCALE
+	if _hitstop_tween != null and _hitstop_tween.is_valid():
+		_hitstop_tween.kill()
+	if is_inside_tree():
+		_hitstop_tween = create_tween()
+		_hitstop_tween.set_ignore_time_scale(true)
+		_hitstop_tween.tween_interval(HITSTOP_DURATION_S)
+		_hitstop_tween.tween_property(
+			Engine, "time_scale", 1.0, HITSTOP_RAMP_S
+		).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+
+
+func step_hitstop(delta_real_s: float) -> void:
+	if _hitstop_remaining_s <= 0.0:
+		return
+	_hitstop_remaining_s = maxf(0.0, _hitstop_remaining_s - delta_real_s)
+	if _hitstop_remaining_s <= 0.0 and not is_inside_tree():
+		Engine.time_scale = 1.0
+
+
+func reset_hitstop() -> void:
+	_hitstop_remaining_s = 0.0
+	if _hitstop_tween != null and _hitstop_tween.is_valid():
+		_hitstop_tween.kill()
+		_hitstop_tween = null
+	Engine.time_scale = 1.0
 
 
 func update_trails(
@@ -90,11 +136,13 @@ func trigger_event(
 			_spark_particles.restart()
 			_spark_particles.emitting = true
 		"shield":
+			trigger_hitstop()
 			if not reduced_flash:
 				_shatter_particles.position = hero_pos + Vector3(0.0, 0.75, 0.0)
 				_shatter_particles.restart()
 				_shatter_particles.emitting = true
 		"crash":
+			trigger_hitstop()
 			_debris_particles.position = hero_pos + Vector3(0.0, 0.65, 0.0)
 			_debris_particles.restart()
 			_debris_particles.emitting = true

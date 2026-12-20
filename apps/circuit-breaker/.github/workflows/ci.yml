@@ -1,0 +1,52 @@
+name: Circuit Breaker Standalone CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-circuit-breaker-standalone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: "4.3.0"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Check project readiness
+        id: probe
+        shell: bash
+        run: |
+          if [ -f project.godot ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+      - name: GDScript lint (gdlint)
+        if: steps.probe.outputs.ready == 'true'
+        run: uv tool run --from gdtoolkit gdlint src/ tests/
+      - uses: chickensoft-games/setup-godot@v2
+        if: steps.probe.outputs.ready == 'true'
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: true
+      - name: Run headless GUT tests & Linux export
+        if: steps.probe.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          godot --headless --path . --import
+          godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit
+          mkdir -p dist/circuit-breaker-linux
+          godot --headless --path . --export-debug "Linux" "dist/circuit-breaker-linux/circuit-breaker.x86_64"
+      - uses: actions/upload-artifact@v4
+        if: steps.probe.outputs.ready == 'true'
+        with:
+          name: circuit-breaker-linux-standalone
+          path: dist/circuit-breaker-linux/
+          retention-days: 30

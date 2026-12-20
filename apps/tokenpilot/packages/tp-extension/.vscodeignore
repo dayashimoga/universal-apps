@@ -1,7 +1,10 @@
 src/**
 test/**
+scripts/**
 tsconfig.json
 *.ts
+*.vsix
 !dist/**
 !media/**
+!bin/**
 .gitignore

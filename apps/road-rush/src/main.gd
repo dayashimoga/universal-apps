@@ -49,6 +49,14 @@ func _ready() -> void:
 	_renderer.render_snapshot(snap)
 	_hud.update_from_snapshot(snap, garage.credits)
 
+	if OS.get_cmdline_args().has("--benchmark") or OS.get_cmdline_user_args().has("--benchmark"):
+		var report: Dictionary = RRPerfProfiler.run_benchmark(
+			_renderer.get_renderer_3d(), "perf_report.json", 10.0
+		)
+		print("BENCHMARK_P99_MS:", report["overall_p99_ms"])
+		print("BENCHMARK_WITHIN_BUDGET:", report["within_budget"])
+		get_tree().quit(0 if bool(report["within_budget"]) else 1)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):

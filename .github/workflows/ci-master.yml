@@ -24,6 +24,9 @@ on:
           - road-rush
           - chrono
           - tokenpilot
+          - aether-drift
+          - circuit-breaker
+          - orbital-foundry
       platforms:
         description: Target platforms (all or comma-separated e.g. linux,windows,web)
         required: true
@@ -65,6 +68,9 @@ jobs:
       run_road_rush: ${{ steps.detect.outputs.run_road_rush }}
       run_chrono: ${{ steps.detect.outputs.run_chrono }}
       run_tokenpilot: ${{ steps.detect.outputs.run_tokenpilot }}
+      run_aether_drift: ${{ steps.detect.outputs.run_aether_drift }}
+      run_circuit_breaker: ${{ steps.detect.outputs.run_circuit_breaker }}
+      run_orbital_foundry: ${{ steps.detect.outputs.run_orbital_foundry }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,11 +84,17 @@ jobs:
             echo "run_road_rush=$([ "$APP" = 'all' ] || [ "$APP" = 'road-rush' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
             echo "run_chrono=$([ "$APP" = 'all' ] || [ "$APP" = 'chrono' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
             echo "run_tokenpilot=$([ "$APP" = 'all' ] || [ "$APP" = 'tokenpilot' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "run_aether_drift=$([ "$APP" = 'all' ] || [ "$APP" = 'aether-drift' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "run_circuit_breaker=$([ "$APP" = 'all' ] || [ "$APP" = 'circuit-breaker' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "run_orbital_foundry=$([ "$APP" = 'all' ] || [ "$APP" = 'orbital-foundry' ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "push" ]; then
             echo "Push to main: building and testing all apps in Master All-App CI/CD."
             echo "run_road_rush=true" >> "$GITHUB_OUTPUT"
             echo "run_chrono=true" >> "$GITHUB_OUTPUT"
             echo "run_tokenpilot=true" >> "$GITHUB_OUTPUT"
+            echo "run_aether_drift=true" >> "$GITHUB_OUTPUT"
+            echo "run_circuit_breaker=true" >> "$GITHUB_OUTPUT"
+            echo "run_orbital_foundry=true" >> "$GITHUB_OUTPUT"
           else
             BASE_REF="${{ github.base_ref }}"
             if [ -n "$BASE_REF" ] && git rev-parse "origin/$BASE_REF" >/dev/null 2>&1; then
@@ -95,6 +107,9 @@ jobs:
             echo "run_road_rush=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'road-rush' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
             echo "run_chrono=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'chrono' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
             echo "run_tokenpilot=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'tokenpilot' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
+            echo "run_aether_drift=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'aether-drift' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
+            echo "run_circuit_breaker=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'circuit-breaker' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
+            echo "run_orbital_foundry=$(echo "$JSON" | python3 -c "import sys,json; print('true' if 'orbital-foundry' in json.load(sys.stdin)['affected'] else 'false')")" >> "$GITHUB_OUTPUT"
           fi
 
   road-rush:
@@ -123,6 +138,39 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.run_tokenpilot == 'true'
     uses: ./.github/workflows/ci-tokenpilot.yml
+    secrets: inherit
+    with:
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+
+  aether-drift:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_aether_drift == 'true'
+    uses: ./.github/workflows/ci-aether-drift.yml
+    secrets: inherit
+    with:
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+
+  circuit-breaker:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_circuit_breaker == 'true'
+    uses: ./.github/workflows/ci-circuit-breaker.yml
+    secrets: inherit
+    with:
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+
+  orbital-foundry:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_orbital_foundry == 'true'
+    uses: ./.github/workflows/ci-orbital-foundry.yml
     secrets: inherit
     with:
       platforms: ${{ inputs.platforms || 'all' }}

@@ -51,4 +51,4 @@ jobs:
         with:
           name: chrono-web-and-ffi-standalone
           path: dist/chrono-standalone/
-          retention-days: 14
+          retention-days: 30

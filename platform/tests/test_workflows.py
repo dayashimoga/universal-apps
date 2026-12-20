@@ -28,9 +28,13 @@ def _load_validator():
 def test_all_workflows_and_actions_valid_yaml_and_least_privilege() -> None:
     workflows = sorted(WORKFLOWS_DIR.glob("*.yml"))
     expected = {
+        "_reusable-godot-game.yml",
         "ci-master.yml",
         "ci-platform.yml",
         "ci-road-rush.yml",
+        "ci-aether-drift.yml",
+        "ci-circuit-breaker.yml",
+        "ci-orbital-foundry.yml",
         "ci-chrono.yml",
         "ci-tokenpilot.yml",
         "publish-standalone.yml",
@@ -58,9 +62,9 @@ def test_master_workflow_dispatch_inputs_and_app_workflows() -> None:
     triggers = master.get("on") if "on" in master else master.get(True)
     dispatch_inputs = triggers["workflow_dispatch"]["inputs"]
     assert set(dispatch_inputs.keys()) == {"app", "platforms", "mode", "version", "validation"}
-    assert dispatch_inputs["app"]["options"] == ["all", "road-rush", "chrono", "tokenpilot"]
+    assert dispatch_inputs["app"]["options"] == ["all", "road-rush", "chrono", "tokenpilot", "aether-drift", "circuit-breaker", "orbital-foundry"]
 
-    for app in ("road-rush", "chrono", "tokenpilot"):
+    for app in ("road-rush", "aether-drift", "circuit-breaker", "orbital-foundry", "chrono", "tokenpilot"):
         wf = yaml.safe_load((WORKFLOWS_DIR / f"ci-{app}.yml").read_text(encoding="utf-8"))
         wf_triggers = wf.get("on") if "on" in wf else wf.get(True)
         assert "workflow_call" in wf_triggers
@@ -82,7 +86,7 @@ def test_validator_detect_cli(capsys) -> None:
 
 
 def test_standalone_app_workflows_valid_yaml_and_self_contained() -> None:
-    for app in ("road-rush", "chrono", "tokenpilot"):
+    for app in ("road-rush", "aether-drift", "circuit-breaker", "orbital-foundry", "chrono", "tokenpilot"):
         wf_path = REPO_ROOT / "apps" / app / ".github" / "workflows" / "ci.yml"
         assert wf_path.is_file(), f"Missing standalone CI workflow: {wf_path}"
         raw = wf_path.read_text(encoding="utf-8")
@@ -93,3 +97,5 @@ def test_standalone_app_workflows_valid_yaml_and_self_contained() -> None:
         assert data.get("permissions") == {"contents": "read"}
         assert "concurrency" in data
         assert isinstance(data.get("jobs"), dict) and data["jobs"]
+        assert "retention-days: 30" in raw, f"Standalone workflow {app} must retain artifacts for 30 days"
+        assert "retention-days: 14" not in raw, f"Standalone workflow {app} still uses 14-day retention"

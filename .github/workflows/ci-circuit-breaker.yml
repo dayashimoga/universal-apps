@@ -1,0 +1,59 @@
+name: Circuit Breaker CI & Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/circuit-breaker/**", ".github/workflows/ci-circuit-breaker.yml", ".github/workflows/_reusable-godot-game.yml"]
+  pull_request:
+    paths: ["apps/circuit-breaker/**", ".github/workflows/ci-circuit-breaker.yml", ".github/workflows/_reusable-godot-game.yml"]
+  workflow_call:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: string
+        default: development
+      version:
+        type: string
+        default: ""
+      validation:
+        type: string
+        default: standard
+  workflow_dispatch:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      mode:
+        type: choice
+        default: development
+        options: [development, release]
+      version:
+        type: string
+        default: ""
+      validation:
+        type: choice
+        default: standard
+        options: [standard, full]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-circuit-breaker-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  circuit-breaker:
+    uses: ./.github/workflows/_reusable-godot-game.yml
+    secrets: inherit
+    with:
+      app_id: circuit-breaker
+      app_path: apps/circuit-breaker
+      godot_version: "4.3.0"
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+      enable_visual_ssim: false

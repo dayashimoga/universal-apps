@@ -2,7 +2,7 @@
   "name": "tokenpilot-extension",
   "displayName": "TokenPilot",
   "description": "Local-first AI Development Efficiency Platform for Antigravity and VS Code.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "publisher": "dayashimoga",
   "repository": {
     "type": "git",
@@ -18,7 +18,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs'),p=require('path');const src=p.resolve('..','tp-webview','dist'),dst=p.resolve('media','webview');if(fs.existsSync(src)){fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(src,dst,{recursive:true});}\"",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "package": "pnpm --filter tokenpilot-webview build && pnpm build && vsce package --no-dependencies -o tokenpilot.vsix"
+    "package": "pnpm --filter tokenpilot-webview build && pnpm build && vsce package --no-dependencies -o tokenpilot.vsix",
+    "package:target": "pnpm --filter tokenpilot-webview build && pnpm build && node scripts/package-target.mjs"
   },
   "contributes": {
     "commands": [
@@ -46,6 +47,11 @@
         "command": "tokenpilot.installMcpConfig",
         "title": "TokenPilot: Setup Antigravity / VS Code MCP Server",
         "icon": "$(plug)"
+      },
+      {
+        "command": "tokenpilot.verifyAndInjectMcpRules",
+        "title": "TokenPilot: Verify MCP & Inject Workspace Rules",
+        "icon": "$(check-all)"
       },
       {
         "command": "tokenpilot.captureSelection",

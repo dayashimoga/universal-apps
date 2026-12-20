@@ -3,9 +3,9 @@ name: Road Rush CI & Release
 on:
   push:
     branches: [main]
-    paths: ["apps/road-rush/**", ".github/workflows/ci-road-rush.yml"]
+    paths: ["apps/road-rush/**", ".github/workflows/ci-road-rush.yml", ".github/workflows/_reusable-godot-game.yml"]
   pull_request:
-    paths: ["apps/road-rush/**", ".github/workflows/ci-road-rush.yml"]
+    paths: ["apps/road-rush/**", ".github/workflows/ci-road-rush.yml", ".github/workflows/_reusable-godot-game.yml"]
   workflow_call:
     inputs:
       platforms:
@@ -44,176 +44,16 @@ concurrency:
   group: ci-road-rush-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  GODOT_VERSION: "4.3.0"
-
 jobs:
-  check-ready:
-    runs-on: ubuntu-latest
-    outputs:
-      ready: ${{ steps.probe.outputs.ready }}
-      version: ${{ steps.probe.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: probe
-        shell: bash
-        run: |
-          if [ -f apps/road-rush/project.godot ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::apps/road-rush/project.godot not yet initialized (pre-Stage 4); skipping Godot build."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          fi
-          VER="${{ inputs.version }}"
-          if [ -z "$VER" ] && [ -f apps/road-rush/VERSION ]; then VER=$(tr -d '[:space:]' < apps/road-rush/VERSION); fi
-          echo "version=${VER:-0.1.0}" >> "$GITHUB_OUTPUT"
-
-  test-and-security:
-    needs: check-ready
-    if: needs.check-ready.outputs.ready == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Secret scan
-        run: uv run --no-project tooling/secret_scan.py --path apps/road-rush
-      - name: GDScript lint (gdlint)
-        working-directory: apps/road-rush
-        run: uv tool run --from gdtoolkit gdlint src/ tests/
-      - name: Setup Godot 4 headless & run GUT suite
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: ${{ env.GODOT_VERSION }}
-          use-dotnet: false
-      - name: Run headless tests
-        run: |
-          set -o pipefail
-          mkdir -p reports/road-rush
-          godot --headless --path apps/road-rush --import
-          godot --headless --path apps/road-rush -s addons/gut/gut_cmdln.gd -gexit | tee reports/road-rush/test-report.log
-      - uses: actions/upload-artifact@v4
-        with:
-          name: road-rush-test-report
-          path: reports/road-rush/
-          retention-days: 14
-
-  build-targets:
-    needs: [check-ready, test-and-security]
-    if: needs.check-ready.outputs.ready == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux
-            os: ubuntu-latest
-            preset: "Linux"
-            out_file: "road-rush.x86_64"
-          - platform: windows
-            os: windows-latest
-            preset: "Windows Desktop"
-            out_file: "road-rush.exe"
-          - platform: macos
-            os: macos-latest
-            preset: "macOS"
-            out_file: "road-rush.app.zip"
-          - platform: android
-            os: ubuntu-latest
-            preset: "Android"
-            out_file: "road-rush.apk"
-          - platform: ios
-            os: macos-latest
-            preset: "iOS"
-            out_file: "road-rush-ios-xcode.zip"
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Filter requested platform
-        id: filter
-        shell: bash
-        run: |
-          REQ="${{ inputs.platforms || 'all' }}"
-          if [ "$REQ" = "all" ] || echo ",$REQ," | grep -q ",${{ matrix.platform }},"; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Setup Godot 4 with export templates
-        if: steps.filter.outputs.enabled == 'true'
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: ${{ env.GODOT_VERSION }}
-          use-dotnet: false
-          include-templates: true
-      - name: Setup Java 17 for Android
-        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'android'
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Configure Android debug keystore & SDK for Godot export
-        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'android'
-        shell: bash
-        run: |
-          mkdir -p "$HOME/.config/godot" /tmp/android-keys
-          keytool -genkeypair -keystore /tmp/android-keys/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000 -noprompt
-          python3 - <<'PY'
-          import os, pathlib
-          cfg = pathlib.Path.home() / ".config" / "godot"
-          cfg.mkdir(parents=True, exist_ok=True)
-          sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
-          jdk = os.environ["JAVA_HOME"]
-          content = (
-              '[gd_resource type="EditorSettings" format=3]\n\n'
-              '[resource]\n'
-              f'export/android/android_sdk_path = "{sdk}"\n'
-              f'export/android/java_sdk_path = "{jdk}"\n'
-              'export/android/debug_keystore = "/tmp/android-keys/debug.keystore"\n'
-              'export/android/debug_keystore_user = "androiddebugkey"\n'
-              'export/android/debug_keystore_pass = "android"\n'
-          )
-          (cfg / "editor_settings-4.3.tres").write_text(content, encoding="utf-8")
-          (cfg / "editor_settings-4.tres").write_text(content, encoding="utf-8")
-          PY
-      - name: Export ${{ matrix.platform }}
-        if: steps.filter.outputs.enabled == 'true'
-        shell: bash
-        run: |
-          set -o pipefail
-          ART_DIR="dist/road-rush-${{ matrix.platform }}"
-          mkdir -p "$ART_DIR"
-          FLAG="--export-debug"
-          SIGN_STATUS="debug-signed"
-          if [ "${{ inputs.mode }}" = "release" ]; then
-            FLAG="--export-release"
-            SIGN_STATUS="unsigned"
-          fi
-          godot --headless --path apps/road-rush --import
-          if [ "${{ matrix.platform }}" = "ios" ] && [ -z "${{ secrets.APPLE_TEAM_ID }}" ]; then
-            SIGN_STATUS="unsigned-pck"
-            godot --headless --path apps/road-rush --export-pack "iOS" "../../$ART_DIR/road-rush-ios.pck" 2>&1 | tee "$ART_DIR/build.log"
-          else
-            if [ "${{ matrix.platform }}" = "ios" ]; then
-              SIGN_STATUS="unsigned"
-            fi
-            godot --headless --path apps/road-rush "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/${{ matrix.out_file }}" 2>&1 | tee "$ART_DIR/build.log"
-          fi
-          echo "SIGN_STATUS=$SIGN_STATUS" >> "$GITHUB_ENV"
-      - name: Emit manifest and SHA256 checksums
-        if: steps.filter.outputs.enabled == 'true'
-        uses: ./.github/actions/emit-artifact-metadata
-        with:
-          artifact_dir: dist/road-rush-${{ matrix.platform }}
-          app_id: road-rush
-          version: ${{ needs.check-ready.outputs.version }}
-          platform: ${{ matrix.platform }}
-          commit_sha: ${{ github.sha }}
-          build_mode: ${{ inputs.mode || 'development' }}
-          signing_status: ${{ env.SIGN_STATUS }}
-      - uses: actions/upload-artifact@v4
-        if: steps.filter.outputs.enabled == 'true'
-        with:
-          name: road-rush-${{ matrix.platform }}-${{ inputs.mode || 'development' }}
-          path: dist/road-rush-${{ matrix.platform }}/
-          retention-days: 30
-
+  road-rush:
+    uses: ./.github/workflows/_reusable-godot-game.yml
+    secrets: inherit
+    with:
+      app_id: road-rush
+      app_path: apps/road-rush
+      godot_version: "4.3.0"
+      platforms: ${{ inputs.platforms || 'all' }}
+      mode: ${{ inputs.mode || 'development' }}
+      version: ${{ inputs.version || '' }}
+      validation: ${{ inputs.validation || 'standard' }}
+      enable_visual_ssim: true

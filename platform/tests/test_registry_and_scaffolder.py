@@ -33,7 +33,7 @@ def test_real_registry_is_valid() -> None:
     reg_path = PLATFORM_DIR / "app-registry" / "registry.json"
     data = validator.load_registry(reg_path)
     enabled = validator.validate_registry(data, repo_root=REPO_ROOT, check_dirs=True)
-    assert enabled == ["road-rush", "chrono", "tokenpilot"]
+    assert enabled == ["road-rush", "chrono", "tokenpilot", "aether-drift", "circuit-breaker", "orbital-foundry"]
 
 
 def test_load_registry_errors(tmp_path: Path) -> None:
@@ -160,7 +160,10 @@ def test_detect_affected_apps() -> None:
         "tokenpilot",
     ]
     assert validator.detect_affected_apps(data, ["platform/app-registry/registry.json"]) == [
+        "aether-drift",
         "chrono",
+        "circuit-breaker",
+        "orbital-foundry",
         "road-rush",
         "tokenpilot",
     ]
@@ -211,7 +214,7 @@ def test_scaffolder_cli_and_validator_cli(tmp_path: Path, capsys, monkeypatch) -
     reg_path = PLATFORM_DIR / "app-registry" / "registry.json"
     assert validator.main([str(reg_path), "--check-dirs"]) == 0
     out = json.loads(capsys.readouterr().out)
-    assert out == {"valid": True, "enabled_apps": ["road-rush", "chrono", "tokenpilot"], "count": 3}
+    assert out == {"valid": True, "enabled_apps": ["road-rush", "chrono", "tokenpilot", "aether-drift", "circuit-breaker", "orbital-foundry"], "count": 6}
 
     fake_root = tmp_path
     fake_scaffolder_file = fake_root / "platform" / "app-scaffolder" / "scaffolder.py"

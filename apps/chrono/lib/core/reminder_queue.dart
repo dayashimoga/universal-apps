@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../core/chrono_notifier.dart';
 import '../core/date_math.dart';
 import '../data/chrono_repository.dart';
 
@@ -83,5 +85,57 @@ class ChronoReminderEngine {
       return tc != 0 ? tc : a.title.compareTo(b.title);
     });
     return out;
+  }
+
+  /// Deterministic positive 31-bit notification ID derived from a reminder key.
+  static int notificationIdForKey(String key) {
+    var hash = 2166136261;
+    for (final code in key.codeUnits) {
+      hash ^= code;
+      hash = (hash * 16777619) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
+  /// Synchronizes OS/Web scheduled notifications for an entry after create/update/complete.
+  static Future<void> syncEntryNotifications({
+    required ChronoRepository repo,
+    required ChronoEntry entry,
+    required ChronoNotifier notifier,
+    DateTime? now,
+  }) async {
+    await notifier.cancelAllForEntry(entry.id);
+    if (entry.completed || entry.isVirtualHoliday || entry.reminderMinutes == null) {
+      return;
+    }
+    final anchor = now ?? DateTime.now();
+    final occs = repo.expandEntryOccurrences(entry, maxInstances: 10);
+    for (final d in occs) {
+      final eventStart = DateTime(
+        d.year,
+        d.month,
+        d.day,
+        entry.allDay ? 9 : entry.hour,
+        entry.allDay ? 0 : entry.minute,
+      );
+      final triggerAt = eventStart.subtract(Duration(minutes: entry.reminderMinutes!));
+      if (triggerAt.isBefore(anchor.subtract(const Duration(minutes: 60)))) continue;
+      final key = '${entry.id}@${d.toIso()}@${entry.reminderMinutes}';
+      await notifier.schedule(
+        ScheduledNotification(
+          id: notificationIdForKey(key),
+          entryId: entry.id,
+          key: key,
+          title: entry.title,
+          body: 'Starts at ${eventStart.hour.toString().padLeft(2, '0')}:${eventStart.minute.toString().padLeft(2, '0')}'
+              '${entry.location.isNotEmpty ? ' · ${entry.location}' : ''}',
+          scheduledAt: triggerAt,
+        ),
+      );
+    }
+  }
+
+  static Future<void> cancelEntryNotifications(String entryId, ChronoNotifier notifier) {
+    return notifier.cancelAllForEntry(entryId);
   }
 }

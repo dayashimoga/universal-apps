@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import '../core/chrono_ffi.dart';
+import '../core/chrono_notifier.dart';
 import '../core/date_math.dart';
 import '../core/holiday_packs.dart';
 import '../core/nl_parser.dart';
+import '../core/reminder_queue.dart';
 import '../core/rrule_engine.dart';
 import '../theme/chrono_themes.dart';
 import 'caldav_adapter.dart';
@@ -192,13 +195,16 @@ class ChronoRepository {
   ChronoRepository({
     ChronoStorageBackend? storage,
     ChronoNativeBridge? bridge,
+    ChronoNotifier? notifier,
     bool seedDefaultsIfEmpty = true,
   })  : nativeBridge = bridge ?? ChronoNativeBridge(),
+        notifier = notifier ?? createDefaultChronoNotifier(),
         _storage = storage ?? createDefaultChronoStorage(bridge: bridge) {
     _loadInitialState(seedDefaultsIfEmpty: seedDefaultsIfEmpty);
   }
 
   final ChronoNativeBridge nativeBridge;
+  final ChronoNotifier notifier;
   final ChronoStorageBackend _storage;
   final List<ChronoEntry> _entries = [];
   final Map<String, String> _prefs = {};
@@ -416,6 +422,9 @@ class ChronoRepository {
     );
     _entries.add(entry);
     _storage.upsertRecord(entry.toJson());
+    unawaited(
+      ChronoReminderEngine.syncEntryNotifications(repo: this, entry: entry, notifier: notifier),
+    );
     return entry;
   }
 
@@ -443,6 +452,9 @@ class ChronoRepository {
     if (idx >= 0) {
       _entries[idx] = updated;
       _storage.upsertRecord(updated.toJson());
+      unawaited(
+        ChronoReminderEngine.syncEntryNotifications(repo: this, entry: updated, notifier: notifier),
+      );
     }
   }
 
@@ -454,6 +466,9 @@ class ChronoRepository {
     final updated = current.copyWith(exdates: [...current.exdates, occurrenceDate]);
     _entries[idx] = updated;
     _storage.upsertRecord(updated.toJson());
+    unawaited(
+      ChronoReminderEngine.syncEntryNotifications(repo: this, entry: updated, notifier: notifier),
+    );
   }
 
   void toggleTaskCompleted(String id) {
@@ -462,12 +477,16 @@ class ChronoRepository {
       final updated = _entries[idx].copyWith(completed: !_entries[idx].completed);
       _entries[idx] = updated;
       _storage.upsertRecord(updated.toJson());
+      unawaited(
+        ChronoReminderEngine.syncEntryNotifications(repo: this, entry: updated, notifier: notifier),
+      );
     }
   }
 
   void deleteEntry(String id) {
     _entries.removeWhere((e) => e.id == id);
     _storage.deleteRecord(id);
+    unawaited(ChronoReminderEngine.cancelEntryNotifications(id, notifier));
   }
 
   List<CivilDate> expandEntryOccurrences(ChronoEntry e, {int maxInstances = 250}) {

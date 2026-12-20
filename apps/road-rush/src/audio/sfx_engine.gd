@@ -1,14 +1,24 @@
 class_name RRSfxEngine
 extends Node
 
+const DOPPLER_PITCH_START := 1.35
+const DOPPLER_PITCH_END := 0.72
+
 var muted: bool = false
 var haptics_enabled: bool = true
+var last_doppler_pitch_start: float = 1.0
+var last_doppler_pitch_end: float = 1.0
+var last_tire_slip_intensity: float = 0.0
+var doppler_count: int = 0
+var tire_slip_count: int = 0
 var _player: AudioStreamPlayer = null
 var _playback: AudioStreamGeneratorPlayback = null
 var _engine_player: AudioStreamPlayer = null
 var _engine_playback: AudioStreamGeneratorPlayback = null
 var _engine_phase: float = 0.0
 var _last_rpm_hz: float = 0.0
+var _noise_filter_state: float = 0.0
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -57,6 +67,41 @@ func trigger_event(event_kind: String) -> void:
 
 func get_last_rpm_hz() -> float:
 	return _last_rpm_hz
+
+
+func trigger_doppler_passby(relative_velocity_mps: float) -> void:
+	var norm := clampf(absf(relative_velocity_mps) / 55.0, 0.25, 1.0)
+	last_doppler_pitch_start = lerpf(1.0, DOPPLER_PITCH_START, norm)
+	last_doppler_pitch_end = lerpf(1.0, DOPPLER_PITCH_END, norm)
+	doppler_count += 1
+	if muted or _playback == null:
+		return
+	var base_hz := 320.0
+	_emit_tone(
+		base_hz * last_doppler_pitch_start,
+		base_hz * last_doppler_pitch_end,
+		0.16,
+		0.24 * norm
+	)
+
+
+func trigger_tire_slip(lateral_speed_mps: float) -> void:
+	var intensity := clampf(absf(lateral_speed_mps) / 14.0, 0.0, 1.0)
+	if intensity < 0.08:
+		return
+	last_tire_slip_intensity = intensity
+	tire_slip_count += 1
+	if muted or _playback == null:
+		return
+	var rate := 22050.0
+	var count := mini(_playback.get_frames_available(), int(rate * 0.09))
+	for i in range(count):
+		var t := float(i) / maxf(1.0, float(count))
+		var white := _rng.randf_range(-1.0, 1.0)
+		# One-pole low-pass filtered white noise emulating tire-slip chirp.
+		_noise_filter_state = lerpf(_noise_filter_state, white, 0.28)
+		var sample := _noise_filter_state * (1.0 - t) * 0.26 * intensity
+		_playback.push_frame(Vector2(sample, sample))
 
 
 func update_engine_rpm(speed_kmh: float, is_playing: bool, dt: float) -> void:

@@ -3,6 +3,11 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
+  injectWorkspaceRuleBlock,
+  probeMcpHealth,
+  readMcpTokenPilotEntry,
+} from "./mcpRules.js";
+import {
   ConnectionInfo,
   CoreClientManager,
   HealthStatus,
@@ -127,6 +132,12 @@ class StatusTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
         "plug",
         "tokenpilot.installMcpConfig",
         "Copy or write MCP server config so AI agents query tp_context_pack instead of whole files.",
+      ),
+      this.actionItem(
+        "Verify MCP & Inject Workspace Rules",
+        "check-all",
+        "tokenpilot.verifyAndInjectMcpRules",
+        "Probe ~/.gemini/antigravity/mcp_config.json tp_health (2s) and inject tp_context_pack-first rules into .cursorrules / AGENTS.md.",
       ),
     );
 
@@ -324,6 +335,48 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   };
 
+  const verifyAndInjectMcpRules = async (): Promise<void> => {
+    const agyConfigPath = path.join(os.homedir(), ".gemini", "antigravity", "mcp_config.json");
+    const entry = readMcpTokenPilotEntry(agyConfigPath);
+    if (!entry.ok) {
+      const pick = await vscode.window.showWarningMessage(
+        `TokenPilot MCP check failed: ${entry.error}`,
+        "Setup MCP Config",
+      );
+      if (pick === "Setup MCP Config") {
+        await installMcpConfig();
+      }
+      return;
+    }
+
+    const probe = await probeMcpHealth(entry.command, entry.args, 2000);
+    if (!probe.ok) {
+      vscode.window.showErrorMessage(
+        `TokenPilot MCP tp_health probe failed (${probe.latencyMs}ms): ${probe.message}`,
+      );
+      return;
+    }
+
+    const choice = await vscode.window.showInformationMessage(
+      `TokenPilot MCP tp_health OK (${probe.latencyMs}ms). Inject tp_context_pack-first rule block into workspace?`,
+      "Inject .cursorrules & AGENTS.md",
+      "Inject .cursorrules Only",
+      "Skip",
+    );
+    if (!choice || choice === "Skip") {
+      return;
+    }
+    const targets =
+      choice === "Inject .cursorrules & AGENTS.md"
+        ? [path.join(workspaceRoot, ".cursorrules"), path.join(workspaceRoot, "AGENTS.md")]
+        : [path.join(workspaceRoot, ".cursorrules")];
+    const results = targets.map((t) => injectWorkspaceRuleBlock(t));
+    const summary = results
+      .map((r) => `${path.basename(r.path)}: ${r.action}`)
+      .join(", ");
+    vscode.window.showInformationMessage(`TokenPilot rules synced (${summary}).`);
+  };
+
   const buildContextPackForSelection = async (): Promise<void> => {
     const editor = vscode.window.activeTextEditor;
     let query = editor ? editor.document.getText(editor.selection).trim() : "";
@@ -403,6 +456,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     vscode.commands.registerCommand("tokenpilot.contextPackSelection", buildContextPackForSelection),
     vscode.commands.registerCommand("tokenpilot.installMcpConfig", installMcpConfig),
+    vscode.commands.registerCommand("tokenpilot.verifyAndInjectMcpRules", verifyAndInjectMcpRules),
     vscode.commands.registerCommand("tokenpilot.captureSelection", async () => {
       const editor = vscode.window.activeTextEditor;
       const text = editor ? editor.document.getText(editor.selection) : "";

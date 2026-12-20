@@ -73,6 +73,72 @@
         "security": "cargo audit --file crates/Cargo.lock && pnpm audit --prod"
       },
       "enabled": true
+    },
+    {
+      "id": "aether-drift",
+      "name": "Aether Drift",
+      "description": "2.5D momentum rhythm-grapple platformer built with Godot 4.3 and GDScript.",
+      "path": "apps/aether-drift",
+      "standalone_repo": "aether-drift",
+      "stack": "godot-gdscript",
+      "version_file": "apps/aether-drift/VERSION",
+      "platforms": [
+        "linux",
+        "windows",
+        "macos",
+        "android",
+        "web"
+      ],
+      "commands": {
+        "test": "godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit",
+        "build": "godot --headless --path . --export-release",
+        "lint": "gdlint src/ tests/"
+      },
+      "enabled": true
+    },
+    {
+      "id": "circuit-breaker",
+      "name": "Circuit Breaker",
+      "description": "Isometric turn-based cyber-tactics roguelike built with Godot 4.3 and GDScript.",
+      "path": "apps/circuit-breaker",
+      "standalone_repo": "circuit-breaker",
+      "stack": "godot-gdscript",
+      "version_file": "apps/circuit-breaker/VERSION",
+      "platforms": [
+        "linux",
+        "windows",
+        "macos",
+        "android",
+        "web"
+      ],
+      "commands": {
+        "test": "godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit",
+        "build": "godot --headless --path . --export-release",
+        "lint": "gdlint src/ tests/"
+      },
+      "enabled": true
+    },
+    {
+      "id": "orbital-foundry",
+      "name": "Orbital Foundry",
+      "description": "Physics-driven zero-G logistics puzzle built with Godot 4.3 and GDScript.",
+      "path": "apps/orbital-foundry",
+      "standalone_repo": "orbital-foundry",
+      "stack": "godot-gdscript",
+      "version_file": "apps/orbital-foundry/VERSION",
+      "platforms": [
+        "linux",
+        "windows",
+        "macos",
+        "android",
+        "web"
+      ],
+      "commands": {
+        "test": "godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit",
+        "build": "godot --headless --path . --export-release",
+        "lint": "gdlint src/ tests/"
+      },
+      "enabled": true
     }
   ]
 }

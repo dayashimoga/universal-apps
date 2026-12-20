@@ -40,4 +40,4 @@ jobs:
         with:
           name: road-rush-linux-standalone
           path: dist/road-rush-linux/
-          retention-days: 14
+          retention-days: 30

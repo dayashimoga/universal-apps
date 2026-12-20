@@ -1,0 +1,47 @@
+{
+  "biomes": [
+    {
+      "avg_draw_calls": 0,
+      "biome": "Synthwave Canyon",
+      "biome_key": "canyon",
+      "max_draw_calls": 0,
+      "p50_ms": 0.145,
+      "p95_ms": 0.166,
+      "p99_ms": 0.279,
+      "sample_count": 300,
+      "ticks": 600
+    },
+    {
+      "avg_draw_calls": 0,
+      "biome": "Cyber Metropolis",
+      "biome_key": "metropolis",
+      "max_draw_calls": 0,
+      "p50_ms": 0.142,
+      "p95_ms": 0.204,
+      "p99_ms": 0.316,
+      "sample_count": 300,
+      "ticks": 600
+    },
+    {
+      "avg_draw_calls": 0,
+      "biome": "Storm Overpass",
+      "biome_key": "storm",
+      "max_draw_calls": 0,
+      "p50_ms": 0.137,
+      "p95_ms": 0.145,
+      "p99_ms": 0.169,
+      "sample_count": 300,
+      "ticks": 600
+    }
+  ],
+  "budget_p99_ms": 16.67,
+  "drs_state": {
+    "p95_ms": 0,
+    "particle_ratio": 1,
+    "scale": 1,
+    "step_index": 0
+  },
+  "overall_p99_ms": 0.316,
+  "schema": "road-rush-perf-v1",
+  "within_budget": true
+}

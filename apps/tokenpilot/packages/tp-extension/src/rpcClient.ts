@@ -76,6 +76,32 @@ export function resolveCoreBinaryPath(opts: BinaryResolveOptions): string | null
   return null;
 }
 
+export interface FsPermOps {
+  statSync: (p: string) => { mode: number };
+  chmodSync: (p: string, mode: number) => void;
+  existsSync: (p: string) => boolean;
+}
+
+/**
+ * Ensures bundled POSIX `bin/tokenpilot` binaries have executable permissions (`0o755`)
+ * prior to spawning. Safe no-op on Windows or missing files.
+ */
+export function ensureBinaryExecutable(
+  binaryPath: string,
+  platform: NodeJS.Platform = process.platform,
+  ops: FsPermOps = fs,
+): boolean {
+  if (platform === "win32" || !ops.existsSync(binaryPath)) {
+    return false;
+  }
+  const mode = ops.statSync(binaryPath).mode;
+  if ((mode & 0o111) !== 0) {
+    return false;
+  }
+  ops.chmodSync(binaryPath, 0o755);
+  return true;
+}
+
 /**
  * Manages a newline-delimited JSON-RPC 2.0 connection to the `tokenpilot` Rust binary.
  */
@@ -98,6 +124,7 @@ export class StdioRpcClient {
     if (this.proc) {
       return;
     }
+    ensureBinaryExecutable(this.binaryPath);
     const args = ["--stdio-rpc", "--workspace", this.workspaceRoot];
     if (!this.localOnly) {
       args.push("--allow-remote");

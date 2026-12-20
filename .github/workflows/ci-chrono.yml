@@ -147,6 +147,11 @@ jobs:
         if: steps.filter.outputs.enabled == 'true'
         with:
           targets: wasm32-unknown-unknown
+      - name: Install wasm-pack for Web WASM core
+        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'web'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
       - name: Setup Java 17 for Android
         if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'android'
         uses: actions/setup-java@v4
@@ -172,7 +177,11 @@ jobs:
           cd apps/chrono
           SIGN="unsigned"
           case "${{ matrix.platform }}" in
-            web) flutter build web --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/web "$ART_DIR/web";;
+            web)
+              (cd rust/chrono-core && wasm-pack build --target web --out-dir ../../web/wasm) 2>&1 | tee "$ART_DIR/build.log"
+              flutter build web --release 2>&1 | tee -a "$ART_DIR/build.log"
+              cp -r build/web "$ART_DIR/web"
+              ;;
             linux) flutter build linux --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/linux/x64/release/bundle "$ART_DIR/bundle";;
             windows) flutter build windows --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/windows/x64/runner/Release "$ART_DIR/bundle";;
             macos) flutter build macos --release 2>&1 | tee "$ART_DIR/build.log"; cp -r build/macos/Build/Products/Release/*.app "$ART_DIR/"; SIGN="ad-hoc";;

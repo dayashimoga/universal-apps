@@ -282,6 +282,8 @@ fn parse_with_treesitter(lang: &Language, src: &str) -> ParseOutput {
         Language::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
         Language::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
         Language::Python => tree_sitter_python::LANGUAGE.into(),
+        Language::Dart => tree_sitter_dart::LANGUAGE.into(),
+        Language::GdScript => tree_sitter_gdscript::LANGUAGE.into(),
         _ => return ParseOutput::default(),
     };
     if parser.set_language(&ts_lang).is_err() {
@@ -299,93 +301,162 @@ fn parse_with_treesitter(lang: &Language, src: &str) -> ParseOutput {
             visit_ts_js(root, src, bytes, &mut out)
         }
         Language::Python => visit_python(root, src, bytes, &mut out),
+        Language::Dart => visit_dart(root, src, bytes, &mut out),
+        Language::GdScript => visit_gdscript(root, src, bytes, &mut out),
         _ => {}
     }
     out
 }
 
-fn parse_dart_or_gdscript(lang: &Language, src: &str) -> ParseOutput {
-    let mut out = ParseOutput::default();
-    for (idx, raw) in src.lines().enumerate() {
-        let line_no = idx as u32 + 1;
-        let trimmed = raw.trim();
-        if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with('#') {
-            continue;
-        }
-        match lang {
-            Language::Dart => {
-                if let Some(rest) = trimmed.strip_prefix("import ") {
-                    let target = rest.trim_end_matches(';').trim_matches(|c| c == '\'' || c == '"');
-                    out.edges.push(ExtractedEdge {
-                        edge_kind: "imports".to_string(),
-                        target: target.to_string(),
-                        line: line_no,
-                    });
-                } else if let Some(name) = extract_decl_name(trimmed, &["class ", "enum ", "mixin "])
-                {
-                    out.symbols.push(ExtractedSymbol {
-                        name,
-                        kind: "class".to_string(),
-                        signature: line_snippet(src, line_no),
-                        start_line: line_no,
-                        end_line: line_no,
-                    });
-                }
-            }
-            Language::GdScript => {
-                if let Some(rest) = trimmed.strip_prefix("extends ") {
-                    out.edges.push(ExtractedEdge {
-                        edge_kind: "imports".to_string(),
-                        target: rest.trim().to_string(),
-                        line: line_no,
-                    });
-                } else if let Some(name) = extract_decl_name(trimmed, &["class_name "]) {
-                    out.symbols.push(ExtractedSymbol {
-                        name,
-                        kind: "class".to_string(),
-                        signature: line_snippet(src, line_no),
-                        start_line: line_no,
-                        end_line: line_no,
-                    });
-                } else if let Some(name) = extract_decl_name(trimmed, &["func "]) {
-                    let kind = if name.starts_with("test_") { "test" } else { "function" };
-                    out.symbols.push(ExtractedSymbol {
-                        name,
-                        kind: kind.to_string(),
-                        signature: line_snippet(src, line_no),
-                        start_line: line_no,
-                        end_line: line_no,
-                    });
-                } else if let Some(name) = extract_decl_name(trimmed, &["signal "]) {
-                    out.symbols.push(ExtractedSymbol {
-                        name,
-                        kind: "signal".to_string(),
-                        signature: line_snippet(src, line_no),
-                        start_line: line_no,
-                        end_line: line_no,
-                    });
-                }
-            }
-            _ => {}
+fn unquote_uri(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some(q1) = trimmed.find(['\'', '"']) {
+        let quote = trimmed.as_bytes()[q1] as char;
+        let rest = &trimmed[q1 + 1..];
+        if let Some(q2) = rest.find(quote) {
+            return rest[..q2].to_string();
         }
     }
-    out
+    trimmed.trim_end_matches(';').trim().to_string()
 }
 
-fn extract_decl_name(line: &str, prefixes: &[&str]) -> Option<String> {
-    for prefix in prefixes {
-        if let Some(rest) = line.strip_prefix(prefix) {
-            let ident: String = rest
-                .trim_start()
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                .collect();
-            if !ident.is_empty() {
-                return Some(ident);
+fn find_first_ident(node: Node<'_>, bytes: &[u8]) -> Option<String> {
+    if let Some(name_node) = node.child_by_field_name("name") {
+        let txt = node_text(name_node, bytes);
+        if !txt.is_empty() {
+            return Some(txt.to_string());
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        if matches!(child.kind(), "identifier" | "type_identifier" | "name") {
+            let txt = node_text(child, bytes);
+            if !txt.is_empty() {
+                return Some(txt.to_string());
             }
         }
     }
     None
+}
+
+fn visit_dart(node: Node<'_>, src: &str, bytes: &[u8], out: &mut ParseOutput) {
+    let line = node.start_position().row as u32 + 1;
+    match node.kind() {
+        "class_definition" | "class_declaration" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "class", node, src);
+            }
+        }
+        "mixin_declaration" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "mixin", node, src);
+            }
+        }
+        "enum_declaration" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "enum", node, src);
+            }
+        }
+        "extension_declaration" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "extension", node, src);
+            }
+        }
+        "function_signature" | "method_signature" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                let kind = if name.starts_with("test_") { "test" } else { "function" };
+                push_symbol(out, name, kind, node, src);
+            }
+        }
+        "type_alias" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "type", node, src);
+            }
+        }
+        "import_or_export" | "library_import" | "library_export" => {
+            let target = unquote_uri(node_text(node, bytes));
+            if !target.is_empty() {
+                out.edges.push(ExtractedEdge {
+                    edge_kind: "imports".to_string(),
+                    target,
+                    line,
+                });
+            }
+            return;
+        }
+        _ => {}
+    }
+
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        visit_dart(child, src, bytes, out);
+    }
+}
+
+fn visit_gdscript(node: Node<'_>, src: &str, bytes: &[u8], out: &mut ParseOutput) {
+    let line = node.start_position().row as u32 + 1;
+    match node.kind() {
+        "class_name_statement" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "class", node, src);
+            }
+        }
+        "class_definition" | "class_declaration" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "class", node, src);
+            }
+        }
+        "function_definition" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                let kind = if name.starts_with("test_") { "test" } else { "function" };
+                push_symbol(out, name, kind, node, src);
+            }
+        }
+        "signal_statement" => {
+            if let Some(name) = find_first_ident(node, bytes) {
+                push_symbol(out, name, "signal", node, src);
+            }
+        }
+        "extends_statement" => {
+            let txt = node_text(node, bytes);
+            let target = txt.strip_prefix("extends").unwrap_or(txt).trim();
+            if !target.is_empty() {
+                out.edges.push(ExtractedEdge {
+                    edge_kind: "imports".to_string(),
+                    target: unquote_uri(target),
+                    line,
+                });
+            }
+        }
+        "call" => {
+            if let Some(func) = node.child_by_field_name("function").or_else(|| node.child(0)) {
+                let callee = node_text(func, bytes);
+                if callee == "preload" || callee == "load" {
+                    let arg_txt = node_text(node, bytes);
+                    let target = unquote_uri(arg_txt);
+                    if !target.is_empty() {
+                        out.edges.push(ExtractedEdge {
+                            edge_kind: "imports".to_string(),
+                            target,
+                            line,
+                        });
+                    }
+                } else if !callee.is_empty() && callee.len() <= 80 {
+                    out.edges.push(ExtractedEdge {
+                        edge_kind: "calls".to_string(),
+                        target: callee.to_string(),
+                        line,
+                    });
+                }
+            }
+        }
+        _ => {}
+    }
+
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        visit_gdscript(child, src, bytes, out);
+    }
 }
 
 fn extract_requirement_refs(src: &str, out: &mut ParseOutput) {
@@ -439,9 +510,13 @@ fn extract_svelte_script(src: &str) -> (Language, String) {
 /// Extract symbols and dependency/traceability edges for any supported workspace file.
 pub fn parse_source(lang: &Language, src: &str) -> ParseOutput {
     let mut out = match lang {
-        Language::Rust | Language::TypeScript | Language::Tsx | Language::JavaScript | Language::Python => {
-            parse_with_treesitter(lang, src)
-        }
+        Language::Rust
+        | Language::TypeScript
+        | Language::Tsx
+        | Language::JavaScript
+        | Language::Python
+        | Language::Dart
+        | Language::GdScript => parse_with_treesitter(lang, src),
         Language::Svelte => {
             let (script_lang, script_body) = extract_svelte_script(src);
             if script_body.is_empty() {
@@ -450,7 +525,6 @@ pub fn parse_source(lang: &Language, src: &str) -> ParseOutput {
                 parse_with_treesitter(&script_lang, &script_body)
             }
         }
-        Language::Dart | Language::GdScript => parse_dart_or_gdscript(lang, src),
         Language::Markdown => {
             let mut md_out = ParseOutput::default();
             for (idx, line) in src.lines().enumerate() {

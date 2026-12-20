@@ -33,6 +33,15 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script type="module">
+    import init, { chrono_dispatch_json_wasm } from "./wasm/chrono_core.js";
+    try {
+      await init("./wasm/chrono_core_bg.wasm");
+      window.chronoWasm = { chrono_dispatch_json_wasm };
+    } catch (err) {
+      console.warn("Chrono WASM core unavailable; falling back to pure Dart:", err);
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

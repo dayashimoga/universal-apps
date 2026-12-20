@@ -12,7 +12,7 @@ fn cli_binary_executes_version_help_health_index_status_and_search() {
 
     let ver = Command::new(bin).arg("--version").output().expect("version");
     assert!(ver.status.success());
-    assert!(String::from_utf8_lossy(&ver.stdout).contains("tokenpilot 0.1.0"));
+    assert!(String::from_utf8_lossy(&ver.stdout).contains("tokenpilot 0.2.0"));
 
     let help = Command::new(bin).arg("--help").output().expect("help");
     assert!(help.status.success());
