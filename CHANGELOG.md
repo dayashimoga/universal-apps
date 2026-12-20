@@ -308,3 +308,17 @@ Append-only history for `universal-apps`. Never rewrite or delete historical ent
 
 ### 2026-12-05 — TokenPilot UX, Graph Stability, Prompt Grammar & Dark UI Polish (`v0.1.2`)
 - Fixed `IndexStatusSummary` fields (`files_total`/`symbols_total`/`edges_total`), eliminated `KnowledgeGraphCanvas` hover strobe flicker, added Scope folder filter + `1..6` workflow tabs + `"How It Saves"` guide bar in `App.svelte`, fixed global obsidian CSS across `IntelligencePanel`/`PromptWorkbench`, and upgraded `prompt.rs` grammar/filler/run-on compression + `AI Rewrite (Ollama)` (`v0.1.2` VSIX `76.07 KB`, **91.96%** Rust `llvm-cov`, `20/20` Vitest, Playwright Chrome E2E clean).
+
+### 2026-12-20 — Universal-Apps V3 (`24/24`, `6bb3239`..`2b4796e`)
+- Completed all 24 subphases across Stages `16 -> 20 -> 21 -> 22 -> 17 -> 18 -> 19` (`docs/PROJECT_STATUS_V3.md`):
+  - Aligned versions to `0.2.0`, added `ledger_audit.py`, `_reusable-godot-game.yml`, 30-day artifact retention, and Antigravity rules mirrored to `.cursorrules`.
+  - Added 3 new independent Godot 4.3 games: `apps/aether-drift/`, `apps/circuit-breaker/`, and `apps/orbital-foundry/` (`6` registered apps total).
+  - Upgraded TokenPilot V3 (Dart/GDScript Tree-sitter ASTs, 4-target bundled `.vsix` CI, `verifyAndInjectMcpRules`), Chrono V3 (`wasm32` core, IndexedDB, local notifications), and Road Rush V3 (hit-stop/springs/Doppler, DRS profiler, SSIM CI gate).
+
+### 2026-12-20 — Games V4 Polish & Playability Overhaul (`14/14`, `fc0b630`)
+- Completed all 14 subphases across `circuit-breaker`, `orbital-foundry`, and `aether-drift` (`129,000 / 186,000` est. tok, `docs/PROJECT_STATUS_GAMES_V4.md`):
+  - **Circuit Breaker:** Isolated `tilt_shift_dof.gdshader` to `layer=0` / crisp HUD on `layer=10`, added Reactor Node & BFS copper shader, Action Dock + upgrade draft/retry loop, procedural Hero Mech & Virus Drone rigs, Bezier intent arcs, knockback preview badges, conduit sparks, and Turn 1 onboarding.
+  - **Orbital Foundry:** Moved `OF1:` Base64 into Blueprint modal, added segmented Par bars + Part Dock, draggable contraption gizmos with dirty-only 3-color trajectory arcs, molten spark trail, launcher recoil, crimson `X` collision marker, 3-Star Victory modal, and `OF-01` diegetic hint (`OF-01..05` verified).
+  - **Aether Drift:** Added obsidian-crimson Void Abyss + `#F43F5E` plasma rail, pooled Static Barrier Gates, Phase-Dash (`SHIFT`/`RMB`) slice-through bonus & cooldown, `1,000m` BPM escalation (`120 -> 132 -> 145`), `SIGNAL LOST` retry overlay, converging circular BPM beat ring + gold `PERFECT` core flash, Anchor #1 `0.2x` slow-mo onboarding, floating pooled Beat Grade Popups, bottom Momentum + Dash dock, articulated cyber-glider + multiplier ribbon trail, plucked plasma catenary tether, 3-layer `MultiMeshInstance3D` lit-window skyline (`#090D1E` fog), velocity camera lead-ahead/FOV, and synth kick/chords/action SFX.
+  - **Verification:** `gdlint` clean across all 3 games, GUT `22/22` suites (`48/48` tests, `1,120` asserts), CPU headless `p99 <= 0.489ms`, GPU SSIM `>= 0.999374` (`7/7` scenes), `pytest 17/17`, `secret_scan`=0, `0` isolation leaks, and Master CI `50616227742` green (`60/60` active jobs).
+- Enabled `enable_visual_ssim: true` across `.github/workflows/ci-circuit-breaker.yml`, `.github/workflows/ci-orbital-foundry.yml`, and `.github/workflows/ci-aether-drift.yml`.

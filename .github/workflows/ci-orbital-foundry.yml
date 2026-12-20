@@ -56,4 +56,4 @@ jobs:
       mode: ${{ inputs.mode || 'development' }}
       version: ${{ inputs.version || '' }}
       validation: ${{ inputs.validation || 'standard' }}
-      enable_visual_ssim: false
+      enable_visual_ssim: true

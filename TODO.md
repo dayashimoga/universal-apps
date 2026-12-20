@@ -80,3 +80,20 @@ Never delete completed items; mark `[x]` with completion subphase ID and evidenc
 ## Stage 15 — V2 Production Readiness, Visual Sign-Off & Standalone Sync
 - [x] `S15-P15.1-SP15.1.1` Full V2 security (`0` audit vulns), >90% coverage, cross-app isolation & visual screenshot audit (2026-12-05)
 - [x] `S15-P15.1-SP15.1.2` Live multi-platform CI proof, V2 standalone subtree publish & doc synchronization (2026-12-05)
+
+## Stages 16–22 — Universal-Apps V3 & 3-Game Expansion (`24/24`)
+- [x] `SP16.1.1..SP16.1.3` Platform hardening: `0.2.0` alignment, `ledger_audit.py`, Antigravity rules/`.cursorrules`, `_reusable-godot-game.yml`, 30-day artifact retention (2026-12-20)
+- [x] `SP17.1.1..SP17.1.3` TokenPilot V3: Dart & GDScript Tree-sitter ASTs, 4-target bundled `.vsix` pipeline, `verifyAndInjectMcpRules` (2026-12-20)
+- [x] `SP18.1.1..SP18.1.3` Chrono V3: `chrono-core` `wasm32`, Flutter Web WASM + IndexedDB, cross-platform local notifications (2026-12-20)
+- [x] `SP19.1.1..SP19.1.3` Road Rush V3: hit-stop/springs/Doppler audio, DRS + `perf_profiler.gd`, SSIM visual regression suite (2026-12-20)
+- [x] `SP20.1.1..SP20.2.2` New Game 1: *Aether Drift* (`apps/aether-drift/`) scaffolded, 60 Hz rhythm-grapple sim, shaders, synth audio, CI (2026-12-20)
+- [x] `SP21.1.1..SP21.2.2` New Game 2: *Circuit Breaker: Neon Tactics* (`apps/circuit-breaker/`) scaffolded, 8×8 grid/BFS/intent AI, PCB diorama, undo stack, CI (2026-12-20)
+- [x] `SP22.1.1..SP22.2.2` New Game 3: *Orbital Foundry* (`apps/orbital-foundry/`) scaffolded, Verlet gravity sim, 15 puzzles, blueprint codec, CI (2026-12-20)
+
+## Games V4 — Polish & Playability Overhaul (`14/14`)
+- [x] `S1-P1.1-SP1` Configure 4 game agent pods (`.agents/roster.json`), rules & live tracker `docs/PROJECT_STATUS_GAMES_V4.md` (2026-12-20)
+- [x] `S2-P2.1-SP1..S2-P2.2-SP2` Circuit Breaker V4: crisp `layer=10` HUD, Reactor Node/BFS copper shader, Action Dock, procedural mech/drone rigs, Bezier intent arcs, knockback preview, onboarding & SSIM (2026-12-20)
+- [x] `S3-P3.1-SP1..S3-P3.2-SP2` Orbital Foundry V4: clean HUD, blueprint modal, segmented Par gauges, Part Dock, draggable gizmos, 3-color trajectory arc, molten sparks, 3-Star Victory modal, `OF-01..05` & SSIM (2026-12-20)
+- [x] `S4-P4.1-SP1..S4-P4.2-SP2` Aether Drift V4: Void Abyss plasma rail, Static Barrier Gates, Phase-Dash slice-through, BPM escalation, Run Summary retry, converging beat ring, Anchor #1 slow-mo onboarding, cyber-glider, MultiMesh lit-window city, camera lead/FOV & SSIM (2026-12-20)
+- [x] `S5-P5.1-SP1` Cross-game QA gate (`48/48` GUT tests, `1,120` asserts, `p99 <= 0.489ms`, SSIM `>= 0.9994`, `pytest 17/17`, `secret_scan`=0, `0` isolation leaks) & Master CI green (`fc0b630`, `60/60`) (2026-12-20)
+- [x] CI SSIM Gates Enabled: `enable_visual_ssim: true` across `ci-circuit-breaker.yml`, `ci-orbital-foundry.yml`, and `ci-aether-drift.yml` (2026-12-20)
