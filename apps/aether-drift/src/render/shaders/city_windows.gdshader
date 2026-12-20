@@ -10,26 +10,25 @@ uniform float fog_mix = 0.18;
 uniform float lit_density = 0.56;
 
 varying vec3 v_obj_pos;
-varying float v_inst_seed;
+varying flat float v_inst_seed;
 
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	vec2 q = mod(p, 64.0);
+	return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 void vertex() {
 	v_obj_pos = VERTEX;
-	v_inst_seed = float(INSTANCE_ID) * 1.37 + layer_seed * 17.3;
+	v_inst_seed = floor(float(INSTANCE_ID) + 0.5) + floor(layer_seed + 0.5) * 31.0;
 }
 
 void fragment() {
-	vec2 cell_uv = vec2(v_obj_pos.x * 7.5 + v_inst_seed, v_obj_pos.y * 9.5);
-	vec2 grid = floor(cell_uv);
-	vec2 f = fract(cell_uv);
+	vec2 cell_uv = vec2(v_obj_pos.x * 7.5 + 4.0, v_obj_pos.y * 9.5 + 5.0);
+	vec2 grid = floor(cell_uv + 0.002);
+	vec2 f = fract(cell_uv + 0.002);
 
 	float in_win = step(0.22, f.x) * step(f.x, 0.78) * step(0.26, f.y) * step(f.y, 0.76);
-	float rand_val = hash21(grid + vec2(v_inst_seed, layer_seed * 3.1));
+	float rand_val = hash21(grid + vec2(v_inst_seed, 3.0));
 	float lit = step(1.0 - lit_density, rand_val);
 	float is_accent = step(0.84, rand_val);
 	vec3 w_col = mix(window_color.rgb, accent_color.rgb, is_accent);

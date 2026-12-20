@@ -4,7 +4,7 @@ uniform float speed : hint_range(0.0, 2000.0) = 0.0;
 uniform bool reduced_motion = false;
 uniform bool reduced_flash = false;
 uniform float time_s = 0.0;
-uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
 
 void fragment() {
 	float factor = clamp((speed - 600.0) / 800.0, 0.0, 1.0);
