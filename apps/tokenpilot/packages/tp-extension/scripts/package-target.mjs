@@ -55,12 +55,27 @@ function main() {
   }
 
   const outFile = `tokenpilot-${target}.vsix`;
-  const vsceCmd = process.platform === "win32" ? "vsce.cmd" : "vsce";
-  execFileSync(vsceCmd, ["package", "--no-dependencies", "--target", target, "-o", outFile], {
-    cwd: extRoot,
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
+  const localVsce = path.join(
+    extRoot,
+    "node_modules",
+    ".bin",
+    process.platform === "win32" ? "vsce.cmd" : "vsce",
+  );
+  const vsceArgs = ["package", "--no-dependencies", "--target", target, "-o", outFile];
+  if (fs.existsSync(localVsce)) {
+    execFileSync(localVsce, vsceArgs, {
+      cwd: extRoot,
+      stdio: "inherit",
+      shell: process.platform === "win32",
+    });
+  } else {
+    const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+    execFileSync(pnpmCmd, ["exec", "vsce", ...vsceArgs], {
+      cwd: extRoot,
+      stdio: "inherit",
+      shell: process.platform === "win32",
+    });
+  }
   console.log(`Packaged ${path.join(extRoot, outFile)} with bundled ${destBin}`);
 }
 

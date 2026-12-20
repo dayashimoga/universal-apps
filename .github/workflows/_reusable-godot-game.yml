@@ -133,13 +133,15 @@ jobs:
         run: |
           if [ -f "${{ inputs.app_path }}/tests/visual/capture_baselines.gd" ] && [ -f "tooling/visual_ssim_check.py" ]; then
             sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils
-            mkdir -p "reports/${{ inputs.app_id }}-ssim"
-            xvfb-run -a godot --path "${{ inputs.app_path }}" --rendering-driver opengl3 -s tests/visual/capture_baselines.gd -- --out "reports/${{ inputs.app_id }}-ssim/current"
+            OUT_DIR="$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/current"
+            mkdir -p "$OUT_DIR"
+            godot --headless --path "${{ inputs.app_path }}" --import
+            xvfb-run -a -s "-screen 0 1280x720x24" godot --path "${{ inputs.app_path }}" --rendering-driver opengl3 -s res://tests/visual/capture_baselines.gd -- --out "$OUT_DIR"
             uv run --no-project --with scikit-image --with pillow python tooling/visual_ssim_check.py \
               --golden "${{ inputs.app_path }}/tests/visual/golden" \
-              --current "reports/${{ inputs.app_id }}-ssim/current" \
+              --current "$OUT_DIR" \
               --threshold 0.97 \
-              --diff-dir "reports/${{ inputs.app_id }}-ssim/diffs"
+              --diff-dir "$GITHUB_WORKSPACE/reports/${{ inputs.app_id }}-ssim/diffs"
           else
             echo "::notice::SSIM capture script or checker not present yet for ${{ inputs.app_id }}; skipping."
           fi

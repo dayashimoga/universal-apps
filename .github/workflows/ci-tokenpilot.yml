@@ -188,7 +188,9 @@ jobs:
           mkdir -p "$ART_DIR"
           cargo build --release --manifest-path crates/Cargo.toml --target "${{ matrix.rust_target }}" --bin tokenpilot 2>&1 | tee "$ART_DIR/build.log"
           pnpm install --frozen-lockfile
-          pnpm --filter tokenpilot-extension run package:target -- --target "${{ matrix.target }}" --binary "crates/target/${{ matrix.rust_target }}/release/${{ matrix.bin }}" 2>&1 | tee -a "$ART_DIR/build.log"
+          pnpm --filter tokenpilot-webview build 2>&1 | tee -a "$ART_DIR/build.log"
+          pnpm --filter tokenpilot-extension build 2>&1 | tee -a "$ART_DIR/build.log"
+          node packages/tp-extension/scripts/package-target.mjs --target "${{ matrix.target }}" --binary "crates/target/${{ matrix.rust_target }}/release/${{ matrix.bin }}" 2>&1 | tee -a "$ART_DIR/build.log"
           cp "packages/tp-extension/tokenpilot-${{ matrix.target }}.vsix" "$ART_DIR/"
       - uses: ./.github/actions/emit-artifact-metadata
         with:
