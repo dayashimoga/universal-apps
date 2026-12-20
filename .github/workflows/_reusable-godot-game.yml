@@ -242,6 +242,28 @@ jobs:
           (cfg / "editor_settings-4.3.tres").write_text(content, encoding="utf-8")
           (cfg / "editor_settings-4.tres").write_text(content, encoding="utf-8")
           PY
+      - name: Configure Windows Godot settings to avoid safe-save AV locks
+        if: steps.filter.outputs.enabled == 'true' && matrix.platform == 'windows'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          appdata = pathlib.Path(os.environ["APPDATA"]) / "Godot"
+          appdata.mkdir(parents=True, exist_ok=True)
+          content = (
+              '[gd_resource type="EditorSettings" format=3]\n\n'
+              '[resource]\n'
+              'filesystem/on_save/safe_save_on_backup_then_rename = false\n'
+          )
+          for fname in ("editor_settings-4.3.tres", "editor_settings-4.tres"):
+              p = appdata / fname
+              if p.exists():
+                  txt = p.read_text(encoding="utf-8")
+                  if "safe_save_on_backup_then_rename" not in txt:
+                      p.write_text(txt.rstrip() + "\nfilesystem/on_save/safe_save_on_backup_then_rename = false\n", encoding="utf-8")
+              else:
+                  p.write_text(content, encoding="utf-8")
+          PY
       - name: Export ${{ matrix.platform }}
         if: steps.filter.outputs.enabled == 'true'
         shell: bash
@@ -256,17 +278,36 @@ jobs:
             SIGN_STATUS="unsigned"
           fi
           godot --headless --path "${{ inputs.app_path }}" --import
-          if [ "${{ matrix.platform }}" = "ios" ] && [ -z "${{ secrets.APPLE_TEAM_ID }}" ]; then
-            SIGN_STATUS="unsigned-pck"
-            godot --headless --path "${{ inputs.app_path }}" --export-pack "iOS" "../../$ART_DIR/${{ inputs.app_id }}-ios.pck" 2>&1 | tee "$ART_DIR/build.log"
-          elif [ "${{ matrix.platform }}" = "web" ]; then
-            SIGN_STATUS="unsigned"
-            godot --headless --path "${{ inputs.app_path }}" "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/index.html" 2>&1 | tee "$ART_DIR/build.log"
-          else
-            if [ "${{ matrix.platform }}" = "ios" ]; then
+          run_export() {
+            if [ "${{ matrix.platform }}" = "ios" ] && [ -z "${{ secrets.APPLE_TEAM_ID }}" ]; then
+              SIGN_STATUS="unsigned-pck"
+              godot --headless --path "${{ inputs.app_path }}" --export-pack "iOS" "../../$ART_DIR/${{ inputs.app_id }}-ios.pck" 2>&1 | tee "$ART_DIR/build.log"
+            elif [ "${{ matrix.platform }}" = "web" ]; then
               SIGN_STATUS="unsigned"
+              godot --headless --path "${{ inputs.app_path }}" "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/index.html" 2>&1 | tee "$ART_DIR/build.log"
+            else
+              if [ "${{ matrix.platform }}" = "ios" ]; then
+                SIGN_STATUS="unsigned"
+              fi
+              godot --headless --path "${{ inputs.app_path }}" "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/${{ inputs.app_id }}.${{ matrix.ext }}" 2>&1 | tee "$ART_DIR/build.log"
             fi
-            godot --headless --path "${{ inputs.app_path }}" "$FLAG" "${{ matrix.preset }}" "../../$ART_DIR/${{ inputs.app_id }}.${{ matrix.ext }}" 2>&1 | tee "$ART_DIR/build.log"
+          }
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            ATTEMPT=1
+            while [ "$ATTEMPT" -le 3 ]; do
+              rm -f "$LOCALAPPDATA/Godot/packtmp" 2>/dev/null || true
+              if run_export; then
+                break
+              fi
+              if [ "$ATTEMPT" -eq 3 ]; then
+                exit 1
+              fi
+              echo "::warning::Windows export attempt $ATTEMPT failed (likely Defender lock on packtmp); retrying..."
+              sleep 3
+              ATTEMPT=$((ATTEMPT + 1))
+            done
+          else
+            run_export
           fi
           echo "SIGN_STATUS=$SIGN_STATUS" >> "$GITHUB_ENV"
       - name: Emit manifest and SHA256 checksums
