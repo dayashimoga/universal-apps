@@ -1,8 +1,9 @@
 extends SceneTree
-## Captures deterministic 1280x720 golden PNGs for Orbital Foundry deep-space PBR renderer.
+## Captures deterministic 1280x720 V4 golden PNGs for Orbital Foundry + crisp layer-10 HUD.
 
 var _out_dir: String = "res://tests/visual/golden"
 var _renderer: OFOrbitalRenderer3D
+var _hud: OFFoundryHud
 var _phase: int = 0
 var _wait_frames: int = 12
 var _frame_times_ms: Array[float] = []
@@ -19,21 +20,26 @@ func _initialize() -> void:
 	root.size = Vector2i(1280, 720)
 	_renderer = OFOrbitalRenderer3D.new()
 	root.add_child(_renderer)
-	_apply_scene(0)
+	_hud = OFFoundryHud.new()
+	root.add_child(_hud)
 
 
 func _apply_scene(idx: int) -> void:
 	var sim := OFOrbitalSim.new()
 	if idx == 0:
-		var p: Dictionary = OFPuzzlePack.get_puzzle_by_id("OF-06")
+		var p: Dictionary = OFPuzzlePack.get_puzzle_by_id("OF-01")
 		sim.load_puzzle(p, p["reference_blueprint"])
-		for _t in range(72):
-			sim.step_tick()
 		var pred: Dictionary = OFTrajectoryPredictor.predict(p, p["reference_blueprint"], 180)
+		var code: String = OFBlueprintCodec.encode("OF-01", p["reference_blueprint"])
+		_hud.update_sector(p, sim.get_metrics(), code)
 		_renderer.sync_state(0.016, sim, pred)
 	else:
 		var crash := {
 			"id": "CR-VIS",
+			"name": "Collision Preview",
+			"par_parts": 1,
+			"par_cycle": 120,
+			"par_energy": 25,
 			"emitter": {"x": -7.5, "y": 0.0, "vx": 6.0, "vy": 0.0, "count": 1, "interval_ticks": 1},
 			"wells": [{"id": "w1", "x": 3.8, "y": 3.2, "mu": 20.0, "radius": 0.85, "softening": 0.8}],
 			"obstacles": [{"id": "o1", "x": 0.0, "y": 0.0, "radius": 1.0}],
@@ -43,11 +49,15 @@ func _apply_scene(idx: int) -> void:
 		for _t in range(28):
 			sim.step_tick()
 		var pred: Dictionary = OFTrajectoryPredictor.predict(crash, [], 180)
+		_hud.update_sector(crash, sim.get_metrics(), "OF1:")
 		_renderer.trigger_kiln_capture(Vector2(7.5, 0.0))
+		_renderer.trigger_collision_marker(Vector2(-1.0, 0.0))
 		_renderer.sync_state(0.016, sim, pred)
 
 
 func _process(delta: float) -> bool:
+	if _wait_frames == 11:
+		_apply_scene(_phase)
 	if _warmup_done:
 		_frame_times_ms.append(delta * 1000.0)
 	_wait_frames -= 1
@@ -68,6 +78,5 @@ func _process(delta: float) -> bool:
 			print("PERF_P99_MS:", snappedf(_frame_times_ms[idx], 0.01))
 		quit(0)
 		return true
-	_apply_scene(_phase)
 	_wait_frames = 12
 	return false

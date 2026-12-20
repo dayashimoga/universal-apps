@@ -8,6 +8,7 @@ enum Tile {
 	VOID,
 	OVERCLOCK_NODE,
 	DESTRUCTIBLE_CAPACITOR,
+	REACTOR_NODE,
 }
 
 const SIZE: int = 8
@@ -16,6 +17,9 @@ var tiles: Array[int] = []
 var reactors: Array[Vector2i] = []
 var units: Array[Dictionary] = []
 var turn: int = 1
+var sector_index: int = 1
+var hero_bonus_dmg: int = 0
+var hero_move_range: int = 2
 var events: Array[Dictionary] = []
 
 
@@ -59,7 +63,7 @@ func add_reactor(cell: Vector2i) -> Dictionary:
 		return {"ok": false, "error": "out_of_bounds"}
 	if not reactors.has(cell):
 		reactors.append(cell)
-	tiles[idx(cell)] = Tile.CONDUIT
+	tiles[idx(cell)] = Tile.REACTOR_NODE
 	return {"ok": true, "cell": cell}
 
 
@@ -197,6 +201,130 @@ func living_count(team: String) -> int:
 		if bool(u["alive"]) and str(u["team"]) == team:
 			count += 1
 	return count
+
+
+func move_unit(unit_id: String, dest: Vector2i, max_range: int = -1) -> Dictionary:
+	var u_idx: int = get_unit_by_id(unit_id)
+	if u_idx == -1 or not bool(units[u_idx]["alive"]):
+		return {"ok": false, "error": "unit_not_found"}
+	if not in_bounds(dest):
+		return {"ok": false, "error": "out_of_bounds"}
+	if get_tile(dest) == Tile.VOID:
+		return {"ok": false, "error": "cannot_move_into_void"}
+	if get_unit_at(dest) != -1:
+		return {"ok": false, "error": "cell_occupied"}
+	var cur: Vector2i = units[u_idx]["pos"]
+	var dist: int = absi(dest.x - cur.x) + absi(dest.y - cur.y)
+	var limit: int = max_range if max_range > 0 else hero_move_range
+	if dist == 0 or dist > limit:
+		return {"ok": false, "error": "out_of_range"}
+	units[u_idx]["pos"] = dest
+	events.append({"kind": "move", "unit": unit_id, "from": cur, "to": dest})
+	return {"ok": true, "from": cur, "to": dest, "distance": dist}
+
+
+func get_valid_move_tiles(unit_id: String, max_range: int = -1) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var u_idx: int = get_unit_by_id(unit_id)
+	if u_idx == -1 or not bool(units[u_idx]["alive"]):
+		return out
+	var origin: Vector2i = units[u_idx]["pos"]
+	var limit: int = max_range if max_range > 0 else hero_move_range
+	for y in range(SIZE):
+		for x in range(SIZE):
+			var c: Vector2i = Vector2i(x, y)
+			var dist: int = absi(c.x - origin.x) + absi(c.y - origin.y)
+			if dist > 0 and dist <= limit and get_tile(c) != Tile.VOID and get_unit_at(c) == -1:
+				out.append(c)
+	return out
+
+
+func get_valid_attack_tiles(unit_id: String, action_mode: String) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var u_idx: int = get_unit_by_id(unit_id)
+	if u_idx == -1 or not bool(units[u_idx]["alive"]):
+		return out
+	var origin: Vector2i = units[u_idx]["pos"]
+	if action_mode == "shield":
+		out.append(origin)
+		return out
+	var dirs: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	var max_reach: int = 2 if action_mode == "pulse_push" else 3
+	for d in dirs:
+		for step in range(1, max_reach + 1):
+			var c: Vector2i = origin + d * step
+			if in_bounds(c):
+				out.append(c)
+	return out
+
+
+func evaluate_sector_status() -> String:
+	if living_count("player") == 0:
+		return "breach"
+	if living_count("enemy") == 0:
+		return "clear"
+	return "playing"
+
+
+func build_upgrade_choices() -> Array[Dictionary]:
+	return [
+		{
+			"id": "pulse_amp",
+			"title": "+1 Pulse DMG",
+			"detail": "Pulse Push & Arc Chain deal +1 damage permanently.",
+		},
+		{
+			"id": "hull_matrix",
+			"title": "+1 Max HP + Repair",
+			"detail": "Increase Hero max HP by 1 and restore full hull integrity.",
+		},
+		{
+			"id": "servo_boost",
+			"title": "+1 Move Range",
+			"detail": "Extend tactical stride across the 8x8 PCB grid.",
+		},
+	]
+
+
+func apply_upgrade(upgrade_id: String) -> Dictionary:
+	var h_idx: int = get_unit_by_id("hero")
+	match upgrade_id:
+		"pulse_amp":
+			hero_bonus_dmg += 1
+		"hull_matrix":
+			if h_idx != -1:
+				var next_max: int = int(units[h_idx]["max_hp"]) + 1
+				units[h_idx]["max_hp"] = next_max
+				units[h_idx]["hp"] = next_max
+		"servo_boost":
+			hero_move_range = mini(4, hero_move_range + 1)
+		_:
+			return {"ok": false, "error": "unknown_upgrade"}
+	return {"ok": true, "upgrade_id": upgrade_id}
+
+
+func setup_sector(sector_num: int) -> void:
+	var saved_bonus: int = hero_bonus_dmg
+	var saved_range: int = hero_move_range
+	reset_board()
+	sector_index = maxi(1, sector_num)
+	hero_bonus_dmg = saved_bonus
+	hero_move_range = saved_range
+
+	add_reactor(Vector2i(1, 2))
+	set_tile(Vector2i(2, 2), Tile.CONDUIT)
+	set_tile(Vector2i(3, 2), Tile.OVERCLOCK_NODE)
+	set_tile(Vector2i(3, 3), Tile.CONDUIT)
+	set_tile(Vector2i(4, 3), Tile.CONDUIT)
+	set_tile(Vector2i(5, 3), Tile.CONDUIT)
+	set_tile(Vector2i(4, 2), Tile.VOID)
+	set_tile(Vector2i(6, 5), Tile.VOID)
+	set_tile(Vector2i(2, 5), Tile.DESTRUCTIBLE_CAPACITOR)
+
+	add_unit("hero", "player", Vector2i(2, 2), 4 + maxi(0, sector_index - 1), 1)
+	add_unit("drone_a", "enemy", Vector2i(3, 2), 2 + (sector_index / 2), 0)
+	if sector_index >= 2:
+		add_unit("drone_b", "enemy", Vector2i(5, 4), 3, 0)
 
 
 func state_hash() -> String:

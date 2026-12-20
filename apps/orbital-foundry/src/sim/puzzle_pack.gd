@@ -24,7 +24,7 @@ static func get_puzzles() -> Array[Dictionary]:
 			"id": "OF-02",
 			"name": "Rail Boost Transfer",
 			"par_parts": 1,
-			"par_cycle": 110,
+			"par_cycle": 160,
 			"par_energy": 15,
 			"max_ticks": 300,
 			"emitter": {"x": -9.0, "y": 0.0, "vx": 3.0, "vy": 0.0, "count": 1, "interval_ticks": 20},

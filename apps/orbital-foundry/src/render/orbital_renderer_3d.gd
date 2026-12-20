@@ -4,8 +4,9 @@ extends Node3D
 
 signal snap_clicked(harmonic_step: int)
 
-const SAFE_ARC_COLOR := Color(0.22, 0.74, 0.97, 0.95)
-const WARN_ARC_COLOR := Color(0.957, 0.247, 0.369, 0.98)
+const SAFE_ARC_COLOR := Color(0.22, 0.74, 0.97, 0.95) # #38BDF8
+const LOCKED_ARC_COLOR := Color(0.133, 0.773, 0.369, 0.98) # #22C55E
+const WARN_ARC_COLOR := Color(0.957, 0.247, 0.369, 0.98) # #F43F5E
 const WELL_SHADER_PATH := "res://src/render/shaders/gravity_well.gdshader"
 const ORE_SHADER_PATH := "res://src/render/shaders/molten_ore.gdshader"
 
@@ -13,6 +14,10 @@ var snap_spring_offset: Vector2 = Vector2.ZERO
 var last_snap_harmonic: int = 0
 var kiln_flash_frames: int = 0
 var kiln_iris_closure: float = 0.0
+var launch_recoil: float = 0.0
+var collision_marker_timer: float = 0.0
+var reduced_flash: bool = false
+var reduced_motion: bool = false
 var last_arc_color: Color = SAFE_ARC_COLOR
 var has_warning_diamond: bool = false
 var _snap_vel: Vector2 = Vector2.ZERO
@@ -25,12 +30,17 @@ var _camera: Camera3D
 var _stars_root: Node3D
 var _entities_root: Node3D
 var _ore_root: Node3D
+var _emitter_node: Node3D
 var _arc_mesh: ImmediateMesh
 var _arc_instance: MeshInstance3D
 var _arc_mat: StandardMaterial3D
 var _reticle_mesh: ImmediateMesh
 var _reticle_instance: MeshInstance3D
+var _collision_x_mesh: ImmediateMesh
+var _collision_x_instance: MeshInstance3D
+var _hint_label: Label3D
 var _spark_particles: GPUParticles3D
+var _ore_trail_particles: GPUParticles3D
 var _well_nodes: Array[Node3D] = []
 var _well_mats: Array[ShaderMaterial] = []
 var _kiln_nodes: Array[Dictionary] = []
@@ -67,7 +77,7 @@ func ensure_initialized() -> void:
 func _build_environment_and_lights() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.024, 0.035, 0.075, 1.0)
+	env.background_color = Color(0.027, 0.043, 0.098, 1.0) # #070B19 deep nebula space
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.28, 0.36, 0.56, 1.0)
 	env.ambient_light_energy = 0.55
@@ -147,6 +157,28 @@ func _build_overlay_meshes() -> void:
 	_reticle_instance.material_override = rmat
 	add_child(_reticle_instance)
 
+	_collision_x_mesh = ImmediateMesh.new()
+	_collision_x_instance = MeshInstance3D.new()
+	_collision_x_instance.mesh = _collision_x_mesh
+	var xmat := StandardMaterial3D.new()
+	xmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	xmat.albedo_color = WARN_ARC_COLOR
+	_collision_x_instance.material_override = xmat
+	add_child(_collision_x_instance)
+
+	_hint_label = Label3D.new()
+	_hint_label.text = (
+		"Drag the Gravity Well to bend the arc into the Kiln,\n"
+		+ "then press SPACE to Launch."
+	)
+	_hint_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hint_label.pixel_size = 0.014
+	_hint_label.font_size = 32
+	_hint_label.outline_size = 8
+	_hint_label.modulate = Color(0.68, 0.92, 1.0)
+	_hint_label.visible = false
+	add_child(_hint_label)
+
 
 func _build_kiln_sparks() -> void:
 	_spark_particles = GPUParticles3D.new()
@@ -174,6 +206,47 @@ func _build_kiln_sparks() -> void:
 	_spark_particles.draw_pass_1 = quad
 	add_child(_spark_particles)
 
+	_ore_trail_particles = GPUParticles3D.new()
+	_ore_trail_particles.emitting = false
+	_ore_trail_particles.amount = 22
+	_ore_trail_particles.lifetime = 0.42
+	_ore_trail_particles.fixed_fps = 60
+	var tproc := ParticleProcessMaterial.new()
+	tproc.spread = 45.0
+	tproc.initial_velocity_min = 0.4
+	tproc.initial_velocity_max = 1.6
+	tproc.gravity = Vector3.ZERO
+	tproc.color = Color(1.0, 0.45, 0.08, 1.0)
+	_ore_trail_particles.process_material = tproc
+	var tquad := BoxMesh.new()
+	tquad.size = Vector3(0.09, 0.09, 0.09)
+	tquad.material = smat
+	_ore_trail_particles.draw_pass_1 = tquad
+	add_child(_ore_trail_particles)
+
+
+func trigger_launch_recoil() -> void:
+	launch_recoil = 1.0
+	if _spark_particles != null and _emitter_node != null and not reduced_flash:
+		_spark_particles.position = _emitter_node.position + Vector3(0.55, 0.0, 0.3)
+		_spark_particles.restart()
+		_spark_particles.emitting = true
+
+
+func trigger_collision_marker(world_pos: Vector2) -> void:
+	collision_marker_timer = 1.1
+	if _collision_x_mesh == null:
+		return
+	_collision_x_mesh.clear_surfaces()
+	var s: float = 0.65
+	var c := Vector3(world_pos.x, world_pos.y, 0.55)
+	_collision_x_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	_collision_x_mesh.surface_add_vertex(c + Vector3(-s, -s, 0.0))
+	_collision_x_mesh.surface_add_vertex(c + Vector3(s, s, 0.0))
+	_collision_x_mesh.surface_add_vertex(c + Vector3(-s, s, 0.0))
+	_collision_x_mesh.surface_add_vertex(c + Vector3(s, -s, 0.0))
+	_collision_x_mesh.surface_end()
+
 
 func trigger_kiln_capture(world_pos: Vector2) -> void:
 	kiln_flash_frames = 2
@@ -182,6 +255,18 @@ func trigger_kiln_capture(world_pos: Vector2) -> void:
 		_spark_particles.position = Vector3(world_pos.x, world_pos.y, 0.4)
 		_spark_particles.restart()
 		_spark_particles.emitting = true
+
+
+func screen_to_world_xy(screen_pos: Vector2) -> Vector2:
+	if _camera == null:
+		return Vector2.ZERO
+	var orig: Vector3 = _camera.project_ray_origin(screen_pos)
+	var dir: Vector3 = _camera.project_ray_normal(screen_pos)
+	if absf(dir.z) < 0.0001:
+		return Vector2(orig.x, orig.y)
+	var t: float = -orig.z / dir.z
+	var hit: Vector3 = orig + dir * t
+	return Vector2(hit.x, hit.y)
 
 
 func compute_snap_target(
@@ -250,6 +335,20 @@ func sync_state(delta: float, sim: OFOrbitalSim, prediction: Dictionary) -> void
 	_update_ores(sim)
 	_update_kiln_juice(delta)
 	_draw_trajectory_preview(prediction)
+	_update_onboarding_hint(sim)
+
+
+func _update_onboarding_hint(sim: OFOrbitalSim) -> void:
+	if _hint_label == null:
+		return
+	var show_hint: bool = str(sim.get_metrics().get("puzzle_id", "")) == "OF-01"
+	_hint_label.visible = show_hint
+	if show_hint:
+		_hint_label.position = Vector3(0.0, 2.2 + sin(_time_sec * 2.5) * 0.12, 0.6)
+
+
+func is_of01_hint_visible() -> bool:
+	return _hint_label != null and _hint_label.visible
 
 
 func _record_frame_ms(ms: float) -> void:
@@ -272,9 +371,18 @@ func get_p99_ms() -> float:
 
 
 func _ensure_scene_entities(sim: OFOrbitalSim) -> void:
-	var sig := "%d|%d|%d|%d|%d|%d" % [
+	var parts_hash: int = 0
+	for w in sim.wells:
+		parts_hash = parts_hash * 31 + int(round(float(w["x"]) * 10.0 + float(w["y"]) * 7.0))
+	for r in sim.rails:
+		parts_hash = parts_hash * 31 + int(round(float(r["x"]) * 10.0 + float(r["dir_y"]) * 13.0))
+	for d in sim.deflectors:
+		parts_hash = parts_hash * 31 + int(round(float(d["x"]) * 10.0 + float(d["ny"]) * 13.0))
+	for s in sim.splitters:
+		parts_hash = parts_hash * 31 + int(round(float(s["x"]) * 10.0 + float(s["y"]) * 7.0))
+	var sig := "%d|%d|%d|%d|%d|%d|%d" % [
 		sim.wells.size(), sim.rails.size(), sim.deflectors.size(),
-		sim.splitters.size(), sim.obstacles.size(), sim.kilns.size()
+		sim.splitters.size(), sim.obstacles.size(), sim.kilns.size(), parts_hash
 	]
 	if sig == _entity_signature:
 		return
@@ -284,6 +392,7 @@ func _ensure_scene_entities(sim: OFOrbitalSim) -> void:
 	_well_nodes.clear()
 	_well_mats.clear()
 	_kiln_nodes.clear()
+	_emitter_node = null
 
 	# Emitter nozzle.
 	if not sim.emitter.is_empty():
@@ -296,6 +405,7 @@ func _ensure_scene_entities(sim: OFOrbitalSim) -> void:
 		em.material_override = _make_pbr(Color(0.86, 0.56, 0.22), 0.78, 0.35, Color(0.9, 0.4, 0.1))
 		em.position = Vector3(float(sim.emitter["x"]), float(sim.emitter["y"]), 0.0)
 		em.rotation_degrees = Vector3(0.0, 0.0, -90.0)
+		_emitter_node = em
 		_entities_root.add_child(em)
 
 	# Gravity wells: rotating PBR asteroid + lensing shader quad.
@@ -416,6 +526,8 @@ func _update_parallax_and_rotations(delta: float, _sim: OFOrbitalSim) -> void:
 
 func _update_ores(sim: OFOrbitalSim) -> void:
 	var live_ids: Dictionary = {}
+	var trail_anchor: Vector3 = Vector3.ZERO
+	var trail_active: bool = false
 	for ore in sim.ores:
 		var oid: int = int(ore["id"])
 		live_ids[oid] = true
@@ -435,9 +547,16 @@ func _update_ores(sim: OFOrbitalSim) -> void:
 			_ore_nodes[oid] = node
 		node.visible = bool(ore["active"])
 		node.position = Vector3(float(ore["x"]), float(ore["y"]), 0.15)
+		if node.visible and not trail_active:
+			trail_anchor = node.position
+			trail_active = true
 		var mat := node.material_override as ShaderMaterial
 		mat.set_shader_parameter("temperature", float(ore["temp"]))
 		mat.set_shader_parameter("pulse_time", _time_sec)
+	if _ore_trail_particles != null:
+		_ore_trail_particles.emitting = trail_active and (not reduced_flash)
+		if trail_active:
+			_ore_trail_particles.position = trail_anchor
 	for oid in _ore_nodes.keys():
 		if not live_ids.has(oid):
 			(_ore_nodes[oid] as Node3D).queue_free()
@@ -449,6 +568,15 @@ func _update_kiln_juice(delta: float) -> void:
 	if flashing:
 		kiln_flash_frames -= 1
 	kiln_iris_closure = maxf(0.0, kiln_iris_closure - delta * 2.4)
+	launch_recoil = maxf(0.0, launch_recoil - delta * 4.5)
+	if _emitter_node != null and not reduced_motion:
+		_emitter_node.scale = Vector3(
+			1.0 + launch_recoil * 0.25, 1.0 - launch_recoil * 0.22, 1.0
+		)
+	if collision_marker_timer > 0.0:
+		collision_marker_timer = maxf(0.0, collision_marker_timer - delta)
+		if collision_marker_timer <= 0.0 and _collision_x_mesh != null:
+			_collision_x_mesh.clear_surfaces()
 	for kd in _kiln_nodes:
 		var kmat: StandardMaterial3D = kd["mat"]
 		kmat.emission_energy_multiplier = 4.2 if flashing else 1.2
@@ -465,7 +593,10 @@ func _update_kiln_juice(delta: float) -> void:
 func _draw_trajectory_preview(prediction: Dictionary) -> void:
 	_arc_mesh.clear_surfaces()
 	var warn: bool = bool(prediction.get("collision_warning", false))
-	var arc_col: Color = WARN_ARC_COLOR if warn else SAFE_ARC_COLOR
+	var locked: bool = bool(prediction.get("predicted_solved", false))
+	var arc_col: Color = (
+		WARN_ARC_COLOR if warn else (LOCKED_ARC_COLOR if locked else SAFE_ARC_COLOR)
+	)
 	last_arc_color = arc_col
 	has_warning_diamond = warn and not (prediction.get("first_collision", {}) as Dictionary).is_empty()
 

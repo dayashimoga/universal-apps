@@ -7,18 +7,29 @@ const MAX_REACH_RATIO: float = 0.85
 const MAX_ANCHOR_GAP: float = MAX_SWING_ARC * MAX_REACH_RATIO
 const MIN_Y: float = 96.0
 const MAX_Y: float = 420.0
+const BARRIER_FIRST_X: float = 820.0
+const BARRIER_MIN_SPACING: float = 520.0
+const BARRIER_MAX_SPACING: float = 780.0
+const BARRIER_WIDTH: float = 28.0
+const BARRIER_HEIGHT: float = 210.0
 
 var rng: ADSeededRng = ADSeededRng.new(1337)
 var anchors: Array[Dictionary] = []
+var barriers: Array[Dictionary] = []
 var _next_id: int = 0
 var _last_pos: Vector2 = Vector2(180.0, 200.0)
+var _next_barrier_id: int = 0
+var _next_barrier_x: float = BARRIER_FIRST_X
 
 
 func reset(seed_value: int, start_pos: Vector2 = Vector2(180.0, 200.0)) -> void:
 	rng.reseed(seed_value)
 	anchors.clear()
+	barriers.clear()
 	_next_id = 0
+	_next_barrier_id = 0
 	_last_pos = start_pos
+	_next_barrier_x = start_pos.x + BARRIER_FIRST_X
 	anchors.append({
 		"id": _next_id,
 		"pos": start_pos,
@@ -47,7 +58,28 @@ func generate_ahead(target_x: float) -> Array[Dictionary]:
 			"beat_offset": _next_id % 4,
 		})
 		_next_id += 1
+	_generate_barriers_ahead(target_x)
 	return anchors
+
+
+func _generate_barriers_ahead(target_x: float) -> void:
+	while _next_barrier_x < target_x:
+		var bx: float = _next_barrier_x
+		for i in range(anchors.size()):
+			var a_pos: Vector2 = anchors[i]["pos"]
+			if absf(bx - a_pos.x) < 56.0:
+				bx += 92.0
+		var y_top: float = rng.next_range(MIN_Y + 34.0, MAX_Y - 120.0)
+		barriers.append({
+			"id": _next_barrier_id,
+			"x": bx,
+			"y_top": y_top,
+			"y_bottom": y_top + BARRIER_HEIGHT,
+			"width": BARRIER_WIDTH,
+			"sliced": false,
+		})
+		_next_barrier_id += 1
+		_next_barrier_x = bx + rng.next_range(BARRIER_MIN_SPACING, BARRIER_MAX_SPACING)
 
 
 func verify_reachability() -> Dictionary:

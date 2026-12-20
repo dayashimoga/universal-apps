@@ -20,6 +20,14 @@ static func compute_power_map(board: CBBoardSim) -> Dictionary:
 			dist_map[r] = 0
 			queue.append(r)
 
+	for y in range(CBBoardSim.SIZE):
+		for x in range(CBBoardSim.SIZE):
+			var c: Vector2i = Vector2i(x, y)
+			if board.get_tile(c) == CBBoardSim.Tile.REACTOR_NODE and not powered.has(c):
+				powered[c] = true
+				dist_map[c] = 0
+				queue.append(c)
+
 	while not queue.is_empty():
 		var cur: Vector2i = queue.pop_front()
 		var cur_d: int = int(dist_map[cur])
@@ -75,3 +83,34 @@ static func apply_turn_shield_overcharges(board: CBBoardSim) -> int:
 			board.units[i]["shield"] = min(3, int(board.units[i]["shield"]) + 1)
 			granted += 1
 	return granted
+
+
+static func preview_push_outcome(
+	board: CBBoardSim,
+	target_cell: Vector2i,
+	knock_dir: Vector2i,
+	conduit_bonus: int = 0,
+) -> Dictionary:
+	var u_idx: int = board.get_unit_at(target_cell)
+	if u_idx == -1 or knock_dir == Vector2i.ZERO:
+		return {"valid": false, "origin": target_cell, "dest": target_cell, "badge": ""}
+	var dest: Vector2i = target_cell + knock_dir
+	var badge: String = "PUSH"
+	if not CBBoardSim.in_bounds(dest):
+		badge = "+1 BUMP"
+		dest = target_cell
+	elif board.get_tile(dest) == CBBoardSim.Tile.VOID:
+		badge = "VOID KILL!"
+	elif (
+		board.get_unit_at(dest) != -1
+		or board.get_tile(dest) == CBBoardSim.Tile.DESTRUCTIBLE_CAPACITOR
+	):
+		badge = "+1 BUMP"
+	elif conduit_bonus > 0:
+		badge = "+%d CONDUIT" % conduit_bonus
+	return {
+		"valid": true,
+		"origin": target_cell,
+		"dest": dest,
+		"badge": badge,
+	}

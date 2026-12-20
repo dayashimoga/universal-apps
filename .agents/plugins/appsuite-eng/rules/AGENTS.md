@@ -22,7 +22,17 @@
 - Validate and allowlist methods at every host boundary (`WebviewMessageRouter`, MCP `TOOL_TO_RPC`, Rust dispatchers).
 - Keep memory ownership explicit across C-ABI FFI (`chrono_free_string` paired with every allocated return pointer).
 
-## 5. Performance & Visual Quality Budgets
+## 5. Games V4 Architecture, Pod Ownership & Rendering Contracts
+- **4 Game Pods (`.agents/roster.json`):**
+  - **Game Designer / UX Architect:** `apps/*/src/ui/`
+  - **Gameplay / Physics Engineer:** `apps/*/src/sim/`, `apps/*/tests/unit/`
+  - **VFX / Shader Specialist:** `apps/*/src/render/`, `apps/*/src/shaders/`, `apps/*/src/audio/`
+  - **QA / Perf Auditor:** `apps/*/tests/visual/`, `apps/*/src/render/perf_profiler.gd`
+- **Decoupled Simulation:** `src/sim/` owns rules, physics, timers, scoring, and win/loss invariants with zero `Node3D`/`Control` imports. `src/render/` and `src/ui/` are pure state observers.
+- **Zero-Allocation Hot Paths:** Zero `new()`, array/dict allocations, or `load()` calls inside `_process()` or `_physics_process()`. Pre-allocate object pools and `ImmediateMesh` vertex buffers.
+- **Shader & HUD Isolation:** Post-processing shaders (`tilt_shift_dof`, `speed_warp`) MUST run on a `SubViewport` or `CanvasLayer` layer `<= 0`, strictly beneath the HUD (`CanvasLayer` layer `>= 10`). All flash/shake/warp effects MUST respect `reduced_flash` and `reduced_motion`.
+
+## 6. Performance & Visual Quality Budgets
 - **Rust CLI startup/simple query latency:** `< 50ms`
 - **Flutter UI frame build/raster time:** `< 8ms` (120 Hz headroom)
 - **Godot 4.3 frame pacing:** `p99 <= 16.67ms` (60 FPS locked; trigger DRS when `p95 > 15.0ms`)

@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "roadmap": "universal-apps-games-v4",
+  "apps": [
+    "apps/circuit-breaker",
+    "apps/orbital-foundry",
+    "apps/aether-drift"
+  ],
+  "pods": [
+    {
+      "id": "game-designer-ux-architect",
+      "role": "Game Designer / UX Architect",
+      "owned_paths": [
+        "apps/*/src/ui/"
+      ],
+      "responsibilities": [
+        "Crisp CanvasLayer >= 10 HUD isolation beneath zero post-process blur",
+        "Action docks, hotkey badges, tooltips, par gauges, and blueprint modals",
+        "Diegetic onboarding callouts and Win/Loss/Retry overlays"
+      ],
+      "forbidden_paths": [
+        "apps/*/src/sim/"
+      ]
+    },
+    {
+      "id": "gameplay-physics-engineer",
+      "role": "Gameplay / Physics Engineer",
+      "owned_paths": [
+        "apps/*/src/sim/",
+        "apps/*/tests/unit/",
+        "apps/*/tests/"
+      ],
+      "responsibilities": [
+        "Decoupled headless simulation with zero Node3D/Control imports",
+        "Zero-allocation _process/_physics_process hot paths",
+        "Deterministic invariants, win/loss/retry loops, and GUT coverage"
+      ],
+      "forbidden_paths": [
+        "apps/*/src/render/shaders/"
+      ]
+    },
+    {
+      "id": "vfx-shader-specialist",
+      "role": "VFX / Shader Specialist",
+      "owned_paths": [
+        "apps/*/src/render/",
+        "apps/*/src/shaders/",
+        "apps/*/src/audio/"
+      ],
+      "responsibilities": [
+        "SubViewport/CanvasLayer <= 0 post-processing strictly beneath HUD",
+        "Procedural PBR silhouettes, ImmediateMesh arcs, particles, and AudioStreamGenerator SFX",
+        "Mandatory reduced_flash and reduced_motion accessibility gating"
+      ],
+      "forbidden_paths": [
+        "apps/*/src/sim/"
+      ]
+    },
+    {
+      "id": "qa-perf-auditor",
+      "role": "QA / Perf Auditor",
+      "owned_paths": [
+        "apps/*/tests/visual/",
+        "apps/*/src/render/perf_profiler.gd"
+      ],
+      "responsibilities": [
+        "Enforce gdlint clean and headless GUT 100% pass",
+        "Benchmark rolling frame pacing p99 <= 16.67ms (60 FPS locked)",
+        "Capture and validate golden 1280x720 baselines at SSIM >= 0.97"
+      ],
+      "forbidden_paths": []
+    }
+  ],
+  "gates": {
+    "hud_canvas_layer_min": 10,
+    "post_process_canvas_layer_max": 0,
+    "frame_pacing_p99_ms_max": 16.67,
+    "visual_ssim_min": 0.97,
+    "token_pack_budget_max": 2500,
+    "subphase_budget_stop_ratio": 0.85
+  }
+}

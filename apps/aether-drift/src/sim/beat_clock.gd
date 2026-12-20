@@ -22,6 +22,7 @@ var streak: int = 0
 var perfect_count: int = 0
 var good_count: int = 0
 var miss_count: int = 0
+var last_timing_hint: String = ""
 
 
 func _init(initial_bpm: float = 132.0) -> void:
@@ -39,6 +40,7 @@ func reset(initial_bpm: float = -1.0) -> void:
 	perfect_count = 0
 	good_count = 0
 	miss_count = 0
+	last_timing_hint = ""
 
 
 func set_bpm(target_bpm: float) -> void:
@@ -75,23 +77,31 @@ func signed_offset_s() -> float:
 	return -to_next
 
 
+func is_perfect_window() -> bool:
+	return absf(signed_offset_s()) <= PERFECT_WINDOW_S
+
+
 func grade_input() -> Dictionary:
-	var delta_s: float = absf(signed_offset_s())
+	var signed_s: float = signed_offset_s()
+	var delta_s: float = absf(signed_s)
 	var grade: Grade = Grade.MISS
 	var label: String = "MISS"
 	if delta_s <= PERFECT_WINDOW_S:
 		grade = Grade.PERFECT
 		label = "PERFECT"
+		last_timing_hint = "PERFECT"
 		perfect_count += 1
 		streak += 1
 		multiplier = minf(MAX_MULTIPLIER, multiplier + PERFECT_STEP)
 	elif delta_s <= GOOD_WINDOW_S:
 		grade = Grade.GOOD
 		label = "GOOD"
+		last_timing_hint = "GOOD"
 		good_count += 1
 		streak += 1
 		multiplier = minf(MAX_MULTIPLIER, multiplier + GOOD_STEP)
 	else:
+		last_timing_hint = "EARLY" if signed_s < 0.0 else "LATE"
 		miss_count += 1
 		streak = 0
 		multiplier = maxf(MIN_MULTIPLIER, multiplier * 0.65)
@@ -99,6 +109,7 @@ func grade_input() -> Dictionary:
 		"ok": true,
 		"grade": grade,
 		"label": label,
+		"timing_hint": last_timing_hint,
 		"offset_ms": delta_s * 1000.0,
 		"multiplier": multiplier,
 		"streak": streak,

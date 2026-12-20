@@ -23,11 +23,27 @@ func _ready() -> void:
 		_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 
-func play_beat_tick(accent: bool = false) -> void:
+func play_beat_tick(accent: bool = false, bpm: float = 120.0) -> void:
 	if muted:
 		return
-	var freq: float = 110.0 if accent else 78.0
-	_queue_tone(freq, 0.09, 0.28, -420.0)
+	var energy: float = clampf(bpm / 145.0, 0.78, 1.0)
+	if accent:
+		_queue_tone(142.0, 0.12, 0.34 * energy, -820.0)
+		_queue_tone(110.0, 0.11, 0.18 * energy, 0.0)
+	else:
+		_queue_tone(96.0, 0.09, 0.25 * energy, -580.0)
+
+
+func play_phase_dash_sfx() -> void:
+	if muted:
+		return
+	_queue_tone(740.0, 0.11, 0.20, -4400.0)
+
+
+func play_loss_sfx() -> void:
+	if muted:
+		return
+	_queue_tone(220.0, 0.26, 0.24, -620.0)
 
 
 func play_latch_chime(grade: String, multiplier: float = 1.0) -> void:
@@ -35,10 +51,12 @@ func play_latch_chime(grade: String, multiplier: float = 1.0) -> void:
 		return
 	var mult_shift: float = clampf((multiplier - 1.0) * 45.0, 0.0, 140.0)
 	if grade == "PERFECT":
-		_queue_tone(523.25 + mult_shift, 0.14, 0.30, 0.0)
-		_queue_tone(783.99 + mult_shift, 0.18, 0.22, 0.0)
+		_queue_tone(523.25 + mult_shift, 0.16, 0.26, 0.0)
+		_queue_tone(783.99 + mult_shift, 0.19, 0.20, 0.0)
+		_queue_tone(1174.66 + mult_shift, 0.22, 0.14, 0.0)
 	elif grade == "GOOD":
 		_queue_tone(440.0 + mult_shift, 0.12, 0.22, 0.0)
+		_queue_tone(659.25 + mult_shift, 0.14, 0.14, 0.0)
 	else:
 		_queue_tone(185.0, 0.14, 0.20, -180.0)
 

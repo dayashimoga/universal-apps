@@ -41,7 +41,7 @@ func test_synth_audio_queues_tones_and_hud_updates() -> void:
 	var synth: ADSynthAudio = ADSynthAudio.new()
 	synth.play_beat_tick(true)
 	synth.play_latch_chime("PERFECT", 2.5)
-	assert_eq(synth.pending_note_count(), 3)
+	assert_eq(synth.pending_note_count(), 5)
 	synth.free()
 
 	var hud: ADAetherHud = ADAetherHud.new()

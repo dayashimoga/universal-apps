@@ -24,8 +24,8 @@ func test_renderer_shaders_snap_magnetism_arcs_and_kiln_juice() -> void:
 	)
 	renderer.sync_state(0.016, sim, pred_safe)
 	assert_eq(
-		renderer.last_arc_color, OFOrbitalRenderer3D.SAFE_ARC_COLOR,
-		"Safe trajectory renders cyan #38BDF8"
+		renderer.last_arc_color, OFOrbitalRenderer3D.LOCKED_ARC_COLOR,
+		"Kiln-locked solved trajectory renders emerald #22C55E"
 	)
 	assert_false(renderer.has_warning_diamond, "No warning diamond on safe route")
 
